@@ -189,44 +189,11 @@ export class Database {
     if (present.trim() !== 't') {
       return [];
     }
-    const rows = await this.query('SELECT version FROM schema_migrations ORDER BY ordinal');
+    const rows = await this.query('SELECT version FROM schema_migrations ORDER BY version');
     return rows
       .split('\n')
       .map((row) => row.trim())
       .filter((row) => row !== '');
-  }
-
-     
-                                             
-    
-                                                                                         
-                                               
-     
-  async applyAsset(
-    version: string,
-    path: string,
-    checksum: string,
-    ordinal: number,
-  ): Promise<void> {
-    const record = `INSERT INTO schema_migrations (version, ordinal, checksum, outcome) VALUES ('${escape(version)}', ${ordinal}, '${checksum}', 'applied')`;
-    const result = await this.run(join(this.settings.binaryDirectory, 'psql'), [
-      '-h',
-      '127.0.0.1',
-      '-U',
-      this.settings.databaseUser,
-      '-d',
-      this.settings.databaseName,
-      '-v',
-      'ON_ERROR_STOP=1',
-      '-1',
-      '-f',
-      path,
-      '-c',
-      record,
-    ]);
-    if (result.code !== 0) {
-      throw new Error(result.stderr.trim() || 'The asset could not be applied.');
-    }
   }
 
   async stopServer(): Promise<void> {
@@ -282,9 +249,4 @@ export class Database {
   private clientEnvironment(): NodeJS.ProcessEnv {
     return { ...process.env, PGPASSWORD: this.settings.databasePassword };
   }
-}
-
-                                                                                    
-function escape(value: string): string {
-  return value.replace(/'/g, "''");
 }

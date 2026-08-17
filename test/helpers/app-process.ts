@@ -25,6 +25,14 @@ const SIGNING_SECRET = 'meterline-test-signing-secret-value-0001';
 const DATABASE_URL =
   'postgresql://meterline:meterline-test-database-password@127.0.0.1:5432/meterline';
 
+   
+                                              
+  
+                                                                                            
+                                             
+   
+const MIGRATIONS_DIR = join(projectRoot, 'db', 'migrations');
+
 const running = new Set<ChildProcess>();
 
 export interface SpawnedApp {
@@ -41,6 +49,7 @@ export function startApp(env: Record<string, string>): SpawnedApp {
       JWT_SECRET: SIGNING_SECRET,
       DATABASE_URL,
       DATABASE_STATEMENT_TIMEOUT_MS: '15000',
+      MIGRATIONS_DIR,
       ...env,
     },
   });

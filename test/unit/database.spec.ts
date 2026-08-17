@@ -2,6 +2,7 @@ import { StartupRefused, startService } from '../../src/bootstrap';
 import type { RunningService } from '../../src/bootstrap';
 import { validateConfiguration } from '../../src/config/validate';
 import { CONNECTION_TIMEOUT_MS, IDLE_TIMEOUT_MS } from '../../src/database/database-client';
+import { join } from 'node:path';
 
    
                                    
@@ -18,6 +19,7 @@ const COMPLETE_ENVIRONMENT: NodeJS.ProcessEnv = {
   JWT_SECRET: SIGNING_SECRET,
   DATABASE_URL,
   DATABASE_STATEMENT_TIMEOUT_MS: '15000',
+  MIGRATIONS_DIR: join(__dirname, '..', '..', 'db', 'migrations'),
 };
 
 function problems(environment: NodeJS.ProcessEnv): string[] {

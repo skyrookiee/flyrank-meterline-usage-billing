@@ -88,6 +88,7 @@ describe('the compose stack', () => {
       POSTGRES_USER: 'meterline',
       POSTGRES_PASSWORD: DATABASE_PASSWORD,
       DATABASE_STATEMENT_TIMEOUT_MS: '15000',
+      MIGRATIONS_DIR: '/app/db/migrations',
                                                                                       
       DATABASE_URL: 'postgresql://meterline:workstation@db.example.internal:5432/meterline',
       WEBHOOK_TARGET_URL: 'http://stripe-mock.local:9100/v1/webhooks/stripe',
@@ -269,7 +270,7 @@ describe('the compose stack', () => {
         '-d',
         'meterline',
         '-tAc',
-        'SELECT version FROM schema_migrations ORDER BY ordinal',
+        'SELECT version FROM schema_migrations ORDER BY version',
       ]);
 
       expect(output.status).toBe(0);

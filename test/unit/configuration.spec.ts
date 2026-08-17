@@ -13,6 +13,7 @@ const COMPLETE_ENVIRONMENT: NodeJS.ProcessEnv = {
   JWT_SECRET: SIGNING_SECRET,
   DATABASE_URL: 'postgresql://meterline:a-password@127.0.0.1:5432/meterline',
   DATABASE_STATEMENT_TIMEOUT_MS: '15000',
+  MIGRATIONS_DIR: join(projectRoot, 'db', 'migrations'),
 };
 
 function generateSecret(): string {

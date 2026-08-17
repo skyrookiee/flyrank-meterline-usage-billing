@@ -1,4 +1,5 @@
 import type { Server } from 'node:http';
+import { join } from 'node:path';
 import request from 'supertest';
 import { startService } from '../../src/bootstrap';
 import type { RunningService } from '../../src/bootstrap';
@@ -8,6 +9,7 @@ import { startTestDatabase } from '../helpers/postgres';
 import type { TestDatabase } from '../helpers/postgres';
 
 const SIGNING_SECRET = 'meterline-test-signing-secret-value-0001';
+const projectRoot = join(__dirname, '..', '..');
 
 interface LivenessAnswer {
   readonly status: string;
@@ -41,6 +43,7 @@ describe('the health routes of the running service', () => {
         NODE_ENV: 'test',
         DATABASE_URL: database.url,
         DATABASE_STATEMENT_TIMEOUT_MS: '15000',
+        MIGRATIONS_DIR: join(projectRoot, 'db', 'migrations'),
       },
       exit: jest.fn(),
     });

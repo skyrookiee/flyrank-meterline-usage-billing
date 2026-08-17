@@ -39,7 +39,7 @@ export interface ServiceConfiguration {
   readonly argon2Iterations: number;
   readonly argon2Parallelism: number;
   readonly databaseUrl: Secret;
-  readonly migrationsDir: string | undefined;
+  readonly migrationsDir: string;
   readonly databasePoolMax: number;
   readonly databaseStatementTimeoutMs: number;
   readonly openaiBaseUrl: string | undefined;

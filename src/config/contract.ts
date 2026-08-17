@@ -105,9 +105,11 @@ export const RULES: readonly VariableRule[] = [
   },
   {
     name: 'MIGRATIONS_DIR',
-    mandatory: false,
+    mandatory: true,
     kind: 'directory',
     secret: false,
+    missingRemedy:
+      'Set MIGRATIONS_DIR to the directory the migrations are read from, as a readable directory',
   },
   {
     name: 'DATABASE_POOL_MAX',

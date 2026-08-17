@@ -92,6 +92,8 @@ describe('the published image', () => {
       `DATABASE_URL=${DATABASE_URL}`,
       '-e',
       `DATABASE_STATEMENT_TIMEOUT_MS=${STATEMENT_TIMEOUT}`,
+      '-e',
+      'MIGRATIONS_DIR=/app/db/migrations',
       '-v',
       `${VOLUME}:/var/lib/postgresql/data`,
       '-p',
@@ -227,6 +229,8 @@ describe('the published image', () => {
       `DATABASE_URL=${DATABASE_URL}`,
       '-e',
       `DATABASE_STATEMENT_TIMEOUT_MS=${STATEMENT_TIMEOUT}`,
+      '-e',
+      'MIGRATIONS_DIR=/app/db/migrations',
       IMAGE,
     );
 
@@ -266,6 +270,8 @@ describe('the published image', () => {
       `DATABASE_URL=${DATABASE_URL}`,
       '-e',
       `DATABASE_STATEMENT_TIMEOUT_MS=${STATEMENT_TIMEOUT}`,
+      '-e',
+      'MIGRATIONS_DIR=/app/db/migrations',
       '-v',
       `${VOLUME}:/var/lib/postgresql/data`,
       '-p',

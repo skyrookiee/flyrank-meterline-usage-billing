@@ -1,4 +1,5 @@
 import type { Server } from 'node:http';
+import { join } from 'node:path';
 import request from 'supertest';
 import { startService } from '../../src/bootstrap';
 import type { RunningService } from '../../src/bootstrap';
@@ -7,6 +8,7 @@ import { reserveFreePort } from '../helpers/app-process';
 import { captureLogLines, waitForLogLines } from '../helpers/log-capture';
 
 const SIGNING_SECRET = 'meterline-test-signing-secret-value-0001';
+const projectRoot = join(__dirname, '..', '..');
 const SAFE_IDENTIFIER = '01J9Z3K7QW8E2M4N6P8R0S2T4V';
 
    
@@ -31,6 +33,7 @@ describe('the running service', () => {
         NODE_ENV: 'test',
         DATABASE_URL,
         DATABASE_STATEMENT_TIMEOUT_MS: '15000',
+        MIGRATIONS_DIR: join(projectRoot, 'db', 'migrations'),
       },
       exit: jest.fn(),
     });

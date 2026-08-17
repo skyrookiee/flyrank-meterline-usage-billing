@@ -41,6 +41,7 @@ describe('the container health and the restart policy', () => {
       POSTGRES_USER: 'meterline',
       POSTGRES_PASSWORD: DATABASE_PASSWORD,
       DATABASE_STATEMENT_TIMEOUT_MS: '15000',
+      MIGRATIONS_DIR: '/app/db/migrations',
     });
 
     const built = compose(['build'], environmentFile, PROJECT);
@@ -92,7 +93,7 @@ describe('the container health and the restart policy', () => {
       '-d',
       'meterline',
       '-tAc',
-      'SELECT version FROM schema_migrations ORDER BY ordinal',
+      'SELECT version FROM schema_migrations ORDER BY version',
     ]).output;
 
     return output

@@ -1,5 +1,6 @@
 import { createServer } from 'node:net';
 import type { AddressInfo } from 'node:net';
+import { join } from 'node:path';
 import { BindRefused, startService, StartupRefused } from '../../src/bootstrap';
 import type { RunningService } from '../../src/bootstrap';
 import { ErrorContractFilter } from '../../src/errors/error-contract.filter';
@@ -14,6 +15,7 @@ import { captureLogLines, parseLogLines } from '../helpers/log-capture';
 const SIGNING_SECRET = 'meterline-test-signing-secret-value-0001';
 const DATABASE_URL =
   'postgresql://meterline:meterline-test-database-password@127.0.0.1:5432/meterline';
+const MIGRATIONS_DIR = join(__dirname, '..', '..', 'db', 'migrations');
 
 const started: RunningService[] = [];
 
@@ -31,6 +33,7 @@ function completeEnvironment(port: number): NodeJS.ProcessEnv {
     LOG_LEVEL: 'info',
     DATABASE_URL,
     DATABASE_STATEMENT_TIMEOUT_MS: '15000',
+    MIGRATIONS_DIR,
   };
 }
 
@@ -44,6 +47,7 @@ describe('the wired application', () => {
     expect((failure as StartupRefused).problems.map((problem) => problem.variable)).toEqual([
       'JWT_SECRET',
       'DATABASE_URL',
+      'MIGRATIONS_DIR',
       'DATABASE_STATEMENT_TIMEOUT_MS',
     ]);
     expect(exit).not.toHaveBeenCalled();

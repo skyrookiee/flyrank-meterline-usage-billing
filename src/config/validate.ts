@@ -174,7 +174,7 @@ function buildConfiguration(resolved: Map<string, Resolved>): ServiceConfigurati
     argon2Iterations: numberValue(resolved, 'ARGON2_ITERATIONS'),
     argon2Parallelism: numberValue(resolved, 'ARGON2_PARALLELISM'),
     databaseUrl: requiredSecret(resolved, 'DATABASE_URL'),
-    migrationsDir: textValue(resolved, 'MIGRATIONS_DIR'),
+    migrationsDir: requiredTextValue(resolved, 'MIGRATIONS_DIR'),
     databasePoolMax: numberValue(resolved, 'DATABASE_POOL_MAX'),
     databaseStatementTimeoutMs: numberValue(resolved, 'DATABASE_STATEMENT_TIMEOUT_MS'),
     openaiBaseUrl: textValue(resolved, 'OPENAI_BASE_URL'),

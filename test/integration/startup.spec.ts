@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import { tmpdir } from 'node:os';
@@ -133,7 +134,7 @@ async function probeSchema(container: string): Promise<boolean> {
     '-d',
     DATABASE_NAME,
     '-tAc',
-    "SELECT count(*) FROM schema_migrations WHERE outcome = 'applied'",
+    'SELECT count(*) FROM schema_migrations',
   );
   return result.status === 0 && Number(result.output.trim()) > 0;
 }
@@ -192,6 +193,16 @@ function imageAssets(container: string): string[] {
     .sort();
 }
 
+function digestOfShippedMigration(container: string, name: string): string {
+  const result = spawnSync('docker', ['exec', container, 'cat', `/app/db/migrations/${name}`], {
+    cwd: WORKSPACE,
+  });
+  if (result.status !== 0) {
+    throw new Error(`The migration ${name} could not be read from the container.`);
+  }
+  return createHash('sha256').update(result.stdout).digest('hex');
+}
+
                                                                             
 function recordedAssets(container: string): string[] {
   return dockerOrThrow(
@@ -207,7 +218,7 @@ function recordedAssets(container: string): string[] {
     '-d',
     DATABASE_NAME,
     '-tAc',
-    'SELECT version FROM schema_migrations ORDER BY ordinal',
+    'SELECT version FROM schema_migrations ORDER BY version',
   )
     .split('\n')
     .map((line) => line.trim())
@@ -286,6 +297,8 @@ describe('the ordered startup', () => {
       `DATABASE_URL=${DATABASE_URL}`,
       '-e',
       `DATABASE_STATEMENT_TIMEOUT_MS=${STATEMENT_TIMEOUT}`,
+      '-e',
+      'MIGRATIONS_DIR=/app/db/migrations',
       '-v',
       `${VOLUME}:/var/lib/postgresql/data`,
       '-p',
@@ -332,31 +345,10 @@ describe('the ordered startup', () => {
 
     expect(shipped).not.toEqual([]);
     expect(recorded).toEqual(shipped);
-
-    const ordinals = dockerOrThrow(
-      'exec',
-      '-e',
-      `PGPASSWORD=${DATABASE_PASSWORD}`,
-      CONTAINER,
-      `${PGBIN}/psql`,
-      '-h',
-      '127.0.0.1',
-      '-U',
-      DATABASE_NAME,
-      '-d',
-      DATABASE_NAME,
-      '-tAc',
-      'SELECT ordinal FROM schema_migrations ORDER BY ordinal',
-    )
-      .split('\n')
-      .map((line) => line.trim())
-      .filter((line) => line !== '');
-
-    expect(ordinals).toEqual(shipped.map((_, index) => String(index + 1)));
   });
 
-  it('records every application as applied', () => {
-    const outcomes = dockerOrThrow(
+  it('records every application with the digest of the shipped file', () => {
+    const rows = dockerOrThrow(
       'exec',
       '-e',
       `PGPASSWORD=${DATABASE_PASSWORD}`,
@@ -369,13 +361,21 @@ describe('the ordered startup', () => {
       '-d',
       DATABASE_NAME,
       '-tAc',
-      'SELECT DISTINCT outcome FROM schema_migrations',
+      'SELECT version, checksum, applied_at FROM schema_migrations ORDER BY version',
     )
       .split('\n')
       .map((line) => line.trim())
       .filter((line) => line !== '');
 
-    expect(outcomes).toEqual(['applied']);
+    expect(rows.length).toBeGreaterThan(0);
+
+    for (const row of rows) {
+      const [version, checksum, appliedAt] = row.split('|');
+      expect(version).toBeDefined();
+      expect(checksum).toBe(digestOfShippedMigration(CONTAINER, `${version}.sql`));
+      expect(appliedAt).toBeDefined();
+      expect(Number.isNaN(Date.parse(appliedAt ?? ''))).toBe(false);
+    }
   });
 
   it('applies nothing on a second start, and leaves the structure unchanged', async () => {
@@ -397,6 +397,8 @@ describe('the ordered startup', () => {
       `DATABASE_URL=${DATABASE_URL}`,
       '-e',
       `DATABASE_STATEMENT_TIMEOUT_MS=${STATEMENT_TIMEOUT}`,
+      '-e',
+      'MIGRATIONS_DIR=/app/db/migrations',
       '-v',
       `${VOLUME}:/var/lib/postgresql/data`,
       '-p',
@@ -501,6 +503,8 @@ describe('a startup step that fails', () => {
       `DATABASE_URL=${DATABASE_URL}`,
       '-e',
       `DATABASE_STATEMENT_TIMEOUT_MS=${STATEMENT_TIMEOUT}`,
+      '-e',
+      'MIGRATIONS_DIR=/app/db/migrations',
       '-v',
       `${FAILING_VOLUME}:/var/lib/postgresql/data`,
       IMAGE,
@@ -543,6 +547,8 @@ describe('a startup step that fails', () => {
       `DATABASE_URL=${DATABASE_URL}`,
       '-e',
       `DATABASE_STATEMENT_TIMEOUT_MS=${STATEMENT_TIMEOUT}`,
+      '-e',
+      'MIGRATIONS_DIR=/app/db/migrations',
       '-v',
       `${FAILING_VOLUME}:/var/lib/postgresql/data`,
       IMAGE,
@@ -582,6 +588,8 @@ describe('a startup step that fails', () => {
       `DATABASE_URL=${DATABASE_URL}`,
       '-e',
       `DATABASE_STATEMENT_TIMEOUT_MS=${STATEMENT_TIMEOUT}`,
+      '-e',
+      'MIGRATIONS_DIR=/app/db/migrations',
       '-v',
       `${INCOMPATIBLE_VOLUME}:/var/lib/postgresql/data`,
       IMAGE,
@@ -629,6 +637,8 @@ describe('a schema asset that fails', () => {
       `DATABASE_URL=${DATABASE_URL}`,
       '-e',
       `DATABASE_STATEMENT_TIMEOUT_MS=${STATEMENT_TIMEOUT}`,
+      '-e',
+      'MIGRATIONS_DIR=/app/db/migrations',
       '-v',
       `${BROKEN_VOLUME}:/var/lib/postgresql/data`,
       BROKEN_IMAGE,
@@ -657,6 +667,8 @@ describe('a schema asset that fails', () => {
       `DATABASE_URL=${DATABASE_URL}`,
       '-e',
       `DATABASE_STATEMENT_TIMEOUT_MS=${STATEMENT_TIMEOUT}`,
+      '-e',
+      'MIGRATIONS_DIR=/app/db/migrations',
       '-v',
       `${BROKEN_VOLUME}:/var/lib/postgresql/data`,
       IMAGE,
@@ -702,7 +714,7 @@ describe('a schema asset that fails', () => {
       '-d',
       DATABASE_NAME,
       '-tAc',
-      'SELECT version FROM schema_migrations ORDER BY ordinal',
+      'SELECT version FROM schema_migrations ORDER BY version',
     );
     expect(recorded).not.toContain('0002_broken');
 

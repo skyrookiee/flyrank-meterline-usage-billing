@@ -1,18 +1,12 @@
                                                   
   
                                                                                          
-                                                                                    
-                                                
+                                                                              
+  
+                                                                                            
+                                               
 
 CREATE EXTENSION IF NOT EXISTS citext;
-
-CREATE TABLE IF NOT EXISTS schema_migrations (
-    version    text        PRIMARY KEY,
-    ordinal    integer     NOT NULL,
-    checksum   text        NOT NULL,
-    outcome    text        NOT NULL,
-    applied_at timestamptz NOT NULL DEFAULT now()
-);
 
 CREATE TYPE tenant_status AS ENUM ('active', 'suspended');
 CREATE TYPE subscription_status AS ENUM ('active', 'past_due', 'canceled');

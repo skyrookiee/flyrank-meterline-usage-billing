@@ -36,6 +36,7 @@ export interface StartupSettings {
   readonly databaseUser: string;
                                                                                         
   readonly databasePassword: string;
+  readonly databaseUrl: string;
   readonly migrationsDirectory: string;
   readonly applicationPort: number;
   readonly drainTimeoutMs: number;
@@ -71,13 +72,17 @@ export function readSettings(env: NodeJS.ProcessEnv): StartupSettings {
   }
 
   const drainTimeoutMs = Number(env.SHUTDOWN_TIMEOUT_MS ?? '10000');
+  const databasePassword = required(env, 'POSTGRES_PASSWORD');
 
   return {
     dataDirectory: required(env, 'PGDATA'),
     binaryDirectory: required(env, 'PGBIN'),
     databaseName,
     databaseUser,
-    databasePassword: required(env, 'POSTGRES_PASSWORD'),
+    databasePassword,
+                                                                                     
+                                                                                
+    databaseUrl: `postgresql://${databaseUser}:${databasePassword}@127.0.0.1:5432/${databaseName}`,
     migrationsDirectory: env.MIGRATIONS_DIR ?? MIGRATIONS_DIRECTORY,
     applicationPort: Number(env.PORT ?? '3200'),
     drainTimeoutMs: (Number.isFinite(drainTimeoutMs) ? drainTimeoutMs : 10_000) + DRAIN_MARGIN_MS,

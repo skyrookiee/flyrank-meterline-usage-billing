@@ -19,6 +19,8 @@
     "test:e2e": "jest --selectProjects e2e",
     "start": "node --env-file-if-exists=.env dist/main.js",
     "start:dev": "node --env-file-if-exists=.env --require ts-node/register/transpile-only src/main.ts",
+    "migrate": "node --env-file-if-exists=.env dist/scripts/migrate.js apply",
+    "migrate:status": "node --env-file-if-exists=.env dist/scripts/migrate.js status",
     "secrets:generate": "ts-node src/scripts/generate-secret.ts"
   },
   "dependencies": {

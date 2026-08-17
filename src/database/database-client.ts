@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { Pool } from 'pg';
-import type { PoolClient } from 'pg';
+import type { PoolClient, QueryResult as DriverResult } from 'pg';
 import { convertWideIntegers } from './exact-integer';
 
    
@@ -93,14 +93,28 @@ export class DatabaseClient {
 
     const client = await this.pool.connect();
     try {
-      await client.query('BEGIN');
-      const tx = this.capability(client);
-      const result = await this.context.run(tx, () => work(tx));
-      await client.query('COMMIT');
-      return result;
-    } catch (error) {
-      await client.query('ROLLBACK').catch(() => undefined);
-      throw error;
+      return await this.begin(client, work);
+    } finally {
+      client.release();
+    }
+  }
+
+     
+                                                                               
+    
+                                                                                         
+                                                                                              
+                                          
+     
+  async withConnection<T>(work: (connection: Transaction) => Promise<T>): Promise<T> {
+    this.assertOpen();
+
+    const client = await this.pool.connect();
+    try {
+      return await work({
+        query: (text, values) => this.run(client, text, values ?? []),
+        transaction: (nested) => this.begin(client, nested),
+      });
     } finally {
       client.release();
     }
@@ -132,12 +146,32 @@ export class DatabaseClient {
     };
   }
 
+  private async begin<T>(client: PoolClient, work: (tx: Transaction) => Promise<T>): Promise<T> {
+    await client.query('BEGIN');
+    const tx = this.capability(client);
+    try {
+      const result = await this.context.run(tx, () => work(tx));
+      await client.query('COMMIT');
+      return result;
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw error;
+    }
+  }
+
   private async run(
     target: Pool | PoolClient,
     text: string,
     values: readonly unknown[],
   ): Promise<QueryResult> {
-    const result = await target.query(text, [...values]);
+    const answer = (await target.query(text, [...values])) as DriverResult | DriverResult[];
+                                                                                            
+                                                                                         
+                                                                                     
+    const result = Array.isArray(answer) ? answer.at(-1) : answer;
+    if (result === undefined) {
+      return { rows: [], rowCount: 0 };
+    }
     return {
       rows: convertWideIntegers(result.rows as readonly Record<string, unknown>[], result.fields),
       rowCount: result.rowCount ?? 0,
