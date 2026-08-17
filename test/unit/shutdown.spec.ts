@@ -1,7 +1,7 @@
 import { Controller, Get, Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { Server } from 'node:http';
-import { createShutdownHandler } from '../../src/lifecycle';
+import { CONNECTION_GRACE_MS, createShutdownHandler } from '../../src/lifecycle';
 import { isPortFree } from '../helpers/app-process';
 
 let markStarted = (): void => {};
@@ -85,6 +85,24 @@ describe('the termination of the service', () => {
 
     expect(onTimeout).toHaveBeenCalledWith(50);
     expect(exit).toHaveBeenCalledWith(1);
+  });
+
+  it('destroys the connections that are left, so that a client cannot hold the shutdown', async () => {
+    let release = (): void => undefined;
+    const close = jest.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+    );
+    const exit = jest.fn();
+    const forceClose = jest.fn(() => release());
+
+    createShutdownHandler({ close }, exit, { timeoutMs: 5_000, onTimeout: () => {}, forceClose })();
+    await new Promise((resolve) => setTimeout(resolve, CONNECTION_GRACE_MS + 250));
+
+    expect(forceClose).toHaveBeenCalledTimes(1);
+    expect(exit).toHaveBeenCalledWith(0);
   });
 
   it('drains only once, however many times it is asked', async () => {

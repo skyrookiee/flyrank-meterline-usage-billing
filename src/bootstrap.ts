@@ -105,6 +105,9 @@ export async function startService(options: ServiceOptions): Promise<RunningServ
     releaseIdle: () => {
       server.closeIdleConnections();
     },
+    forceClose: () => {
+      server.closeAllConnections();
+    },
   });
 
   let stopping = false;

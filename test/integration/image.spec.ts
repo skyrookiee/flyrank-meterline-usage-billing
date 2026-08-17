@@ -11,6 +11,7 @@ const IMAGE = 'meterline-it-cnt-01';
 const CONTAINER = 'meterline-it-cnt-01';
 const VOLUME = 'meterline-it-cnt-01-data';
 const SIGNING_SECRET = 'meterline-integration-signing-secret-value-0001';
+const DATABASE_PASSWORD = 'meterline-integration-database-password-0001';
 
 const manifest = JSON.parse(readFileSync(join(WORKSPACE, 'package.json'), 'utf8')) as {
   devDependencies: Record<string, string>;
@@ -83,6 +84,8 @@ describe('the published image', () => {
       CONTAINER,
       '-e',
       `JWT_SECRET=${SIGNING_SECRET}`,
+      '-e',
+      `POSTGRES_PASSWORD=${DATABASE_PASSWORD}`,
       '-v',
       `${VOLUME}:/var/lib/postgresql/data`,
       '-p',
@@ -172,8 +175,8 @@ describe('the published image', () => {
         'PORT=3200',
         'PGDATA=/var/lib/postgresql/data',
         'PGBIN=/usr/lib/postgresql/16/bin',
-        'POSTGRES_DB=ledger',
-        'POSTGRES_USER=ledger',
+        'POSTGRES_DB=meterline',
+        'POSTGRES_USER=meterline',
       ]),
     );
     for (const entry of declared) {
@@ -185,14 +188,16 @@ describe('the published image', () => {
     const published = dockerOrThrow('port', CONTAINER);
     const listenAddresses = dockerOrThrow(
       'exec',
+      '-e',
+      `PGPASSWORD=${DATABASE_PASSWORD}`,
       CONTAINER,
       '/usr/lib/postgresql/16/bin/psql',
       '-h',
       '127.0.0.1',
       '-U',
-      'ledger',
+      'meterline',
       '-d',
-      'ledger',
+      'meterline',
       '-tAc',
       'SHOW listen_addresses',
     ).trim();
@@ -207,9 +212,11 @@ describe('the published image', () => {
       'run',
       '--rm',
       '-e',
-      'POSTGRES_DB=ledger',
+      'POSTGRES_DB=meterline',
       '-e',
-      'POSTGRES_USER=ledger',
+      'POSTGRES_USER=meterline',
+      '-e',
+      `POSTGRES_PASSWORD=${DATABASE_PASSWORD}`,
       IMAGE,
     );
 
@@ -243,6 +250,8 @@ describe('the published image', () => {
       CONTAINER,
       '-e',
       `JWT_SECRET=${SIGNING_SECRET}`,
+      '-e',
+      `POSTGRES_PASSWORD=${DATABASE_PASSWORD}`,
       '-v',
       `${VOLUME}:/var/lib/postgresql/data`,
       '-p',

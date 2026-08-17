@@ -8,7 +8,9 @@ CREATE EXTENSION IF NOT EXISTS citext;
 
 CREATE TABLE IF NOT EXISTS schema_migrations (
     version    text        PRIMARY KEY,
+    ordinal    integer     NOT NULL,
     checksum   text        NOT NULL,
+    outcome    text        NOT NULL,
     applied_at timestamptz NOT NULL DEFAULT now()
 );
 

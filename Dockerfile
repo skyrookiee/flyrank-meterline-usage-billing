@@ -57,8 +57,6 @@ COPY --from=dependencies /app/node_modules ./node_modules
 COPY --from=dependencies /app/dist ./dist
 COPY --from=dependencies /app/package.json ./package.json
 COPY --from=dependencies /app/db ./db
-COPY docker/start.sh /app/bin/start
-RUN chmod 0755 /app/bin/start
 
                                                                                          
                                                                                    
@@ -66,8 +64,8 @@ ENV NODE_ENV=production \
     PORT=3200 \
     PGDATA=/var/lib/postgresql/data \
     PGBIN=/usr/lib/postgresql/16/bin \
-    POSTGRES_DB=ledger \
-    POSTGRES_USER=ledger
+    POSTGRES_DB=meterline \
+    POSTGRES_USER=meterline
 
                                                                                           
                                                         
@@ -77,4 +75,6 @@ EXPOSE 3200
 HEALTHCHECK --interval=10s --timeout=3s --start-period=30s --retries=6 \
     CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3200)+'/health/ready').then((r)=>process.exit(r.status===200?0:1)).catch(()=>process.exit(1))"
 
-ENTRYPOINT ["/app/bin/start"]
+                                                                                    
+                                                                                     
+ENTRYPOINT ["node", "/app/dist/startup/main.js"]

@@ -31,7 +31,18 @@ export interface ShutdownOptions {
                                       
      
   readonly releaseIdle?: () => void;
+     
+                                            
+    
+                                                                                        
+                                                                                     
+                            
+     
+  readonly forceClose?: () => void;
 }
+
+                                                                                      
+export const CONNECTION_GRACE_MS = 1_000;
 
 export function createShutdownHandler(
   app: Closable,
@@ -59,6 +70,8 @@ export function createShutdownHandler(
     const close = async (): Promise<void> => {
       const release = options.releaseIdle;
       const releaser = release === undefined ? undefined : setInterval(release, 50);
+      const force = options.forceClose;
+      const forcer = force === undefined ? undefined : setTimeout(force, CONNECTION_GRACE_MS);
       try {
         await app.close();
         finish(0);
@@ -67,6 +80,9 @@ export function createShutdownHandler(
       } finally {
         if (releaser !== undefined) {
           clearInterval(releaser);
+        }
+        if (forcer !== undefined) {
+          clearTimeout(forcer);
         }
       }
     };
