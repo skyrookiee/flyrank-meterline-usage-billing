@@ -5,12 +5,10 @@
                                                                                         
                                                                     
   
-                                                                                           
                                                                                             
-                                                                    
+                                   
    
 module.exports = {
-                                                                                       
                                                                                           
                                                     
   passWithNoTests: true,
