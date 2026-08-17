@@ -19,6 +19,13 @@ export interface ShutdownOptions {
      
                                             
     
+                                                                                        
+                                                                                    
+     
+  readonly beforeClose?: () => Promise<void>;
+     
+                                            
+    
                                                                                          
                                                                                        
                                       
@@ -44,24 +51,28 @@ export function createShutdownHandler(
       exit(1);
     }, options.timeoutMs);
 
-    const release = options.releaseIdle;
-    const releaser = release === undefined ? undefined : setInterval(release, 50);
+    const finish = (code: number): void => {
+      clearTimeout(timer);
+      exit(code);
+    };
 
-    void app.close().then(
-      () => {
-        clearTimeout(timer);
+    const close = async (): Promise<void> => {
+      const release = options.releaseIdle;
+      const releaser = release === undefined ? undefined : setInterval(release, 50);
+      try {
+        await app.close();
+        finish(0);
+      } catch {
+        finish(1);
+      } finally {
         if (releaser !== undefined) {
           clearInterval(releaser);
         }
-        exit(0);
-      },
-      () => {
-        clearTimeout(timer);
-        if (releaser !== undefined) {
-          clearInterval(releaser);
-        }
-        exit(1);
-      },
-    );
+      }
+    };
+
+    const wait = options.beforeClose === undefined ? Promise.resolve() : options.beforeClose();
+
+    void wait.then(close, () => finish(1));
   };
 }

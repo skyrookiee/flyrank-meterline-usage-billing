@@ -4,6 +4,7 @@ import { ERROR_CATALOGUE } from '../../src/errors/catalogue';
 import type { ErrorCode, ErrorResponseBody } from '../../src/errors/catalogue';
 import { ErrorContractFilter } from '../../src/errors/error-contract.filter';
 import { ServiceError } from '../../src/errors/service-error';
+import { ServiceState } from '../../src/health/service-state';
 import { RequestIdMiddleware } from '../../src/http/request-id.middleware';
 import { REQUEST_ID_HEADER } from '../../src/http/request-context';
 import { FakeResponse, fakeRequest, hostFor } from '../helpers/fake-http';
@@ -124,9 +125,13 @@ describe('the error contract', () => {
     const response = new FakeResponse();
     const filter = new ErrorContractFilter();
 
-    new RequestIdMiddleware().use(fakeRequest(), response as unknown as Response, () => {
-      filter.catch(new NotFoundException(), hostFor(response));
-    });
+    new RequestIdMiddleware(new ServiceState()).use(
+      fakeRequest(),
+      response as unknown as Response,
+      () => {
+        filter.catch(new NotFoundException(), hostFor(response));
+      },
+    );
 
     expect(response.headers[REQUEST_ID_HEADER]).toBeTruthy();
     expect((response.body as ErrorResponseBody).error.requestId).toBe(

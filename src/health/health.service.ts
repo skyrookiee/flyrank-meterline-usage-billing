@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { SERVICE_ID, SERVICE_VERSION } from '../service-identity';
+import { ServiceState } from './service-state';
 
    
                              
@@ -31,10 +32,17 @@ export interface ReadinessBody {
   readonly checks: Record<string, CheckResult>;
 }
 
+                                                         
+export function degradedBody(checks: Record<string, CheckResult> = {}): ReadinessBody {
+  return { status: 'degraded', checks };
+}
+
 @Injectable()
 export class HealthService {
   private readonly checks = new Map<string, ReadinessCheck>();
   private readonly startedAt = process.hrtime.bigint();
+
+  constructor(private readonly state: ServiceState) {}
 
                                                          
   register(check: ReadinessCheck): void {
@@ -54,7 +62,7 @@ export class HealthService {
                                                                            
   async readiness(): Promise<ReadinessBody> {
     const checks: Record<string, CheckResult> = {};
-    let degraded = false;
+    let degraded = this.state.isDraining();
 
     for (const [name, check] of this.checks) {
       const result = await this.runCheck(check);

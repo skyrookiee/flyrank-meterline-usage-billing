@@ -9,11 +9,16 @@ import { RequestIdMiddleware } from './http/request-id.middleware';
                           
   
                                                                                          
-                                                    
+                                                                                  
+                                                                                
    
 @Module({
   imports: [HealthModule],
-  providers: [{ provide: APP_FILTER, useClass: ErrorContractFilter }],
+  providers: [
+    RequestIdMiddleware,
+    ErrorContractFilter,
+    { provide: APP_FILTER, useExisting: ErrorContractFilter },
+  ],
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer): void {

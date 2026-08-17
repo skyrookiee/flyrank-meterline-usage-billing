@@ -1,26 +1,29 @@
-import type { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
 import type { Server } from 'node:http';
 import request from 'supertest';
-import { AppModule } from '../../src/app.module';
+import { startService } from '../../src/bootstrap';
+import type { RunningService } from '../../src/bootstrap';
 import type { ErrorResponseBody } from '../../src/errors/catalogue';
+import { reserveFreePort } from '../helpers/app-process';
 import { captureLogLines, waitForLogLines } from '../helpers/log-capture';
 
+const SIGNING_SECRET = 'meterline-test-signing-secret-value-0001';
 const SAFE_IDENTIFIER = '01J9Z3K7QW8E2M4N6P8R0S2T4V';
 
 describe('the running service', () => {
-  let app: INestApplication;
+  let service: RunningService;
   let server: Server;
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-    app = moduleRef.createNestApplication({ logger: false });
-    await app.init();
-    server = app.getHttpServer() as Server;
+    const port = await reserveFreePort();
+    service = await startService({
+      env: { JWT_SECRET: SIGNING_SECRET, PORT: String(port), NODE_ENV: 'test' },
+      exit: jest.fn(),
+    });
+    server = service.app.getHttpServer() as Server;
   });
 
   afterAll(async () => {
-    await app.close();
+    await service.app.close().catch(() => undefined);
   });
 
   it('answers a failing request with the identifier in the header, the log line and the body', async () => {

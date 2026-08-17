@@ -1,0 +1,131 @@
+import { createServer } from 'node:net';
+import type { AddressInfo } from 'node:net';
+import { BindRefused, startService, StartupRefused } from '../../src/bootstrap';
+import type { RunningService } from '../../src/bootstrap';
+import { ErrorContractFilter } from '../../src/errors/error-contract.filter';
+import { HealthService } from '../../src/health/health.service';
+import { ServiceState } from '../../src/health/service-state';
+import { RequestIdMiddleware } from '../../src/http/request-id.middleware';
+import { currentLogLevel } from '../../src/logging/logger';
+import { SERVICE_ID, SERVICE_VERSION } from '../../src/service-identity';
+import { reserveFreePort, waitFor } from '../helpers/app-process';
+import { captureLogLines, parseLogLines } from '../helpers/log-capture';
+
+const SIGNING_SECRET = 'meterline-test-signing-secret-value-0001';
+
+const started: RunningService[] = [];
+
+afterEach(async () => {
+  for (const service of started.splice(0)) {
+    await service.app.close().catch(() => undefined);
+  }
+});
+
+function completeEnvironment(port: number): NodeJS.ProcessEnv {
+  return {
+    JWT_SECRET: SIGNING_SECRET,
+    PORT: String(port),
+    NODE_ENV: 'test',
+    LOG_LEVEL: 'info',
+  };
+}
+
+describe('the wired application', () => {
+  it('refuses an incomplete environment and names what is missing', async () => {
+    const exit = jest.fn();
+
+    const failure = await startService({ env: {}, exit }).catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(StartupRefused);
+    expect((failure as StartupRefused).problems.map((problem) => problem.variable)).toEqual([
+      'JWT_SECRET',
+    ]);
+    expect(exit).not.toHaveBeenCalled();
+  });
+
+  it('starts with a complete environment and contains every component', async () => {
+    const port = await reserveFreePort();
+
+    const service = await startService({
+      env: completeEnvironment(port),
+      exit: jest.fn(),
+    });
+    started.push(service);
+
+    expect(service.config.port).toBe(port);
+    expect(service.health).toBeInstanceOf(HealthService);
+    expect(service.state).toBeInstanceOf(ServiceState);
+    expect(service.requestIdentity).toBeInstanceOf(RequestIdMiddleware);
+    expect(service.errorContract).toBeInstanceOf(ErrorContractFilter);
+    expect(currentLogLevel()).toBe('info');
+  });
+
+  it('announces the service with four fields and discloses nothing', async () => {
+    const port = await reserveFreePort();
+    const capture = captureLogLines();
+    let service: RunningService;
+
+    try {
+      service = await startService({ env: completeEnvironment(port), exit: jest.fn() });
+    } finally {
+      capture.restore();
+    }
+    started.push(service);
+
+    const lines = parseLogLines(capture.lines);
+    const announcement = lines.find((line) => line['event'] === 'service.listening');
+
+    expect(announcement).toBeDefined();
+    expect(Object.keys(announcement ?? {}).sort()).toEqual([
+      'environment',
+      'event',
+      'level',
+      'port',
+      'requestId',
+      'service',
+      'ts',
+      'version',
+    ]);
+    expect(announcement?.['service']).toBe(SERVICE_ID);
+    expect(announcement?.['version']).toBe(SERVICE_VERSION);
+    expect(announcement?.['port']).toBe(port);
+    expect(announcement?.['environment']).toBe('test');
+    expect(capture.lines.join('')).not.toContain(SIGNING_SECRET);
+  });
+
+  it('refuses to start when the port cannot be bound', async () => {
+    const server = createServer();
+    await new Promise<void>((resolve, reject) => {
+      server.on('error', reject);
+      server.listen({ port: 0, exclusive: true }, () => resolve());
+    });
+    const port = (server.address() as AddressInfo).port;
+    const exit = jest.fn();
+
+    try {
+      const failure = await startService({
+        env: completeEnvironment(port),
+        exit,
+      }).catch((error: unknown) => error);
+
+      expect(failure).toBeInstanceOf(BindRefused);
+      expect((failure as BindRefused).port).toBe(port);
+      expect(exit).not.toHaveBeenCalled();
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
+  it('drains and reports success when it is asked to stop', async () => {
+    const port = await reserveFreePort();
+    const exit = jest.fn();
+
+    const service = await startService({ env: completeEnvironment(port), exit });
+    started.push(service);
+
+    service.stop();
+    await waitFor(() => exit.mock.calls.length > 0);
+
+    expect(exit).toHaveBeenCalledWith(0);
+  });
+});

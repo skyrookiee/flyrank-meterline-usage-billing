@@ -21,10 +21,14 @@ export interface RequestLine {
    
                          
   
-                                                                                         
-                                                 
+                                                                                      
+                                                                                     
+                                            
    
 export function levelForStatus(status: number): LogLevel {
+  if (status === 502 || status === 503 || status === 504) {
+    return 'warn';
+  }
   if (status >= 500) {
     return 'error';
   }
