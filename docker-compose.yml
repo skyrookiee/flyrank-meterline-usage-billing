@@ -1,0 +1,41 @@
+# The compose topology of Meterline: one service, one published port, one named volume.
+#
+# The service builds the image and runs the startup program as its first process. The
+# database lives in the same container, so it is neither a second service nor a published
+# port: the only thing this file does beyond starting the service is give it a place to
+# keep its data and a way in.
+#
+# The operator's environment file is injected at run time and is never copied into the image
+# or into the container. Only two values are overridden, because only two addresses are
+# container-specific: the database the application connects to, and the webhook target the
+# application sends its signed provider events to. Every other value reaches the container
+# exactly as the operator wrote it, which is what lets the same file run the service on the
+# host.
+
+name: meterline
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: meterline
+    ports:
+      # The host port the operator chose, mapped onto the port the application listens on.
+      # It is published on the loopback interface only, because this is a local environment.
+      - '127.0.0.1:${API_HOST_PORT:-3200}:${PORT:-3200}'
+    env_file:
+      # The path is a variable so that the integration suite can run the stack against its
+      # own environment file without touching the operator's.
+      - '${METERLINE_ENV_FILE:-.env}'
+    environment:
+      # The embedded database, on the container's own loopback interface. The password is
+      # interpolated from the operator's environment and never written into this file.
+      DATABASE_URL: 'postgresql://${POSTGRES_USER:-meterline}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required in the environment file}@127.0.0.1:5432/${POSTGRES_DB:-meterline}'
+      WEBHOOK_TARGET_URL: 'http://127.0.0.1:${PORT:-3200}/v1/webhooks/stripe'
+    volumes:
+      # The cluster lives here, and nowhere else. Removing the volume resets the data.
+      - pgdata:/var/lib/postgresql/data
+
+volumes:
+  pgdata:

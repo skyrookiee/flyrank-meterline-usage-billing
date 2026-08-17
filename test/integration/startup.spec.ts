@@ -85,11 +85,11 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-                                                    
-function get(url: string): Promise<{ status: number; body: string }> {
+                                                                           
+function get(url: string, agent?: http.Agent): Promise<{ status: number; body: string }> {
   return new Promise((resolve, reject) => {
     http
-      .get(url, { agent: false }, (response) => {
+      .get(url, { agent: agent ?? false }, (response) => {
         let body = '';
         response.on('data', (chunk) => (body += chunk));
         response.on('end', () => resolve({ status: response.statusCode ?? 0, body }));
@@ -413,12 +413,18 @@ describe('the ordered startup', () => {
     const inFlight: { began: number; ended: number; delivered: boolean }[] = [];
     let stopping = false;
 
+                                                                                             
+                                                                                             
+                                                                                           
+                                         
+    const agent = new http.Agent({ keepAlive: true, maxSockets: 5 });
+
     const load = (async () => {
       while (!stopping && Date.now() - startedAt < 30_000) {
         const batch = Array.from({ length: 5 }, async () => {
           const began = Date.now();
           try {
-            const response = await get(`http://127.0.0.1:${publishedPort}/health`);
+            const response = await get(`http://127.0.0.1:${publishedPort}/health`, agent);
             responses.push(response);
             inFlight.push({ began, ended: Date.now(), delivered: true });
           } catch {
@@ -434,6 +440,7 @@ describe('the ordered startup', () => {
     dockerOrThrow('stop', '-t', '20', CONTAINER);
     stopping = true;
     await load;
+    agent.destroy();
 
     const elapsed = Date.now() - signalledAt;
     const exitCode = docker('inspect', '--format', '{{.State.ExitCode}}', CONTAINER).output.trim();

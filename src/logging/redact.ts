@@ -22,6 +22,7 @@ export const SENSITIVE_KEYS: ReadonlySet<string> = new Set([
   'stripewebhooksecret',
   'jwt_secret',
   'database_url',
+  'postgres_password',
   'openai_api_key',
   'stripe_secret_key',
   'stripe_webhook_secret',
