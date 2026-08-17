@@ -1,5 +1,4 @@
-import { spawn, spawnSync } from 'node:child_process';
-import type { ChildProcess } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
@@ -8,6 +7,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import ts from 'typescript';
 import { createShutdownHandler } from '../../src/lifecycle';
+import {
+  isPortFree,
+  reserveFreePort,
+  startApp,
+  stopRunningApps,
+  waitFor,
+} from '../helpers/app-process';
 
 const projectRoot = join(__dirname, '..', '..');
 const loadModule = createRequire(__filename);
@@ -45,81 +51,9 @@ const RUNBOOK_COMMANDS = [
   'secrets:generate',
 ];
 
-const SIGNING_SECRET = 'meterline-test-signing-secret-value-0001';
-
-const running = new Set<ChildProcess>();
-
 afterEach(() => {
-  for (const child of running) {
-    if (child.exitCode === null && child.signalCode === null) {
-      child.kill('SIGKILL');
-    }
-  }
-  running.clear();
+  stopRunningApps();
 });
-
-function reserveFreePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const server = createServer();
-    server.on('error', reject);
-    server.listen({ port: 0, exclusive: true }, () => {
-      const address = server.address() as AddressInfo;
-      server.close(() => resolve(address.port));
-    });
-  });
-}
-
-function isPortFree(port: number): Promise<boolean> {
-  return new Promise((resolve) => {
-    const server = createServer();
-    server.on('error', () => resolve(false));
-    server.listen(port, '127.0.0.1', () => server.close(() => resolve(true)));
-  });
-}
-
-interface SpawnedApp {
-  child: ChildProcess;
-  output: () => string;
-  exited: Promise<{ code: number | null; signal: NodeJS.Signals | null }>;
-}
-
-function startApp(env: Record<string, string>): SpawnedApp {
-  const child = spawn(process.execPath, ['-r', 'ts-node/register/transpile-only', 'src/main.ts'], {
-    cwd: projectRoot,
-    env: { ...process.env, JWT_SECRET: SIGNING_SECRET, ...env },
-  });
-  running.add(child);
-
-  let output = '';
-  child.stdout.setEncoding('utf8');
-  child.stderr.setEncoding('utf8');
-  child.stdout.on('data', (chunk: string) => {
-    output += chunk;
-  });
-  child.stderr.on('data', (chunk: string) => {
-    output += chunk;
-  });
-
-  const exited = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((resolve) => {
-    child.on('close', (code, signal) => {
-      running.delete(child);
-      resolve({ code, signal });
-    });
-  });
-
-  return { child, output: () => output, exited };
-}
-
-async function waitFor(condition: () => boolean, timeoutMs = 30_000): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    if (condition()) {
-      return;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 50));
-  }
-  throw new Error('The condition was not met inside the timeout.');
-}
 
 describe('the project skeleton and the build pipeline', () => {
   it('names the service meterline in the package identity', () => {
@@ -198,7 +132,7 @@ describe('the project skeleton and the build pipeline', () => {
     const close = jest.fn(() => Promise.resolve());
     const exit = jest.fn();
 
-    createShutdownHandler({ close }, exit)();
+    createShutdownHandler({ close }, exit, { timeoutMs: 1_000, onTimeout: () => {} })();
     await new Promise((resolve) => setImmediate(resolve));
 
     expect(close).toHaveBeenCalledTimes(1);

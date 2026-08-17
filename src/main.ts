@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
+import type { Server } from 'node:http';
 import { AppModule } from './app.module';
 import { publicConfiguration } from './config/configuration';
 import { validateConfiguration } from './config/validate';
@@ -41,11 +42,35 @@ async function main(): Promise<void> {
     configuration: publicConfiguration(config),
   });
 
-  const shutdown = createShutdownHandler(app, (code) => {
-    process.exit(code);
-  });
-  process.on('SIGTERM', shutdown);
-  process.on('SIGINT', shutdown);
+  const server = app.getHttpServer() as Server;
+  const shutdown = createShutdownHandler(
+    app,
+    (code) => {
+      process.exit(code);
+    },
+    {
+      timeoutMs: config.shutdownTimeoutMs,
+      onTimeout: (timeoutMs) => {
+        writeLog('warn', 'service.shutdown_timeout', { timeoutMs });
+      },
+      releaseIdle: () => {
+        server.closeIdleConnections();
+      },
+    },
+  );
+
+  let stopping = false;
+  const stop = (): void => {
+    if (stopping) {
+      return;
+    }
+    stopping = true;
+    writeLog('info', 'service.stopping', { timeoutMs: config.shutdownTimeoutMs });
+    shutdown();
+  };
+
+  process.on('SIGTERM', stop);
+  process.on('SIGINT', stop);
 }
 
 void main();

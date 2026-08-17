@@ -2,6 +2,7 @@ import { MiddlewareConsumer, Module, RequestMethod } from '@nestjs/common';
 import type { NestModule } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
 import { ErrorContractFilter } from './errors/error-contract.filter';
+import { HealthModule } from './health/health.module';
 import { RequestIdMiddleware } from './http/request-id.middleware';
 
    
@@ -11,6 +12,7 @@ import { RequestIdMiddleware } from './http/request-id.middleware';
                                                     
    
 @Module({
+  imports: [HealthModule],
   providers: [{ provide: APP_FILTER, useClass: ErrorContractFilter }],
 })
 export class AppModule implements NestModule {
