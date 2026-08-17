@@ -173,10 +173,10 @@ function buildConfiguration(resolved: Map<string, Resolved>): ServiceConfigurati
     argon2MemoryKib: numberValue(resolved, 'ARGON2_MEMORY_KIB'),
     argon2Iterations: numberValue(resolved, 'ARGON2_ITERATIONS'),
     argon2Parallelism: numberValue(resolved, 'ARGON2_PARALLELISM'),
-    databaseUrl: optionalSecret(resolved, 'DATABASE_URL'),
+    databaseUrl: requiredSecret(resolved, 'DATABASE_URL'),
     migrationsDir: textValue(resolved, 'MIGRATIONS_DIR'),
     databasePoolMax: numberValue(resolved, 'DATABASE_POOL_MAX'),
-    databaseStatementTimeoutMs: optionalNumberValue(resolved, 'DATABASE_STATEMENT_TIMEOUT_MS'),
+    databaseStatementTimeoutMs: numberValue(resolved, 'DATABASE_STATEMENT_TIMEOUT_MS'),
     openaiBaseUrl: textValue(resolved, 'OPENAI_BASE_URL'),
     openaiApiKey: optionalSecret(resolved, 'OPENAI_API_KEY'),
     openaiModel: textValue(resolved, 'OPENAI_MODEL'),
@@ -229,4 +229,12 @@ function optionalNumberValue(resolved: Map<string, Resolved>, name: string): num
 function optionalSecret(resolved: Map<string, Resolved>, name: string): Secret | undefined {
   const value = resolved.get(name);
   return typeof value === 'string' ? new Secret(value) : undefined;
+}
+
+function requiredSecret(resolved: Map<string, Resolved>, name: string): Secret {
+  const value = resolved.get(name);
+  if (typeof value !== 'string') {
+    throw new Error(`The configuration rule ${name} produced no value.`);
+  }
+  return new Secret(value);
 }

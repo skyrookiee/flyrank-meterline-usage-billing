@@ -3,6 +3,8 @@ export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 export type ReasoningEffort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 export type AiTransport = 'responses' | 'chat' | 'auto';
 
+export const SERVICE_CONFIGURATION = 'SERVICE_CONFIGURATION';
+
    
                                            
   
@@ -36,10 +38,10 @@ export interface ServiceConfiguration {
   readonly argon2MemoryKib: number;
   readonly argon2Iterations: number;
   readonly argon2Parallelism: number;
-  readonly databaseUrl: Secret | undefined;
+  readonly databaseUrl: Secret;
   readonly migrationsDir: string | undefined;
   readonly databasePoolMax: number;
-  readonly databaseStatementTimeoutMs: number | undefined;
+  readonly databaseStatementTimeoutMs: number;
   readonly openaiBaseUrl: string | undefined;
   readonly openaiApiKey: Secret | undefined;
   readonly openaiModel: string | undefined;

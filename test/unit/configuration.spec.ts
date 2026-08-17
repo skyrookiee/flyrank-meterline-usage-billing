@@ -9,7 +9,11 @@ import { validateConfiguration } from '../../src/config/validate';
 const projectRoot = join(__dirname, '..', '..');
 const SIGNING_SECRET = 'meterline-test-signing-secret-value-0001';
 
-const COMPLETE_ENVIRONMENT: NodeJS.ProcessEnv = { JWT_SECRET: SIGNING_SECRET };
+const COMPLETE_ENVIRONMENT: NodeJS.ProcessEnv = {
+  JWT_SECRET: SIGNING_SECRET,
+  DATABASE_URL: 'postgresql://meterline:a-password@127.0.0.1:5432/meterline',
+  DATABASE_STATEMENT_TIMEOUT_MS: '15000',
+};
 
 function generateSecret(): string {
   const result = spawnSync(
@@ -198,8 +202,8 @@ describe('the configuration contract', () => {
     expect(first).not.toBe(second);
     expect(first.length).toBeGreaterThanOrEqual(32);
     expect(second.length).toBeGreaterThanOrEqual(32);
-    expect(validateConfiguration({ JWT_SECRET: first }).ok).toBe(true);
-    expect(validateConfiguration({ JWT_SECRET: second }).ok).toBe(true);
+    expect(validateConfiguration({ ...COMPLETE_ENVIRONMENT, JWT_SECRET: first }).ok).toBe(true);
+    expect(validateConfiguration({ ...COMPLETE_ENVIRONMENT, JWT_SECRET: second }).ok).toBe(true);
     expect(readdirSync(projectRoot)).toEqual(before);
   });
 });

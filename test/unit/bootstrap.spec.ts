@@ -12,6 +12,8 @@ import { reserveFreePort, waitFor } from '../helpers/app-process';
 import { captureLogLines, parseLogLines } from '../helpers/log-capture';
 
 const SIGNING_SECRET = 'meterline-test-signing-secret-value-0001';
+const DATABASE_URL =
+  'postgresql://meterline:meterline-test-database-password@127.0.0.1:5432/meterline';
 
 const started: RunningService[] = [];
 
@@ -27,6 +29,8 @@ function completeEnvironment(port: number): NodeJS.ProcessEnv {
     PORT: String(port),
     NODE_ENV: 'test',
     LOG_LEVEL: 'info',
+    DATABASE_URL,
+    DATABASE_STATEMENT_TIMEOUT_MS: '15000',
   };
 }
 
@@ -39,6 +43,8 @@ describe('the wired application', () => {
     expect(failure).toBeInstanceOf(StartupRefused);
     expect((failure as StartupRefused).problems.map((problem) => problem.variable)).toEqual([
       'JWT_SECRET',
+      'DATABASE_URL',
+      'DATABASE_STATEMENT_TIMEOUT_MS',
     ]);
     expect(exit).not.toHaveBeenCalled();
   });

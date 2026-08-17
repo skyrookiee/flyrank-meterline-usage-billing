@@ -6,6 +6,7 @@ import { AppModule } from './app.module';
 import type { ServiceConfiguration } from './config/configuration';
 import type { ConfigurationProblem } from './config/validate';
 import { validateConfiguration } from './config/validate';
+import { DatabaseClient } from './database/database-client';
 import { ErrorContractFilter } from './errors/error-contract.filter';
 import { HealthService } from './health/health.service';
 import { ServiceState } from './health/service-state';
@@ -36,6 +37,8 @@ export interface RunningService {
   readonly state: ServiceState;
   readonly requestIdentity: RequestIdMiddleware;
   readonly errorContract: ErrorContractFilter;
+                                                               
+  readonly database: DatabaseClient;
   readonly stop: () => void;
 }
 
@@ -75,8 +78,18 @@ export async function startService(options: ServiceOptions): Promise<RunningServ
                                             
   setLogLevel(effectiveLogLevel(config.logLevel, config.nodeEnv));
 
-  const app = await NestFactory.create(AppModule, { logger: false });
+  const app = await NestFactory.create(AppModule.forService(config), { logger: false });
   const state = app.get(ServiceState);
+  const health = app.get(HealthService);
+  const database = app.get(DatabaseClient);
+
+                                                                                       
+                                                                                         
+               
+  health.register({
+    name: 'database',
+    run: async () => ({ status: 'ok', latencyMs: await database.probe() }),
+  });
 
   try {
     await app.listen(config.port);
@@ -131,6 +144,7 @@ export async function startService(options: ServiceOptions): Promise<RunningServ
     state,
     requestIdentity: app.get(RequestIdMiddleware),
     errorContract: app.get(ErrorContractFilter),
+    database,
     stop,
   };
 }

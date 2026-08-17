@@ -40,6 +40,7 @@ describe('the container health and the restart policy', () => {
       POSTGRES_DB: 'meterline',
       POSTGRES_USER: 'meterline',
       POSTGRES_PASSWORD: DATABASE_PASSWORD,
+      DATABASE_STATEMENT_TIMEOUT_MS: '15000',
     });
 
     const built = compose(['build'], environmentFile, PROJECT);

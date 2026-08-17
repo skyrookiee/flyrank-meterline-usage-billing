@@ -9,6 +9,15 @@ import { captureLogLines, waitForLogLines } from '../helpers/log-capture';
 const SIGNING_SECRET = 'meterline-test-signing-secret-value-0001';
 const SAFE_IDENTIFIER = '01J9Z3K7QW8E2M4N6P8R0S2T4V';
 
+   
+                                               
+  
+                                                                                        
+                                                                          
+   
+const DATABASE_URL =
+  'postgresql://meterline:meterline-test-database-password@127.0.0.1:5432/meterline';
+
 describe('the running service', () => {
   let service: RunningService;
   let server: Server;
@@ -16,7 +25,13 @@ describe('the running service', () => {
   beforeAll(async () => {
     const port = await reserveFreePort();
     service = await startService({
-      env: { JWT_SECRET: SIGNING_SECRET, PORT: String(port), NODE_ENV: 'test' },
+      env: {
+        JWT_SECRET: SIGNING_SECRET,
+        PORT: String(port),
+        NODE_ENV: 'test',
+        DATABASE_URL,
+        DATABASE_STATEMENT_TIMEOUT_MS: '15000',
+      },
       exit: jest.fn(),
     });
     server = service.app.getHttpServer() as Server;

@@ -4,6 +4,8 @@ import { startService } from '../../src/bootstrap';
 import type { RunningService } from '../../src/bootstrap';
 import { SERVICE_ID, SERVICE_VERSION } from '../../src/service-identity';
 import { reserveFreePort } from '../helpers/app-process';
+import { startTestDatabase } from '../helpers/postgres';
+import type { TestDatabase } from '../helpers/postgres';
 
 const SIGNING_SECRET = 'meterline-test-signing-secret-value-0001';
 
@@ -14,26 +16,43 @@ interface LivenessAnswer {
   readonly uptimeSeconds: number;
 }
 
+interface CheckAnswer {
+  readonly status: string;
+  readonly latencyMs?: number;
+}
+
 interface ReadinessAnswer {
   readonly status: string;
-  readonly checks: Record<string, unknown>;
+  readonly checks: Record<string, CheckAnswer>;
 }
 
 describe('the health routes of the running service', () => {
   let service: RunningService;
   let server: Server;
+  let database: TestDatabase;
 
   beforeAll(async () => {
+                                                                                       
+                                        
+    const databasePort = await reserveFreePort();
+    database = startTestDatabase(databasePort);
     const port = await reserveFreePort();
     service = await startService({
-      env: { JWT_SECRET: SIGNING_SECRET, PORT: String(port), NODE_ENV: 'test' },
+      env: {
+        JWT_SECRET: SIGNING_SECRET,
+        PORT: String(port),
+        NODE_ENV: 'test',
+        DATABASE_URL: database.url,
+        DATABASE_STATEMENT_TIMEOUT_MS: '15000',
+      },
       exit: jest.fn(),
     });
     server = service.app.getHttpServer() as Server;
-  });
+  }, 600_000);
 
   afterAll(async () => {
-    await service.app.close().catch(() => undefined);
+    await service?.app.close().catch(() => undefined);
+    database?.stop();
   });
 
   it('answers liveness without a credential', async () => {
@@ -48,12 +67,15 @@ describe('the health routes of the running service', () => {
     expect(response.headers['x-request-id']).toBeTruthy();
   });
 
-  it('answers readiness with the checks it performed', async () => {
+  it('answers readiness with the database it checked', async () => {
     const response = await request(server).get('/health/ready');
     const body = response.body as ReadinessAnswer;
 
     expect(response.status).toBe(200);
-    expect(body).toEqual({ status: 'ok', checks: {} });
+    expect(body.status).toBe('ok');
+    expect(Object.keys(body.checks)).toEqual(['database']);
+    expect(body.checks['database']?.status).toBe('ok');
+    expect(typeof body.checks['database']?.latencyMs).toBe('number');
     expect(response.headers['x-request-id']).toBeTruthy();
   });
 
@@ -65,6 +87,7 @@ describe('the health routes of the running service', () => {
       expect(answer).not.toMatch(/JWT_SECRET|DATABASE_URL|OPENAI|STRIPE/i);
       expect(answer).not.toMatch(/[A-Za-z]:\\|\/home\/|\/root\//);
       expect(answer).not.toContain('meterline-test-signing-secret');
+      expect(answer).not.toContain('meterline-test-database-password');
     }
   });
 });

@@ -97,9 +97,11 @@ export const RULES: readonly VariableRule[] = [
   },
   {
     name: 'DATABASE_URL',
-    mandatory: false,
+    mandatory: true,
     kind: 'postgresUrl',
     secret: true,
+    missingRemedy:
+      'Set DATABASE_URL to the connection string of the database, as an absolute postgresql:// URL',
   },
   {
     name: 'MIGRATIONS_DIR',
@@ -117,10 +119,12 @@ export const RULES: readonly VariableRule[] = [
   },
   {
     name: 'DATABASE_STATEMENT_TIMEOUT_MS',
-    mandatory: false,
+    mandatory: true,
     kind: 'integer',
     min: 1,
     secret: false,
+    missingRemedy:
+      'Set DATABASE_STATEMENT_TIMEOUT_MS to how long a single statement may run, as an integer of at least 1',
   },
   {
     name: 'OPENAI_BASE_URL',

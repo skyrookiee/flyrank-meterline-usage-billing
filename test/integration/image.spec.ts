@@ -12,6 +12,8 @@ const CONTAINER = 'meterline-it-cnt-01';
 const VOLUME = 'meterline-it-cnt-01-data';
 const SIGNING_SECRET = 'meterline-integration-signing-secret-value-0001';
 const DATABASE_PASSWORD = 'meterline-integration-database-password-0001';
+const STATEMENT_TIMEOUT = '15000';
+const DATABASE_URL = `postgresql://meterline:${DATABASE_PASSWORD}@127.0.0.1:5432/meterline`;
 
 const manifest = JSON.parse(readFileSync(join(WORKSPACE, 'package.json'), 'utf8')) as {
   devDependencies: Record<string, string>;
@@ -86,6 +88,10 @@ describe('the published image', () => {
       `JWT_SECRET=${SIGNING_SECRET}`,
       '-e',
       `POSTGRES_PASSWORD=${DATABASE_PASSWORD}`,
+      '-e',
+      `DATABASE_URL=${DATABASE_URL}`,
+      '-e',
+      `DATABASE_STATEMENT_TIMEOUT_MS=${STATEMENT_TIMEOUT}`,
       '-v',
       `${VOLUME}:/var/lib/postgresql/data`,
       '-p',
@@ -217,6 +223,10 @@ describe('the published image', () => {
       'POSTGRES_USER=meterline',
       '-e',
       `POSTGRES_PASSWORD=${DATABASE_PASSWORD}`,
+      '-e',
+      `DATABASE_URL=${DATABASE_URL}`,
+      '-e',
+      `DATABASE_STATEMENT_TIMEOUT_MS=${STATEMENT_TIMEOUT}`,
       IMAGE,
     );
 
@@ -252,6 +262,10 @@ describe('the published image', () => {
       `JWT_SECRET=${SIGNING_SECRET}`,
       '-e',
       `POSTGRES_PASSWORD=${DATABASE_PASSWORD}`,
+      '-e',
+      `DATABASE_URL=${DATABASE_URL}`,
+      '-e',
+      `DATABASE_STATEMENT_TIMEOUT_MS=${STATEMENT_TIMEOUT}`,
       '-v',
       `${VOLUME}:/var/lib/postgresql/data`,
       '-p',

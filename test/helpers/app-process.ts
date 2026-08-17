@@ -15,6 +15,16 @@ const projectRoot = join(__dirname, '..', '..');
 
 const SIGNING_SECRET = 'meterline-test-signing-secret-value-0001';
 
+   
+                                              
+  
+                                                                                         
+                                                                                      
+                                                     
+   
+const DATABASE_URL =
+  'postgresql://meterline:meterline-test-database-password@127.0.0.1:5432/meterline';
+
 const running = new Set<ChildProcess>();
 
 export interface SpawnedApp {
@@ -26,7 +36,13 @@ export interface SpawnedApp {
 export function startApp(env: Record<string, string>): SpawnedApp {
   const child = spawn(process.execPath, ['-r', 'ts-node/register/transpile-only', 'src/main.ts'], {
     cwd: projectRoot,
-    env: { ...process.env, JWT_SECRET: SIGNING_SECRET, ...env },
+    env: {
+      ...process.env,
+      JWT_SECRET: SIGNING_SECRET,
+      DATABASE_URL,
+      DATABASE_STATEMENT_TIMEOUT_MS: '15000',
+      ...env,
+    },
   });
   running.add(child);
 

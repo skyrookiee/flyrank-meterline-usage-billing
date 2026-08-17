@@ -87,6 +87,7 @@ describe('the compose stack', () => {
       POSTGRES_DB: 'meterline',
       POSTGRES_USER: 'meterline',
       POSTGRES_PASSWORD: DATABASE_PASSWORD,
+      DATABASE_STATEMENT_TIMEOUT_MS: '15000',
                                                                                       
       DATABASE_URL: 'postgresql://meterline:workstation@db.example.internal:5432/meterline',
       WEBHOOK_TARGET_URL: 'http://stripe-mock.local:9100/v1/webhooks/stripe',
@@ -309,6 +310,7 @@ describe('the compose stack', () => {
         POSTGRES_DB: 'meterline',
         POSTGRES_USER: 'meterline',
         POSTGRES_PASSWORD: DATABASE_PASSWORD,
+        DATABASE_STATEMENT_TIMEOUT_MS: '15000',
       });
       const project = 'meterline-it-cnt-05-nosecret';
 
@@ -345,6 +347,7 @@ describe('the compose stack', () => {
         POSTGRES_DB: 'meterline',
         POSTGRES_USER: 'meterline',
         POSTGRES_PASSWORD: DATABASE_PASSWORD,
+        DATABASE_STATEMENT_TIMEOUT_MS: '15000',
       });
       const project = 'meterline-it-cnt-05-taken';
 
