@@ -1,12 +1,18 @@
-import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { resolveContainerEnvironment } from '../../src/deployment/container-environment';
 import { reserveFreePort, waitFor } from '../helpers/app-process';
+import {
+  compose as composeRuntime,
+  containerEnvironment,
+  readEnvironment,
+  run,
+  writeEnvironment,
+} from '../helpers/compose';
 
    
                                      
@@ -15,74 +21,15 @@ import { reserveFreePort, waitFor } from '../helpers/app-process';
                                                                                         
    
 
-const WORKSPACE = join(__dirname, '..', '..');
-const COMPOSE_FILE = join(WORKSPACE, 'docker-compose.yml');
 const PROJECT = 'meterline-it-cnt-05';
 const SIGNING_SECRET = 'meterline-integration-signing-secret-value-0002';
 const DATABASE_PASSWORD = 'meterline-integration-database-password-0002';
 const PROBE_TABLE = 'cap009_persistence_probe';
 const PROBE_PAYLOAD = 'meterline-cap009-persisted-payload';
 
-interface Result {
-  readonly status: number | null;
-  readonly output: string;
-}
-
-function run(command: string, args: string[], env: NodeJS.ProcessEnv = process.env): Result {
-  const result = spawnSync(command, args, { cwd: WORKSPACE, encoding: 'utf8', env });
-  return { status: result.status, output: `${result.stdout ?? ''}${result.stderr ?? ''}` };
-}
-
-function compose(args: string[], envFile: string, project = PROJECT): Result {
-  return run(
-    'docker',
-    [
-      'compose',
-      '--project-directory',
-      WORKSPACE,
-      '--env-file',
-      envFile,
-      '-f',
-      COMPOSE_FILE,
-      '-p',
-      project,
-      ...args,
-    ],
-    { ...process.env, METERLINE_ENV_FILE: envFile },
-  );
-}
-
-function writeEnvironment(directory: string, name: string, values: Record<string, string>): string {
-  const path = join(directory, name);
-  const lines = Object.entries(values).map(([key, value]) => `${key}=${value}`);
-  writeFileSync(path, `${lines.join('\n')}\n`, 'utf8');
-  return path;
-}
-
-function readEnvironment(path: string): Record<string, string> {
-  const values: Record<string, string> = {};
-  for (const line of readFileSync(path, 'utf8').split('\n')) {
-    if (line.trim() === '' || line.trimStart().startsWith('#')) {
-      continue;
-    }
-    const at = line.indexOf('=');
-    values[line.slice(0, at)] = line.slice(at + 1);
-  }
-  return values;
-}
-
-function containerEnvironment(container: string): Record<string, string> {
-  const values: Record<string, string> = {};
-  for (const line of run('docker', ['exec', container, 'printenv']).output.split('\n')) {
-    if (line.trim() === '') {
-      continue;
-    }
-    const at = line.indexOf('=');
-    if (at > 0) {
-      values[line.slice(0, at)] = line.slice(at + 1);
-    }
-  }
-  return values;
+                                                             
+function compose(args: string[], envFile: string, project = PROJECT) {
+  return composeRuntime(args, envFile, project);
 }
 
 function checksum(path: string): string {
@@ -368,22 +315,18 @@ describe('the compose stack', () => {
       compose(['up', '-d'], withoutSecret, project);
       const id = compose(['ps', '-q', 'app'], withoutSecret, project).output.trim();
 
-      await waitFor(
-        () =>
-          run('docker', ['inspect', '--format', '{{.State.Status}}', id]).output.trim() ===
-          'exited',
-        240_000,
-      );
+                                                                                       
+                                                                                       
+                                                                                      
+      let exitCode = '0';
+      await waitFor(() => {
+        exitCode = run('docker', ['inspect', '--format', '{{.State.ExitCode}}', id]).output.trim();
+        return exitCode !== '' && exitCode !== '0';
+      }, 240_000);
 
-      const status = run('docker', [
-        'inspect',
-        '--format',
-        '{{.State.ExitCode}}',
-        id,
-      ]).output.trim();
       const logs = compose(['logs', 'app'], withoutSecret, project).output;
 
-      expect(status).not.toBe('0');
+      expect(exitCode).not.toBe('0');
       expect(logs).toContain('JWT_SECRET');
 
       compose(['down', '-v', '--remove-orphans'], withoutSecret, project);

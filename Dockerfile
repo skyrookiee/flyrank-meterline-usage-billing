@@ -71,8 +71,10 @@ ENV NODE_ENV=production \
                                                         
 EXPOSE 3200
 
-                                                                   
-HEALTHCHECK --interval=10s --timeout=3s --start-period=30s --retries=6 \
+                                                                                          
+                                                                                        
+               
+HEALTHCHECK --interval=15s --timeout=5s --start-period=40s --retries=5 \
     CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3200)+'/health/ready').then((r)=>process.exit(r.status===200?0:1)).catch(()=>process.exit(1))"
 
                                                                                     

@@ -20,6 +20,22 @@ services:
       context: .
       dockerfile: Dockerfile
     image: meterline
+    # A failed container comes back on its own; a container the operator stopped stays
+    # stopped.
+    restart: unless-stopped
+    healthcheck:
+      # The application's readiness answer, asked on the container's own loopback
+      # interface. The liveness answer is never the source: a process that is alive
+      # while it cannot serve is not healthy.
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:'+(process.env.PORT||3200)+'/health/ready').then((r)=>process.exit(r.status===200?0:1)).catch(()=>process.exit(1))"
+      interval: 15s
+      timeout: 5s
+      start_period: 40s
+      retries: 5
     ports:
       # The host port the operator chose, mapped onto the port the application listens on.
       # It is published on the loopback interface only, because this is a local environment.

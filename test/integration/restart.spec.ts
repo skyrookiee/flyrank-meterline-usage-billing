@@ -1,0 +1,163 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import {
+  HEALTH_FAILURE_BUDGET,
+  HEALTH_INTERVAL_MS,
+  HEALTH_SOURCE_PATH,
+  HEALTH_START_PERIOD_MS,
+  HEALTH_TIMEOUT_MS,
+  LIVENESS_PATH,
+} from '../../src/deployment/container-health';
+import { reserveFreePort, waitFor } from '../helpers/app-process';
+import { compose, inspect, run, writeEnvironment } from '../helpers/compose';
+
+   
+                                                 
+  
+                                                                                    
+                                                                           
+   
+
+const PROJECT = 'meterline-it-cnt-06';
+const SIGNING_SECRET = 'meterline-integration-signing-secret-value-0003';
+const DATABASE_PASSWORD = 'meterline-integration-database-password-0003';
+
+describe('the container health and the restart policy', () => {
+  let directory = '';
+  let environmentFile = '';
+  let container = '';
+  let recordedBefore: string[] = [];
+
+  beforeAll(async () => {
+    directory = mkdtempSync(join(tmpdir(), 'meterline-cap010-'));
+
+    environmentFile = writeEnvironment(directory, 'stack.env', {
+      NODE_ENV: 'production',
+      PORT: '3200',
+      API_HOST_PORT: String(await reserveFreePort()),
+      JWT_SECRET: SIGNING_SECRET,
+      POSTGRES_DB: 'meterline',
+      POSTGRES_USER: 'meterline',
+      POSTGRES_PASSWORD: DATABASE_PASSWORD,
+    });
+
+    const built = compose(['build'], environmentFile, PROJECT);
+    if (built.status !== 0) {
+      throw new Error(`The image could not be built: ${built.output}`);
+    }
+
+    const started = compose(['up', '-d'], environmentFile, PROJECT);
+    if (started.status !== 0) {
+      throw new Error(`The stack could not be started: ${started.output}`);
+    }
+
+    container = compose(['ps', '-q', 'app'], environmentFile, PROJECT).output.trim();
+    await waitFor(() => healthStatus() === 'healthy', 240_000);
+    recordedBefore = recordedSet();
+  }, 1_800_000);
+
+  afterAll(() => {
+    compose(['down', '-v', '--remove-orphans'], environmentFile, PROJECT);
+    if (directory !== '') {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  function healthStatus(): string {
+    return inspect(container, '{{.State.Health.Status}}');
+  }
+
+  function restartCount(): number {
+    return Number(inspect(container, '{{.RestartCount}}'));
+  }
+
+  function recordedSet(): string[] {
+    const output = run('docker', [
+      'exec',
+      '-e',
+      `PGPASSWORD=${DATABASE_PASSWORD}`,
+      container,
+      '/usr/lib/postgresql/16/bin/psql',
+      '-h',
+      '127.0.0.1',
+      '-U',
+      'meterline',
+      '-d',
+      'meterline',
+      '-tAc',
+      'SELECT version FROM schema_migrations ORDER BY ordinal',
+    ]).output;
+
+    return output
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line !== '');
+  }
+
+  it('takes the health result from the readiness answer, with the documented parameters', () => {
+    const declared = JSON.parse(inspect(container, '{{json .Config.Healthcheck}}')) as {
+      Test: string[];
+      Interval: number;
+      Timeout: number;
+      StartPeriod: number;
+      Retries: number;
+    };
+    const command = declared.Test.join(' ');
+
+    expect(command).toContain(HEALTH_SOURCE_PATH);
+    expect(command).not.toContain(`'${LIVENESS_PATH}'`);
+    expect(declared.Interval).toBe(HEALTH_INTERVAL_MS * 1_000_000);
+    expect(declared.Timeout).toBe(HEALTH_TIMEOUT_MS * 1_000_000);
+    expect(declared.StartPeriod).toBe(HEALTH_START_PERIOD_MS * 1_000_000);
+    expect(declared.Retries).toBe(HEALTH_FAILURE_BUDGET);
+  });
+
+  it('declares a restart policy that brings a failed container back', () => {
+    expect(inspect(container, '{{.HostConfig.RestartPolicy.Name}}')).toBe('unless-stopped');
+  });
+
+  it('reports the container unhealthy when the application stops answering', async () => {
+                                                                                         
+                                                              
+    const wedged = run('docker', [
+      'exec',
+      container,
+      'sh',
+      '-c',
+      'kill -STOP $(cat /proc/1/task/1/children)',
+    ]);
+    expect(wedged.status).toBe(0);
+
+    await waitFor(() => healthStatus() === 'unhealthy', 240_000);
+
+    expect(healthStatus()).toBe('unhealthy');
+  }, 300_000);
+
+  it('restarts the container when the health is lost, and the data survives', async () => {
+    const before = restartCount();
+    expect(recordedBefore).toEqual(['0001_schema_infrastructure']);
+
+    await waitFor(() => restartCount() > before, 300_000);
+    await waitFor(() => healthStatus() === 'healthy', 300_000);
+
+    expect(restartCount()).toBeGreaterThan(before);
+    expect(recordedSet()).toEqual(recordedBefore);
+
+    const recovery = run('docker', ['logs', container]).output;
+    expect(recovery).toContain('"phase":"cluster","outcome":"reused"');
+    expect(recovery.match(/"phase":"cluster","outcome":"created"/g)).toHaveLength(1);
+  }, 600_000);
+
+  it('keeps a container the operator stopped stopped', async () => {
+    const before = restartCount();
+
+    compose(['stop', 'app'], environmentFile, PROJECT);
+    await waitFor(() => inspect(container, '{{.State.Status}}') === 'exited', 120_000);
+
+    await new Promise((resolve) => setTimeout(resolve, 20_000));
+
+    expect(inspect(container, '{{.State.Status}}')).toBe('exited');
+    expect(restartCount()).toBe(before);
+  }, 300_000);
+});

@@ -37,6 +37,7 @@ export interface StartupSettings {
                                                                                         
   readonly databasePassword: string;
   readonly migrationsDirectory: string;
+  readonly applicationPort: number;
   readonly drainTimeoutMs: number;
 }
 
@@ -78,6 +79,7 @@ export function readSettings(env: NodeJS.ProcessEnv): StartupSettings {
     databaseUser,
     databasePassword: required(env, 'POSTGRES_PASSWORD'),
     migrationsDirectory: env.MIGRATIONS_DIR ?? MIGRATIONS_DIRECTORY,
+    applicationPort: Number(env.PORT ?? '3200'),
     drainTimeoutMs: (Number.isFinite(drainTimeoutMs) ? drainTimeoutMs : 10_000) + DRAIN_MARGIN_MS,
   };
 }

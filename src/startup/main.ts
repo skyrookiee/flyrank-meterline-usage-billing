@@ -1,6 +1,13 @@
 import { spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
+import {
+  HEALTH_FAILURE_BUDGET,
+  HEALTH_INTERVAL_MS,
+  HEALTH_SOURCE_PATH,
+  HEALTH_TIMEOUT_MS,
+} from '../deployment/container-health';
 import { setLogLevel, writeLog } from '../logging/logger';
+import { watchReadiness } from './health-watchdog';
 import { runPhases } from './phases';
 import type { Phase, PhaseOutcome, PhaseReport } from './phases';
 import { Database, runCommand } from './postgres';
@@ -82,6 +89,31 @@ async function main(): Promise<void> {
     process.exitCode = 1;
     return;
   }
+
+                                                                                            
+                                                                                         
+                                                                                 
+  void watchReadiness({
+    intervalMs: HEALTH_INTERVAL_MS,
+                                                                                         
+                                
+    budget: HEALTH_FAILURE_BUDGET + 1,
+    probe: () => probeReadiness(settings.applicationPort),
+    sleep: (ms) =>
+      new Promise((resolve) => {
+        setTimeout(resolve, ms).unref();
+      }),
+    stopping: () => terminating,
+    onUnhealthy: async () => {
+      terminating = true;
+      writeLog('error', 'startup.phase', {
+        phase: 'health',
+        outcome: 'failed',
+        reason: 'the application stopped answering its readiness endpoint',
+      });
+      await endContainer(database, settings, true);
+    },
+  });
 
   const status = await applicationExit;
   if (terminating) {
@@ -204,7 +236,20 @@ async function onSignal(database: Database, settings: StartupSettings): Promise<
     return;
   }
   terminating = true;
+  await endContainer(database, settings, false);
+}
 
+   
+                               
+  
+                                                                                      
+                                                                                    
+   
+async function endContainer(
+  database: Database,
+  settings: StartupSettings,
+  unhealthy: boolean,
+): Promise<void> {
   await terminate({
     stopAcceptingRequests: () => {
       application?.kill('SIGTERM');
@@ -213,8 +258,9 @@ async function onSignal(database: Database, settings: StartupSettings): Promise<
     closeDatabasePool: () => database.close(),
     stopDatabase: () => stopDatabase(database),
     exit: (code) => {
-      writeLog('info', 'startup.stopped', { status: code });
-      process.exitCode = code;
+      const status = unhealthy ? 1 : code;
+      writeLog('info', 'startup.stopped', { status });
+      process.exitCode = status;
                                                                                       
       if (application !== undefined) {
         application.kill('SIGKILL');
@@ -222,6 +268,19 @@ async function onSignal(database: Database, settings: StartupSettings): Promise<
       }
     },
   });
+}
+
+                                                                                          
+async function probeReadiness(port: number): Promise<boolean> {
+  try {
+    const response = await fetch(`http://127.0.0.1:${port}${HEALTH_SOURCE_PATH}`, {
+      signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS),
+    });
+    await response.body?.cancel();
+    return response.status === 200;
+  } catch {
+    return false;
+  }
 }
 
 function waitForApplication(timeoutMs: number): Promise<number | null> {

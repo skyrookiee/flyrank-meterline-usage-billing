@@ -3,8 +3,7 @@ import { HealthController } from './health.controller';
 import { HealthService } from './health.service';
 import { ServiceState } from './service-state';
 
-                                                                                  
-export const HEALTH_ROUTES: readonly string[] = ['/health', '/health/ready'];
+export { HEALTH_ROUTES } from './health-routes';
 
 @Module({
   controllers: [HealthController],
