@@ -1,10 +1,16 @@
-import { ArgumentsHost, Catch, HttpException, Logger } from '@nestjs/common';
+import { ArgumentsHost, Catch, HttpException } from '@nestjs/common';
 import type { ExceptionFilter } from '@nestjs/common';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import { buildErrorBody, ERROR_CATALOGUE } from './catalogue';
 import type { ErrorCode, ErrorDetails, FieldError } from './catalogue';
 import { ServiceError } from './service-error';
-import { currentRequestId, REQUEST_ID_HEADER } from '../http/request-context';
+import {
+  createRequestContext,
+  currentRequestContext,
+  REQUEST_ID_HEADER,
+} from '../http/request-context';
+import { generateRequestId } from '../http/request-id';
+import { buildRequestLine, writeRequestLine } from '../http/request-line';
 
 interface Translated {
   readonly status: number;
@@ -24,15 +30,18 @@ interface Translated {
    
 @Catch()
 export class ErrorContractFilter implements ExceptionFilter {
-  private readonly logger = new Logger('error-contract');
-
   catch(exception: unknown, host: ArgumentsHost): void {
-    const response = host.switchToHttp().getResponse<Response>();
-    const requestId = currentRequestId();
+    const http = host.switchToHttp();
+    const response = http.getResponse<Response>();
     const failure = this.translate(exception);
 
+                                                                                       
+                                                                                           
+    const known = currentRequestContext();
+    const context = known ?? createRequestContext(generateRequestId());
+    context.errorCode = failure.code;
     if (failure.internalDetail !== undefined) {
-      this.logger.error(failure.internalDetail);
+      context.detail = failure.internalDetail;
     }
 
     for (const [name, value] of Object.entries(failure.headers ?? {})) {
@@ -42,11 +51,22 @@ export class ErrorContractFilter implements ExceptionFilter {
                                                                                            
                                                                                            
                                              
-    response.setHeader(REQUEST_ID_HEADER, requestId);
+    response.setHeader(REQUEST_ID_HEADER, context.requestId);
+    response.status(failure.status);
 
-    response
-      .status(failure.status)
-      .json(buildErrorBody(failure.code, failure.message, requestId, failure.details));
+    if (known === undefined) {
+                                                                                    
+                                                                                            
+                                                                                        
+      writeRequestLine(
+        context,
+        buildRequestLine(http.getRequest<Request>(), response.statusCode, Date.now()),
+      );
+    }
+
+    response.json(
+      buildErrorBody(failure.code, failure.message, context.requestId, failure.details),
+    );
   }
 
   private translate(exception: unknown): Translated {

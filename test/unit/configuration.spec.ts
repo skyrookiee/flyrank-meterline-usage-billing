@@ -3,7 +3,7 @@ import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { publicConfiguration } from '../../src/config/configuration';
 import { RULES } from '../../src/config/contract';
-import { redact, REDACTED } from '../../src/config/redact';
+import { redact, REDACTED } from '../../src/logging/redact';
 import { validateConfiguration } from '../../src/config/validate';
 
 const projectRoot = join(__dirname, '..', '..');

@@ -1,12 +1,12 @@
 import { NotFoundException } from '@nestjs/common';
-import type { ArgumentsHost } from '@nestjs/common';
-import type { Request, Response } from 'express';
+import type { Response } from 'express';
 import { ERROR_CATALOGUE } from '../../src/errors/catalogue';
 import type { ErrorCode, ErrorResponseBody } from '../../src/errors/catalogue';
 import { ErrorContractFilter } from '../../src/errors/error-contract.filter';
 import { ServiceError } from '../../src/errors/service-error';
 import { RequestIdMiddleware } from '../../src/http/request-id.middleware';
 import { REQUEST_ID_HEADER } from '../../src/http/request-context';
+import { FakeResponse, fakeRequest, hostFor } from '../helpers/fake-http';
 
    
                                                                                             
@@ -36,32 +36,6 @@ const DOCUMENTED_CATALOGUE: Record<string, number> = {
   PROVIDER_UNAVAILABLE: 503,
   PROVIDER_TIMEOUT: 504,
 };
-
-class FakeResponse {
-  statusCode = 200;
-  headers: Record<string, string> = {};
-  body: unknown;
-
-  status(code: number): this {
-    this.statusCode = code;
-    return this;
-  }
-
-  json(payload: unknown): this {
-    this.body = payload;
-    return this;
-  }
-
-  setHeader(name: string, value: string): void {
-    this.headers[name] = value;
-  }
-}
-
-function hostFor(response: FakeResponse): ArgumentsHost {
-  return {
-    switchToHttp: () => ({ getResponse: () => response }),
-  } as unknown as ArgumentsHost;
-}
 
 interface Rendered {
   readonly status: number;
@@ -150,7 +124,7 @@ describe('the error contract', () => {
     const response = new FakeResponse();
     const filter = new ErrorContractFilter();
 
-    new RequestIdMiddleware().use({} as Request, response as unknown as Response, () => {
+    new RequestIdMiddleware().use(fakeRequest(), response as unknown as Response, () => {
       filter.catch(new NotFoundException(), hostFor(response));
     });
 

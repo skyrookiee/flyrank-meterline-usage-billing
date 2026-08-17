@@ -1,26 +1,34 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { randomUUID } from 'node:crypto';
+import type { ErrorCode } from '../errors/catalogue';
 
    
                        
   
                                                                                       
                                                                                      
-                                       
+                                                                                         
+                                                                             
    
 
 export const REQUEST_ID_HEADER = 'X-Request-Id';
 
-const requestIds = new AsyncLocalStorage<string>();
-
-export function generateRequestId(): string {
-  return randomUUID();
+export interface RequestContext {
+  readonly requestId: string;
+  errorCode: ErrorCode | undefined;
+  detail: string | undefined;
 }
 
-export function runWithRequestId<T>(requestId: string, callback: () => T): T {
-  return requestIds.run(requestId, callback);
+const contexts = new AsyncLocalStorage<RequestContext>();
+
+export function createRequestContext(requestId: string): RequestContext {
+  return { requestId, errorCode: undefined, detail: undefined };
 }
 
-export function currentRequestId(): string {
-  return requestIds.getStore() ?? generateRequestId();
+export function runWithRequest<T>(context: RequestContext, callback: () => T): T {
+  return contexts.run(context, callback);
+}
+
+                                                                   
+export function currentRequestContext(): RequestContext | undefined {
+  return contexts.getStore();
 }

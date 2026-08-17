@@ -1,15 +1,13 @@
 import 'reflect-metadata';
-import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { publicConfiguration } from './config/configuration';
 import { validateConfiguration } from './config/validate';
 import { createShutdownHandler } from './lifecycle';
+import { effectiveLogLevel, setLogLevel, writeLog } from './logging/logger';
 import { SERVICE_ID } from './service-identity';
 
 async function main(): Promise<void> {
-  const logger = new Logger(SERVICE_ID);
-
                                                                                          
                                                                              
   const result = validateConfiguration(process.env);
@@ -23,19 +21,25 @@ async function main(): Promise<void> {
 
   const config = result.config;
   const { port } = config;
+  setLogLevel(effectiveLogLevel(config.logLevel, config.nodeEnv));
 
-  const app = await NestFactory.create(AppModule);
+                                                                                          
+                                            
+  const app = await NestFactory.create(AppModule, { logger: false });
 
   try {
     await app.listen(port);
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
-    logger.error(`${SERVICE_ID} could not bind port ${port}: ${reason}`);
+    writeLog('error', 'service.bind_failed', { service: SERVICE_ID, port, reason });
     process.exit(1);
   }
 
-  logger.log(`configuration resolved: ${JSON.stringify(publicConfiguration(config))}`);
-  logger.log(`${SERVICE_ID} is listening on port ${port}`);
+  writeLog('info', 'service.listening', {
+    service: SERVICE_ID,
+    port,
+    configuration: publicConfiguration(config),
+  });
 
   const shutdown = createShutdownHandler(app, (code) => {
     process.exit(code);
