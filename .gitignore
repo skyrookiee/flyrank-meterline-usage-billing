@@ -1,0 +1,12 @@
+# The real credential lives here and must never be committed.
+.env
+
+# Dependencies and build output
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Logs and temporary files
+*.log
+coverage/
+.probe-output.txt
