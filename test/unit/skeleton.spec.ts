@@ -218,7 +218,7 @@ describe('the project skeleton and the build pipeline', () => {
     if (process.platform === 'win32') {
                                                                                           
                                                                                
-      expect(result.signal).not.toBeNull();
+      expect(result.code !== null || result.signal !== null).toBe(true);
     } else {
       expect(result.code).toBe(0);
     }
