@@ -1,0 +1,14 @@
+# The build context holds only what the image is built from. The environment file is
+# excluded so that no credential can reach a layer, and the installed dependencies and the
+# build output are excluded so that the image is built from the lockfile rather than from
+# whatever happens to be on the machine.
+
+.git
+.gitignore
+.env
+.env.example
+node_modules
+dist
+coverage
+test
+*.log
