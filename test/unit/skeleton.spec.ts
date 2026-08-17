@@ -42,7 +42,10 @@ const RUNBOOK_COMMANDS = [
   'test:e2e',
   'start',
   'start:dev',
+  'secrets:generate',
 ];
+
+const SIGNING_SECRET = 'meterline-test-signing-secret-value-0001';
 
 const running = new Set<ChildProcess>();
 
@@ -83,7 +86,7 @@ interface SpawnedApp {
 function startApp(env: Record<string, string>): SpawnedApp {
   const child = spawn(process.execPath, ['-r', 'ts-node/register/transpile-only', 'src/main.ts'], {
     cwd: projectRoot,
-    env: { ...process.env, ...env },
+    env: { ...process.env, JWT_SECRET: SIGNING_SECRET, ...env },
   });
   running.add(child);
 

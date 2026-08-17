@@ -1,0 +1,298 @@
+   
+                              
+  
+                                                                                             
+                                                                                         
+                                                                                        
+                                                                     
+   
+
+export type ValueKind = 'integer' | 'enum' | 'text' | 'url' | 'postgresUrl' | 'directory';
+
+export interface VariableRule {
+  readonly name: string;
+  readonly mandatory: boolean;
+  readonly default?: string;
+  readonly kind: ValueKind;
+  readonly allowed?: readonly string[];
+  readonly min?: number;
+  readonly max?: number;
+  readonly minLength?: number;
+  readonly secret: boolean;
+  readonly missingRemedy?: string;
+}
+
+export const RULES: readonly VariableRule[] = [
+  {
+    name: 'PORT',
+    mandatory: false,
+    default: '3200',
+    kind: 'integer',
+    min: 1,
+    max: 65535,
+    secret: false,
+  },
+  {
+    name: 'NODE_ENV',
+    mandatory: false,
+    kind: 'enum',
+    allowed: ['development', 'test', 'production'],
+    secret: false,
+  },
+  {
+    name: 'JWT_SECRET',
+    mandatory: true,
+    kind: 'text',
+    minLength: 32,
+    secret: true,
+    missingRemedy: 'Generate a signing secret with: npm run secrets:generate',
+  },
+  {
+    name: 'LOG_LEVEL',
+    mandatory: false,
+    default: 'info',
+    kind: 'enum',
+    allowed: ['debug', 'info', 'warn', 'error'],
+    secret: false,
+  },
+  {
+    name: 'SHUTDOWN_TIMEOUT_MS',
+    mandatory: false,
+    default: '10000',
+    kind: 'integer',
+    min: 1,
+    secret: false,
+  },
+  {
+    name: 'SESSION_TTL_HOURS',
+    mandatory: false,
+    default: '24',
+    kind: 'integer',
+    min: 1,
+    secret: false,
+  },
+  {
+    name: 'ARGON2_MEMORY_KIB',
+    mandatory: false,
+    default: '19456',
+    kind: 'integer',
+    min: 1,
+    secret: false,
+  },
+  {
+    name: 'ARGON2_ITERATIONS',
+    mandatory: false,
+    default: '2',
+    kind: 'integer',
+    min: 1,
+    secret: false,
+  },
+  {
+    name: 'ARGON2_PARALLELISM',
+    mandatory: false,
+    default: '1',
+    kind: 'integer',
+    min: 1,
+    secret: false,
+  },
+  {
+    name: 'DATABASE_URL',
+    mandatory: false,
+    kind: 'postgresUrl',
+    secret: true,
+  },
+  {
+    name: 'MIGRATIONS_DIR',
+    mandatory: false,
+    kind: 'directory',
+    secret: false,
+  },
+  {
+    name: 'DATABASE_POOL_MAX',
+    mandatory: false,
+    default: '10',
+    kind: 'integer',
+    min: 1,
+    secret: false,
+  },
+  {
+    name: 'DATABASE_STATEMENT_TIMEOUT_MS',
+    mandatory: false,
+    kind: 'integer',
+    min: 1,
+    secret: false,
+  },
+  {
+    name: 'OPENAI_BASE_URL',
+    mandatory: false,
+    kind: 'url',
+    secret: false,
+  },
+  {
+    name: 'OPENAI_API_KEY',
+    mandatory: false,
+    kind: 'text',
+    secret: true,
+  },
+  {
+    name: 'OPENAI_MODEL',
+    mandatory: false,
+    kind: 'text',
+    secret: false,
+  },
+  {
+    name: 'OPENAI_REASONING_EFFORT',
+    mandatory: false,
+    kind: 'enum',
+    allowed: ['low', 'medium', 'high', 'xhigh', 'max'],
+    secret: false,
+  },
+  {
+    name: 'MAX_OUTPUT_TOKENS',
+    mandatory: false,
+    kind: 'integer',
+    min: 1,
+    secret: false,
+  },
+  {
+    name: 'AI_TRANSPORT',
+    mandatory: false,
+    default: 'responses',
+    kind: 'enum',
+    allowed: ['responses', 'chat', 'auto'],
+    secret: false,
+  },
+  {
+    name: 'AI_TIMEOUT_MS',
+    mandatory: false,
+    default: '30000',
+    kind: 'integer',
+    min: 1,
+    secret: false,
+  },
+  {
+    name: 'AI_MAX_CONCURRENCY_PER_TENANT',
+    mandatory: false,
+    default: '4',
+    kind: 'integer',
+    min: 1,
+    secret: false,
+  },
+  {
+    name: 'AI_MAX_PROMPT_CHARS',
+    mandatory: false,
+    default: '8000',
+    kind: 'integer',
+    min: 1,
+    secret: false,
+  },
+  {
+    name: 'STRIPE_SECRET_KEY',
+    mandatory: false,
+    kind: 'text',
+    secret: true,
+  },
+  {
+    name: 'STRIPE_WEBHOOK_SECRET',
+    mandatory: false,
+    kind: 'text',
+    secret: true,
+  },
+  {
+    name: 'STRIPE_HOST',
+    mandatory: false,
+    default: 'localhost',
+    kind: 'text',
+    secret: false,
+  },
+  {
+    name: 'STRIPE_PORT',
+    mandatory: false,
+    default: '9100',
+    kind: 'integer',
+    min: 1,
+    max: 65535,
+    secret: false,
+  },
+  {
+    name: 'STRIPE_PROTOCOL',
+    mandatory: false,
+    default: 'http',
+    kind: 'enum',
+    allowed: ['http', 'https'],
+    secret: false,
+  },
+  {
+    name: 'WEBHOOK_TARGET_URL',
+    mandatory: false,
+    default: 'http://localhost:3200/v1/webhooks/stripe',
+    kind: 'url',
+    secret: false,
+  },
+  {
+    name: 'STRIPE_PLAN_PRICE_ID_PRO',
+    mandatory: false,
+    kind: 'text',
+    secret: false,
+  },
+  {
+    name: 'STRIPE_WEBHOOK_TOLERANCE_SECONDS',
+    mandatory: false,
+    default: '300',
+    kind: 'integer',
+    min: 1,
+    secret: false,
+  },
+  {
+    name: 'PUBLIC_BASE_URL',
+    mandatory: false,
+    kind: 'url',
+    secret: false,
+  },
+  {
+    name: 'PAYMENT_TIMEOUT_MS',
+    mandatory: false,
+    default: '15000',
+    kind: 'integer',
+    min: 1,
+    secret: false,
+  },
+];
+
+                                                            
+export function expectation(rule: VariableRule): string {
+  switch (rule.kind) {
+    case 'integer': {
+      if (rule.min !== undefined && rule.max !== undefined) {
+        return `an integer between ${rule.min} and ${rule.max}`;
+      }
+      if (rule.min !== undefined) {
+        return `an integer of at least ${rule.min}`;
+      }
+      if (rule.max !== undefined) {
+        return `an integer of at most ${rule.max}`;
+      }
+      return 'an integer';
+    }
+    case 'enum':
+      return `one of: ${rule.allowed?.join(', ') ?? ''}`;
+    case 'text':
+      return rule.minLength === undefined
+        ? 'a non-empty value'
+        : `a value of at least ${rule.minLength} characters`;
+    case 'url':
+      return 'an absolute http or https URL';
+    case 'postgresUrl':
+      return 'an absolute postgresql:// URL';
+    case 'directory':
+      return 'a readable directory path';
+  }
+}
+
+                                                                          
+export function remedy(rule: VariableRule): string {
+  if (rule.missingRemedy !== undefined) {
+    return rule.missingRemedy;
+  }
+  return `Set ${rule.name} to ${expectation(rule)}.`;
+}

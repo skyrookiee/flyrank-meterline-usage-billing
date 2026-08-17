@@ -2,46 +2,27 @@ import 'reflect-metadata';
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
+import { publicConfiguration } from './config/configuration';
+import { validateConfiguration } from './config/validate';
 import { createShutdownHandler } from './lifecycle';
 import { SERVICE_ID } from './service-identity';
-
-const DEFAULT_PORT = 3200;
-const MIN_PORT = 1;
-const MAX_PORT = 65535;
-
-   
-                                                 
-  
-                                                                                        
-                                                                                             
-                         
-   
-function readPort(): number {
-  const raw = process.env['PORT'];
-  if (raw === undefined || raw.trim() === '') {
-    return DEFAULT_PORT;
-  }
-
-  const parsed = Number(raw);
-  if (!Number.isInteger(parsed) || parsed < MIN_PORT || parsed > MAX_PORT) {
-    throw new Error(
-      `PORT must be an integer between ${MIN_PORT} and ${MAX_PORT}, received "${raw}".`,
-    );
-  }
-
-  return parsed;
-}
 
 async function main(): Promise<void> {
   const logger = new Logger(SERVICE_ID);
 
-  let port: number;
-  try {
-    port = readPort();
-  } catch (error) {
-    logger.error(error instanceof Error ? error.message : String(error));
+                                                                                         
+                                                                             
+  const result = validateConfiguration(process.env);
+  if (!result.ok) {
+    process.stderr.write(`${SERVICE_ID} cannot start: the environment is not usable.\n`);
+    for (const problem of result.problems) {
+      process.stderr.write(`  - ${problem.variable}: ${problem.reason} ${problem.remedy}\n`);
+    }
     process.exit(1);
   }
+
+  const config = result.config;
+  const { port } = config;
 
   const app = await NestFactory.create(AppModule);
 
@@ -53,6 +34,7 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
+  logger.log(`configuration resolved: ${JSON.stringify(publicConfiguration(config))}`);
   logger.log(`${SERVICE_ID} is listening on port ${port}`);
 
   const shutdown = createShutdownHandler(app, (code) => {

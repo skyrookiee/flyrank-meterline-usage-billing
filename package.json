@@ -18,7 +18,8 @@
     "test:integration": "jest --selectProjects integration",
     "test:e2e": "jest --selectProjects e2e",
     "start": "node --env-file-if-exists=.env dist/main.js",
-    "start:dev": "node --env-file-if-exists=.env --require ts-node/register/transpile-only src/main.ts"
+    "start:dev": "node --env-file-if-exists=.env --require ts-node/register/transpile-only src/main.ts",
+    "secrets:generate": "ts-node src/scripts/generate-secret.ts"
   },
   "dependencies": {
     "@nestjs/common": "^12.2.0",
