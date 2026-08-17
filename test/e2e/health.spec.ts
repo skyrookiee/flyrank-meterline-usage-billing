@@ -32,10 +32,7 @@ describe('the health routes of the running service', () => {
   let database: TestDatabase;
 
   beforeAll(async () => {
-                                                                                       
-                                        
-    const databasePort = await reserveFreePort();
-    database = startTestDatabase(databasePort);
+    database = startTestDatabase();
     const port = await reserveFreePort();
     service = await startService({
       env: {

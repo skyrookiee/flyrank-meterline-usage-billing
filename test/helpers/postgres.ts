@@ -19,6 +19,9 @@ const ROLE = 'meterline';
 const PASSWORD = 'meterline-test-database-password-0001';
 const DATABASE = 'meterline';
 
+                                                                                            
+let started = 0;
+
    
                                                                                
   
@@ -53,9 +56,16 @@ function docker(...args: string[]): { status: number | null; output: string } {
   return { status: result.status, output: `${result.stdout ?? ''}${result.stderr ?? ''}` };
 }
 
-export function startTestDatabase(port: number): TestDatabase {
-                                                                                         
-  const container = `meterline-test-postgres-${port}`;
+   
+                                                        
+  
+                                                                                             
+                                                                                          
+                                                                                            
+                                               
+   
+export function startTestDatabase(): TestDatabase {
+  const container = `meterline-test-postgres-${process.pid}-${databaseNumber()}`;
 
   const built = docker('build', '-t', IMAGE, '.');
   if (built.status !== 0) {
@@ -69,7 +79,7 @@ export function startTestDatabase(port: number): TestDatabase {
     '--name',
     container,
     '-p',
-    `127.0.0.1:${port}:5432`,
+    '127.0.0.1::5432',
     '--entrypoint',
     '/bin/sh',
     IMAGE,
@@ -82,20 +92,26 @@ export function startTestDatabase(port: number): TestDatabase {
 
   const deadline = Date.now() + 120_000;
   while (Date.now() < deadline) {
+                                                                                       
+                                                                                         
+                                        
     const ready = docker(
       'exec',
       '-e',
       `PGPASSWORD=${PASSWORD}`,
       container,
-      '/usr/lib/postgresql/16/bin/pg_isready',
+      '/usr/lib/postgresql/16/bin/psql',
       '-h',
       '127.0.0.1',
       '-U',
       ROLE,
       '-d',
       DATABASE,
+      '-tAc',
+      'SELECT 1',
     );
     if (ready.status === 0) {
+      const port = publishedPort(container);
       return {
         url: `postgresql://${ROLE}:${PASSWORD}@127.0.0.1:${port}/${DATABASE}`,
         role: ROLE,
@@ -110,6 +126,22 @@ export function startTestDatabase(port: number): TestDatabase {
   const log = docker('logs', container).output;
   docker('rm', '-f', container);
   throw new Error(`The database did not become ready.\n${log}`);
+}
+
+                                                               
+function publishedPort(container: string): number {
+  const result = docker('port', container, '5432/tcp');
+  const match = result.output.match(/:(\d+)/);
+  if (match === null) {
+    throw new Error(`The published port could not be read: ${result.output}`);
+  }
+  return Number(match[1]);
+}
+
+                                                                                           
+function databaseNumber(): number {
+  started += 1;
+  return started;
 }
 
 function sleep(ms: number): void {

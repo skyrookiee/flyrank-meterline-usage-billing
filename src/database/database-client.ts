@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { Pool, types } from 'pg';
+import { Pool } from 'pg';
 import type { PoolClient } from 'pg';
-import { BIGINT_TYPE_ID, readExactInteger } from './exact-integer';
+import { convertWideIntegers } from './exact-integer';
 
    
                        
@@ -24,9 +24,6 @@ export const CONNECTION_TIMEOUT_MS = 5_000;
 
                                                                        
 export const IDLE_TIMEOUT_MS = 10_000;
-
-                                                                                   
-types.setTypeParser(BIGINT_TYPE_ID, readExactInteger);
 
                                                         
 export class DatabaseClosedError extends Error {
@@ -142,7 +139,7 @@ export class DatabaseClient {
   ): Promise<QueryResult> {
     const result = await target.query(text, [...values]);
     return {
-      rows: result.rows as readonly Record<string, unknown>[],
+      rows: convertWideIntegers(result.rows as readonly Record<string, unknown>[], result.fields),
       rowCount: result.rowCount ?? 0,
     };
   }

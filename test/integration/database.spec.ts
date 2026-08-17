@@ -1,6 +1,5 @@
 import { DatabaseClient, DatabaseClosedError } from '../../src/database/database-client';
 import { WideIntegerOutOfRange } from '../../src/database/exact-integer';
-import { reserveFreePort } from '../helpers/app-process';
 import { startTestDatabase } from '../helpers/postgres';
 import type { TestDatabase } from '../helpers/postgres';
 
@@ -20,7 +19,7 @@ describe('the pooled database client', () => {
   let client: DatabaseClient;
 
   beforeAll(async () => {
-    database = startTestDatabase(await reserveFreePort());
+    database = startTestDatabase();
     client = new DatabaseClient({
       url: database.url,
       maxConnections: MAXIMUM_CONNECTIONS,

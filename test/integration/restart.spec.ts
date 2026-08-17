@@ -48,6 +48,11 @@ describe('the container health and the restart policy', () => {
       throw new Error(`The image could not be built: ${built.output}`);
     }
 
+                                                                                              
+                                                                                          
+                                                                                   
+    compose(['down', '-v', '--remove-orphans'], environmentFile, PROJECT);
+
     const started = compose(['up', '-d'], environmentFile, PROJECT);
     if (started.status !== 0) {
       throw new Error(`The stack could not be started: ${started.output}`);
