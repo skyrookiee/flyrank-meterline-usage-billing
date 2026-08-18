@@ -473,10 +473,11 @@ describe('the tenancy and identity schema', () => {
     it('records this increment’s migrations with their checksums', async () => {
       const client = await migratedDatabase('meterline_it_sch_04_a');
       const runner = new MigrationRunner(client, readMigrations(MIGRATIONS));
+      const expected = readMigrations(MIGRATIONS).map((migration) => migration.version);
 
       const status = await runner.status();
 
-      expect(status.recorded).toEqual(['0001_schema_infrastructure', '0002_tenancy_and_identity']);
+      expect(status.recorded).toEqual(expected);
       expect(status.pending).toEqual([]);
       expect(status.changed).toEqual([]);
       expect(status.unknown).toEqual([]);
@@ -485,7 +486,7 @@ describe('the tenancy and identity schema', () => {
         'SELECT version, checksum, applied_at FROM schema_migrations ORDER BY version',
       );
 
-      expect(rows.rows).toHaveLength(2);
+      expect(rows.rows).toHaveLength(expected.length);
       for (const row of rows.rows) {
         expect(String(row['checksum'])).toMatch(/^[0-9a-f]{64}$/);
         expect(Number.isNaN(Date.parse(String(row['applied_at'])))).toBe(false);
@@ -496,14 +497,12 @@ describe('the tenancy and identity schema', () => {
     it('applies nothing on a second run', async () => {
       const client = await migratedDatabase('meterline_it_sch_04_b');
       const runner = new MigrationRunner(client, readMigrations(MIGRATIONS));
+      const expected = readMigrations(MIGRATIONS).map((migration) => migration.version);
 
       const outcome = await runner.apply();
 
       expect(outcome.applied).toEqual([]);
-      expect(outcome.alreadyApplied).toEqual([
-        '0001_schema_infrastructure',
-        '0002_tenancy_and_identity',
-      ]);
+      expect(outcome.alreadyApplied).toEqual(expected);
     });
   });
 });
