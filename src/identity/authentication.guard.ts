@@ -4,7 +4,7 @@ import { ServiceError } from '../errors/service-error';
 import { routeOf } from '../http/request-line';
 import { writeLog } from '../logging/logger';
 import { AccessTokenService, invalidToken } from './access-token';
-import type { VerifiedToken } from './access-token';
+import { attachPrincipal, principalOfToken } from './principal';
 import { isPublicRoute } from './public-routes';
 
    
@@ -23,6 +23,9 @@ import { isPublicRoute } from './public-routes';
                                                                                           
                                                                                           
                                                             
+  
+                                                                                          
+                                                      
    
 @Injectable()
 export class AuthenticationGuard implements CanActivate {
@@ -42,7 +45,7 @@ export class AuthenticationGuard implements CanActivate {
 
     try {
       const claims = this.tokens.verify(token);
-      attachClaims(request, claims);
+      attachPrincipal(request, principalOfToken(claims));
       return true;
     } catch (error) {
       if (!(error instanceof ServiceError)) {
@@ -71,30 +74,6 @@ export class AuthenticationGuard implements CanActivate {
     });
     return invalidToken();
   }
-}
-
-                                                                
-export interface RequestWithClaims extends Request {
-  verifiedClaims?: VerifiedToken;
-}
-
-   
-                                                               
-  
-                                                                                           
-                                                            
-   
-export function attachClaims(request: Request, claims: VerifiedToken): void {
-  (request as RequestWithClaims).verifiedClaims = claims;
-}
-
-                                                                            
-export function claimsOf(request: Request): VerifiedToken {
-  const claims = (request as RequestWithClaims).verifiedClaims;
-  if (claims === undefined) {
-    throw invalidToken();
-  }
-  return claims;
 }
 
    

@@ -8,7 +8,7 @@ import { DatabaseClient } from '../../src/database/database-client';
 import { MigrationRunner } from '../../src/database/migration-runner';
 import { readMigrations } from '../../src/database/migrations';
 import { AccessTokenService } from '../../src/identity/access-token';
-import { MeService } from '../../src/identity/me';
+import { CurrentPrincipalQuery } from '../../src/identity/current-principal';
 import { reserveFreePort } from '../helpers/app-process';
 import { captureLogLines, waitForEventLines, waitForLogLines } from '../helpers/log-capture';
 import { startTestDatabase } from '../helpers/postgres';
@@ -187,8 +187,8 @@ describe('the protected route', () => {
   });
 
   it('refuses every way of failing, with one answer', async () => {
-    const me = service.app.get(MeService);
-    const spy = jest.spyOn(me, 'describe');
+    const principal = service.app.get(CurrentPrincipalQuery);
+    const spy = jest.spyOn(principal, 'read');
 
     const issued = new AccessTokenService(SIGNING_SECRET, LIFETIME, new TestClock(new Date()));
 

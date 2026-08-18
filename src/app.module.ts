@@ -15,7 +15,7 @@ import { AuthenticationGuard } from './identity/authentication.guard';
 import { LoginController } from './identity/login.controller';
 import { LoginService } from './identity/login';
 import { MeController } from './identity/me.controller';
-import { MeService } from './identity/me';
+import { CurrentPrincipalQuery } from './identity/current-principal';
 import { PasswordHasher } from './identity/password-hasher';
 import { RegistrationController } from './identity/registration.controller';
 import { RegistrationService } from './identity/registration';
@@ -100,9 +100,10 @@ export class AppModule implements NestModule {
             new TenantStateReader(database, reads),
         },
         {
-          provide: MeService,
+          provide: CurrentPrincipalQuery,
           inject: [ReadLayer, TenantStateReader],
-          useFactory: (reads: ReadLayer, states: TenantStateReader) => new MeService(reads, states),
+          useFactory: (reads: ReadLayer, states: TenantStateReader) =>
+            new CurrentPrincipalQuery(reads, states),
         },
         {
           provide: LoginService,
