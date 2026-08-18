@@ -16,12 +16,20 @@ export interface RequestContext {
   readonly requestId: string;
   errorCode: ErrorCode | undefined;
   detail: string | undefined;
+  idempotencyKey: string | undefined;
+  fingerprint: string | undefined;
 }
 
 const contexts = new AsyncLocalStorage<RequestContext>();
 
 export function createRequestContext(requestId: string): RequestContext {
-  return { requestId, errorCode: undefined, detail: undefined };
+  return {
+    requestId,
+    errorCode: undefined,
+    detail: undefined,
+    idempotencyKey: undefined,
+    fingerprint: undefined,
+  };
 }
 
 export function runWithRequest<T>(context: RequestContext, callback: () => T): T {

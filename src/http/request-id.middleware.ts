@@ -1,9 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import type { NestMiddleware } from '@nestjs/common';
 import type { NextFunction, Request, Response } from 'express';
+import { buildErrorBody } from '../errors/catalogue';
 import { degradedBody } from '../health/health.service';
 import { HEALTH_ROUTES } from '../health/health.module';
 import { ServiceState } from '../health/service-state';
+import { BILLABLE_ROUTES, isBillableRequest } from '../metering/billable-routes';
+import {
+  fingerprintOf,
+  IDEMPOTENCY_KEY_HEADER,
+  inspectIdempotencyKey,
+} from '../metering/idempotency';
 import { createRequestContext, REQUEST_ID_HEADER, runWithRequest } from './request-context';
 import { acceptRequestId, generateRequestId } from './request-id';
 import { buildRequestLine, writeRequestLine } from './request-line';
@@ -58,6 +65,47 @@ export class RequestIdMiddleware implements NestMiddleware {
     if (refused) {
       response.status(503).json(degradedBody());
       return;
+    }
+
+                                                                                         
+                                                                                           
+                                                                                        
+                                                        
+    context.fingerprint = fingerprintOf(request.method, request.path, request.body);
+    const key = inspectIdempotencyKey(request.header(IDEMPOTENCY_KEY_HEADER));
+
+    if (key.kind === 'invalid') {
+      context.errorCode = 'INVALID_IDEMPOTENCY_KEY';
+      response
+        .status(400)
+        .json(
+          buildErrorBody(
+            'INVALID_IDEMPOTENCY_KEY',
+            'The idempotency key cannot be used.',
+            context.requestId,
+            { fields: [{ field: IDEMPOTENCY_KEY_HEADER, reason: key.reason }] },
+          ),
+        );
+      return;
+    }
+
+    if (key.kind === 'absent' && isBillableRequest(BILLABLE_ROUTES, request.method, request.path)) {
+      context.errorCode = 'MISSING_IDEMPOTENCY_KEY';
+      response.status(400).json(
+        buildErrorBody(
+          'MISSING_IDEMPOTENCY_KEY',
+          'The idempotency key is required.',
+          context.requestId,
+          {
+            fields: [{ field: IDEMPOTENCY_KEY_HEADER, reason: 'The idempotency key is required.' }],
+          },
+        ),
+      );
+      return;
+    }
+
+    if (key.kind === 'valid') {
+      context.idempotencyKey = key.key;
     }
 
     runWithRequest(context, next);

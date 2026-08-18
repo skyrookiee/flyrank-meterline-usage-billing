@@ -64,6 +64,8 @@ export function writeRequestLine(context: RequestContext, line: RequestLine): vo
       durationMs: line.durationMs,
       ...(context.errorCode === undefined ? {} : { errorCode: context.errorCode }),
       ...(context.detail === undefined ? {} : { detail: context.detail }),
+      ...(context.idempotencyKey === undefined ? {} : { idempotencyKey: context.idempotencyKey }),
+      ...(context.fingerprint === undefined ? {} : { fingerprint: context.fingerprint }),
     });
   });
 }
