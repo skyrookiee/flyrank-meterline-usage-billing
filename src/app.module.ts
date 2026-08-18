@@ -8,6 +8,7 @@ import { ErrorContractFilter } from './errors/error-contract.filter';
 import { HealthModule } from './health/health.module';
 import { RequestIdMiddleware } from './http/request-id.middleware';
 import { PasswordHasher } from './identity/password-hasher';
+import { TenantCreator } from './identity/tenant-creation';
 
    
                           
@@ -46,6 +47,11 @@ export class AppModule implements NestModule {
               iterations: validated.argon2Iterations,
               parallelism: validated.argon2Parallelism,
             }),
+        },
+        {
+          provide: TenantCreator,
+          inject: [DatabaseClient],
+          useFactory: (database: DatabaseClient) => new TenantCreator(database),
         },
         RequestIdMiddleware,
         ErrorContractFilter,
