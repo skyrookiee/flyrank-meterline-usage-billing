@@ -3,7 +3,7 @@ import { mapRow } from '../database/row-mapper';
 import type { ReadColumn } from '../database/row-mapper';
 import type { ReadLayer } from '../database/read-layer';
 import { ServiceError } from '../errors/service-error';
-import type { AccessTokenIssuer } from './access-token';
+import type { AccessTokenService } from './access-token';
 import { validateLoginPayload } from './login-payload';
 import type { PasswordHasher } from './password-hasher';
 import type { RegisteredSubscription, RegisteredTenant, RegisteredUser } from './registration';
@@ -24,7 +24,7 @@ export type LoginStatement = Pick<Transaction, 'query'>;
 
 export type LoginComparison = Pick<PasswordHasher, 'verify' | 'compareWithDummy'>;
 
-export type LoginTokens = Pick<AccessTokenIssuer, 'issue'>;
+export type LoginTokens = Pick<AccessTokenService, 'issue'>;
 
                                                                         
 export type LoginRows = Pick<ReadLayer, 'list'>;

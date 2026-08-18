@@ -3,7 +3,7 @@ import type { DatabaseClient, Transaction } from '../database/database-client';
 import { mapRow } from '../database/row-mapper';
 import type { ReadColumn } from '../database/row-mapper';
 import { ServiceError } from '../errors/service-error';
-import type { AccessTokenIssuer } from './access-token';
+import type { AccessTokenService } from './access-token';
 import type { PasswordHasher } from './password-hasher';
 import { validateRegistrationPayload } from './registration-payload';
 import type { TenantCreator } from './tenant-creation';
@@ -77,7 +77,7 @@ export class RegistrationService {
     private readonly database: DatabaseClient,
     private readonly tenants: TenantCreator,
     private readonly hasher: PasswordHasher,
-    private readonly tokens: AccessTokenIssuer,
+    private readonly tokens: AccessTokenService,
     private readonly clock: Clock,
   ) {}
 
