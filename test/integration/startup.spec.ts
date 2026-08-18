@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -191,6 +191,19 @@ function imageAssets(container: string): string[] {
     .map((line) => line.trim())
     .filter((line) => line.endsWith('.sql'))
     .sort();
+}
+
+   
+                                                                
+  
+                                                                                            
+                                                                                          
+   
+function nextMigrationNumber(): number {
+  const numbers = readdirSync(join(WORKSPACE, 'db', 'migrations'))
+    .filter((name) => name.endsWith('.sql'))
+    .map((name) => Number(/^(\d+)/.exec(name)?.[1] ?? 0));
+  return Math.max(...numbers) + 1;
 }
 
 function digestOfShippedMigration(container: string, name: string): string {
@@ -612,13 +625,14 @@ describe('a schema asset that fails', () => {
   it('aborts the startup, names the asset and leaves nothing half-applied', async () => {
     const context = join(tmpdir(), 'meterline-it-cnt-09-assets');
     mkdirSync(context, { recursive: true });
+    const brokenName = `${nextMigrationNumber()}_broken.sql`;
     writeFileSync(
-      join(context, '0002_broken.sql'),
+      join(context, brokenName),
       'CREATE TABLE broken_asset (id integer);\nSELECT this_function_does_not_exist();\n',
     );
     writeFileSync(
       join(context, 'Dockerfile'),
-      `FROM ${IMAGE}\nCOPY 0002_broken.sql /app/db/migrations/0002_broken.sql\n`,
+      `FROM ${IMAGE}\nCOPY ${brokenName} /app/db/migrations/${brokenName}\n`,
     );
 
     docker('rm', '-f', BROKEN_CONTAINER);
@@ -648,7 +662,7 @@ describe('a schema asset that fails', () => {
     const lines = phaseLines(BROKEN_CONTAINER);
     const failure = lines.find((line) => line.phase === 'schema' && line.outcome === 'failed');
     expect(failure).toBeDefined();
-    expect(failure?.reason).toContain('0002_broken');
+    expect(failure?.reason).toContain(brokenName.replace(/\.sql$/, ''));
     expect(lines.some((line) => line.phase === 'application')).toBe(false);
     expect(docker('port', BROKEN_CONTAINER).output).not.toContain('3200');
 
@@ -716,7 +730,7 @@ describe('a schema asset that fails', () => {
       '-tAc',
       'SELECT version FROM schema_migrations ORDER BY version',
     );
-    expect(recorded).not.toContain('0002_broken');
+    expect(recorded).not.toContain(brokenName.replace(/\.sql$/, ''));
 
     docker('rm', '-f', `${BROKEN_CONTAINER}-read`);
   }, 600_000);

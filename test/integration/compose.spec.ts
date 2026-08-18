@@ -231,7 +231,7 @@ describe('the compose stack', () => {
       expect(before.status).toBe(0);
 
       const recordedBefore = recordedSet();
-      expect(recordedBefore).toEqual(['0001_schema_infrastructure']);
+      expect(recordedBefore).toEqual(shippedMigrations());
 
       compose(['restart', 'app'], environmentFile);
       await waitFor(() => healthStatus(container) === 'healthy', 240_000);
@@ -253,7 +253,7 @@ describe('the compose stack', () => {
       );
 
       expect(gone).toBe('0');
-      expect(recordedSet()).toEqual(['0001_schema_infrastructure']);
+      expect(recordedSet()).toEqual(shippedMigrations());
     }, 600_000);
 
     function recordedSet(): string[] {
@@ -278,6 +278,17 @@ describe('the compose stack', () => {
         .split('\n')
         .map((line) => line.trim())
         .filter((line) => line !== '');
+    }
+
+    function shippedMigrations(): string[] {
+      const output = run('docker', ['exec', container, 'ls', '/app/db/migrations']);
+      expect(output.status).toBe(0);
+      return output.output
+        .split('\n')
+        .map((line) => line.trim())
+        .filter((line) => line.endsWith('.sql'))
+        .map((line) => line.replace(/\.sql$/, ''))
+        .sort();
     }
 
     function query(statement: string): string {

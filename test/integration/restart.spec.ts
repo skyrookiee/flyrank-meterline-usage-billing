@@ -102,6 +102,15 @@ describe('the container health and the restart policy', () => {
       .filter((line) => line !== '');
   }
 
+  function shippedMigrations(): string[] {
+    return run('docker', ['exec', container, 'ls', '/app/db/migrations'])
+      .output.split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line.endsWith('.sql'))
+      .map((line) => line.replace(/\.sql$/, ''))
+      .sort();
+  }
+
   it('takes the health result from the readiness answer, with the documented parameters', () => {
     const declared = JSON.parse(inspect(container, '{{json .Config.Healthcheck}}')) as {
       Test: string[];
@@ -143,7 +152,7 @@ describe('the container health and the restart policy', () => {
 
   it('restarts the container when the health is lost, and the data survives', async () => {
     const before = restartCount();
-    expect(recordedBefore).toEqual(['0001_schema_infrastructure']);
+    expect(recordedBefore).toEqual(shippedMigrations());
 
     await waitFor(() => restartCount() > before, 300_000);
     await waitFor(() => healthStatus() === 'healthy', 300_000);
