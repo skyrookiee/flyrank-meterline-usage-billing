@@ -1,5 +1,6 @@
 import { hash as argon2Hash, verify as argon2Verify } from 'argon2';
 import { ServiceError } from '../errors/service-error';
+import { PASSWORD_MAX_LENGTH } from './password-policy';
 
    
                         
@@ -12,6 +13,15 @@ export interface HashCost {
   readonly iterations: number;
   readonly parallelism: number;
 }
+
+   
+                                                   
+  
+                                                                                              
+                                                                                             
+                                                                                   
+   
+export const DUMMY_PLAINTEXT = `meterline-dummy-credential-${'x'.repeat(PASSWORD_MAX_LENGTH)}`;
 
    
                                                                                
@@ -28,11 +38,20 @@ export interface HashCost {
 export class PasswordHasher {
   readonly #cost: HashCost;
 
+                                                                        
+  readonly #dummy: Promise<string>;
+
   constructor(cost: HashCost) {
     assertPositiveInteger(cost.memoryKib, 'memoryKib');
     assertPositiveInteger(cost.iterations, 'iterations');
     assertPositiveInteger(cost.parallelism, 'parallelism');
     this.#cost = cost;
+                                                                                               
+                                                                                           
+    this.#dummy = this.hash(DUMMY_PLAINTEXT);
+                                                                                              
+                                                           
+    void this.#dummy.catch(() => undefined);
   }
 
   async hash(password: string): Promise<string> {
@@ -64,6 +83,17 @@ export class PasswordHasher {
     } catch {
       return false;
     }
+  }
+
+     
+                                                   
+    
+                                                                                           
+                                                                                              
+                                                                    
+     
+  async compareWithDummy(password: string): Promise<void> {
+    await this.verify(await this.#dummy, password);
   }
 }
 

@@ -275,7 +275,9 @@ describe('the registration route', () => {
     expect(response.status).toBe(409);
     expect(body.error.code).toBe('USER_EXISTS');
 
-    const rows = await application.query("SELECT email FROM users WHERE email = 'case@example.com'");
+    const rows = await application.query(
+      "SELECT email FROM users WHERE email = 'case@example.com'",
+    );
     expect(rows.rows[0]?.['email']).toBe('case@example.com');
   });
 

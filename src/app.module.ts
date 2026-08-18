@@ -9,7 +9,10 @@ import { DatabaseClient } from './database/database-client';
 import { ErrorContractFilter } from './errors/error-contract.filter';
 import { HealthModule } from './health/health.module';
 import { RequestIdMiddleware } from './http/request-id.middleware';
+import { ReadLayer } from './database/read-layer';
 import { AccessTokenIssuer } from './identity/access-token';
+import { LoginController } from './identity/login.controller';
+import { LoginService } from './identity/login';
 import { PasswordHasher } from './identity/password-hasher';
 import { RegistrationController } from './identity/registration.controller';
 import { RegistrationService } from './identity/registration';
@@ -31,7 +34,7 @@ export class AppModule implements NestModule {
     return {
       module: AppModule,
       imports: [HealthModule],
-      controllers: [RegistrationController],
+      controllers: [RegistrationController, LoginController],
       providers: [
         { provide: SERVICE_CONFIGURATION, useValue: config },
         { provide: CLOCK, useValue: SYSTEM_CLOCK },
@@ -61,6 +64,11 @@ export class AppModule implements NestModule {
           useFactory: (database: DatabaseClient) => new TenantCreator(database),
         },
         {
+          provide: ReadLayer,
+          inject: [DatabaseClient],
+          useFactory: (database: DatabaseClient) => new ReadLayer(database),
+        },
+        {
           provide: AccessTokenIssuer,
           inject: [SERVICE_CONFIGURATION, CLOCK],
           useFactory: (validated: ServiceConfiguration, clock: Clock) =>
@@ -80,6 +88,16 @@ export class AppModule implements NestModule {
             tokens: AccessTokenIssuer,
             clock: Clock,
           ) => new RegistrationService(database, tenants, hasher, tokens, clock),
+        },
+        {
+          provide: LoginService,
+          inject: [DatabaseClient, ReadLayer, PasswordHasher, AccessTokenIssuer],
+          useFactory: (
+            database: DatabaseClient,
+            reads: ReadLayer,
+            hasher: PasswordHasher,
+            tokens: AccessTokenIssuer,
+          ) => new LoginService(database, reads, hasher, tokens),
         },
         RequestIdMiddleware,
         ErrorContractFilter,

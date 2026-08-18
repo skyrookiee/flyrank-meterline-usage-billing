@@ -1,3 +1,4 @@
+import { isAddress } from './address';
 import { checkPasswordForCreation } from './password-policy';
 import { checkTenantName } from './tenant-identifier';
 
@@ -32,15 +33,6 @@ export type RegistrationValidation =
   | { readonly ok: false; readonly problems: readonly RegistrationProblem[] };
 
    
-                           
-  
-                                                                                            
-                                                                                             
-                                                              
-   
-const ADDRESS = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/;
-
-   
                                       
   
                                                                                        
@@ -54,7 +46,7 @@ export function validateRegistrationPayload(payload: unknown): RegistrationValid
   const email = body['email'];
   if (email === undefined) {
     problems.push({ field: 'email', reason: 'The address is required.' });
-  } else if (typeof email !== 'string' || !ADDRESS.test(email)) {
+  } else if (typeof email !== 'string' || !isAddress(email)) {
     problems.push({ field: 'email', reason: 'The address must be a valid email address.' });
   }
 
