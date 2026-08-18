@@ -11,4 +11,5 @@ node_modules
 dist
 coverage
 test
+demo
 *.log
