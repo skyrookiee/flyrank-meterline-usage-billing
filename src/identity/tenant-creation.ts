@@ -2,7 +2,7 @@ import { ServiceError } from '../errors/service-error';
 import type { Transaction } from '../database/database-client';
 import { mapRow } from '../database/row-mapper';
 import type { ReadColumn } from '../database/row-mapper';
-import { checkTenantName, deriveTenantIdentifier, tenantNameRefusal } from './tenant-identifier';
+import { checkTenantName, requireTenantIdentifier, tenantNameRefusal } from './tenant-identifier';
 
    
                             
@@ -35,9 +35,6 @@ export type StatementRunner = Pick<Transaction, 'query'>;
                                                                     
 const MAX_ATTEMPTS = 10;
 
-                                                                      
-const SLUG_CONSTRAINT = 'tenants_slug_key';
-
 const TENANT_COLUMNS = [
   { name: 'id', kind: 'uuid' },
   { name: 'name', kind: 'text' },
@@ -59,39 +56,33 @@ export class TenantCreator {
                                                                                           
                                                                                           
                                                                                         
+    
+                                                                                             
+                                                                 
      
-  async create(displayName: string): Promise<Tenant> {
+  async create(displayName: string, runner: StatementRunner = this.database): Promise<Tenant> {
     const problem = checkTenantName(displayName);
     if (problem !== undefined) {
       throw tenantNameRefusal(problem);
     }
 
     const name = displayName.trim();
-    const base = deriveTenantIdentifier(name);
-    if (base === undefined) {
-      throw tenantNameRefusal({
-        field: 'tenantName',
-        reason:
-          'The tenant name must contain at least one letter or digit, so that it can be used as an identifier.',
-      });
-    }
+    const base = requireTenantIdentifier(name);
 
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
       const candidate = attempt === 1 ? base : `${base}-${attempt}`;
 
-      if (await this.isTaken(candidate)) {
+      if (await this.holds(runner, candidate)) {
         continue;
       }
 
-      try {
-        return await this.insert(name, candidate);
-      } catch (error) {
-                                                                                      
-                                   
-        if (!isSlugTaken(error)) {
-          throw error;
-        }
+      const tenant = await this.insert(runner, name, candidate);
+      if (tenant !== undefined) {
+        return tenant;
       }
+
+                                                                                            
+                         
     }
 
     throw new ServiceError('INTERNAL_ERROR', 'The tenant could not be created.');
@@ -100,20 +91,27 @@ export class TenantCreator {
      
                                                              
     
+                                                                                            
+                                                                                             
                                                                                           
                                                                   
      
-  private async insert(name: string, slug: string): Promise<Tenant> {
-    const answer = await this.database.query(
+  private async insert(
+    runner: StatementRunner,
+    name: string,
+    slug: string,
+  ): Promise<Tenant | undefined> {
+    const answer = await runner.query(
       `INSERT INTO tenants (name, slug, status)
        VALUES ($1, $2, 'active')
+       ON CONFLICT (slug) DO NOTHING
        RETURNING id, name, slug, status`,
       [name, slug],
     );
 
     const row = answer.rows[0];
     if (row === undefined) {
-      throw new ServiceError('INTERNAL_ERROR', 'The tenant could not be created.');
+      return undefined;
     }
 
     return mapRow(row, TENANT_COLUMNS, (values) => ({
@@ -123,14 +121,9 @@ export class TenantCreator {
       status: values.status,
     }));
   }
-}
 
-                                                                                   
-function isSlugTaken(error: unknown): boolean {
-  if (typeof error !== 'object' || error === null) {
-    return false;
+  private async holds(runner: StatementRunner, candidate: string): Promise<boolean> {
+    const answer = await runner.query('SELECT 1 FROM tenants WHERE slug = $1', [candidate]);
+    return answer.rowCount > 0;
   }
-
-  const failure = error as { code?: unknown; constraint?: unknown };
-  return failure.code === '23505' && failure.constraint === SLUG_CONSTRAINT;
 }

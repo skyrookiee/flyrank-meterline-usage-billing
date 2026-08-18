@@ -58,10 +58,13 @@ export function deriveTenantIdentifier(displayName: string): string | undefined 
 }
 
    
-                                        
+                                 
   
                                                                                               
-                                                     
+                                                                                          
+                                                                                           
+                                                                                          
+                                                    
    
 export function checkTenantName(displayName: string): TenantNameProblem | undefined {
   const length = displayName.trim().length;
@@ -73,7 +76,30 @@ export function checkTenantName(displayName: string): TenantNameProblem | undefi
     };
   }
 
+  if (deriveTenantIdentifier(displayName) === undefined) {
+    return { field: 'tenantName', reason: NO_USABLE_CHARACTER };
+  }
+
   return undefined;
+}
+
+                                                                     
+const NO_USABLE_CHARACTER =
+  'The tenant name must contain at least one letter or digit, so that it can be used as an identifier.';
+
+   
+                                        
+  
+                                                                                       
+   
+export function requireTenantIdentifier(displayName: string): string {
+  const identifier = deriveTenantIdentifier(displayName);
+
+  if (identifier === undefined) {
+    throw tenantNameRefusal({ field: 'tenantName', reason: NO_USABLE_CHARACTER });
+  }
+
+  return identifier;
 }
 
    

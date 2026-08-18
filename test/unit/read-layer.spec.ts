@@ -106,10 +106,20 @@ describe('the read layer', () => {
 
   it('establishes the tenant predicate in one place', () => {
     const mentioning = sourceFiles(SOURCE_ROOT).filter((file) =>
-      /tenant_id/.test(readFileSync(file, 'utf8')),
+      /where\s+tenant_id/i.test(readFileSync(file, 'utf8')),
     );
 
     expect(mentioning.map(nameOf)).toEqual(['database/read-layer.ts']);
+  });
+
+  it('binds a tenant reference in one place only', () => {
+    const binding = sourceFiles(SOURCE_ROOT).filter((file) =>
+      /tenant_id/.test(readFileSync(file, 'utf8')),
+    );
+
+                                                                                              
+                                                                       
+    expect(binding.map(nameOf)).toEqual(['database/read-layer.ts', 'identity/registration.ts']);
   });
 });
 

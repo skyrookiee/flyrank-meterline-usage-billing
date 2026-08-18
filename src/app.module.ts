@@ -1,13 +1,18 @@
 import { DynamicModule, MiddlewareConsumer, Module, RequestMethod } from '@nestjs/common';
 import type { NestModule } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
+import { CLOCK, SYSTEM_CLOCK } from './clock';
+import type { Clock } from './clock';
 import type { ServiceConfiguration } from './config/configuration';
 import { SERVICE_CONFIGURATION } from './config/configuration';
 import { DatabaseClient } from './database/database-client';
 import { ErrorContractFilter } from './errors/error-contract.filter';
 import { HealthModule } from './health/health.module';
 import { RequestIdMiddleware } from './http/request-id.middleware';
+import { AccessTokenIssuer } from './identity/access-token';
 import { PasswordHasher } from './identity/password-hasher';
+import { RegistrationController } from './identity/registration.controller';
+import { RegistrationService } from './identity/registration';
 import { TenantCreator } from './identity/tenant-creation';
 
    
@@ -26,8 +31,10 @@ export class AppModule implements NestModule {
     return {
       module: AppModule,
       imports: [HealthModule],
+      controllers: [RegistrationController],
       providers: [
         { provide: SERVICE_CONFIGURATION, useValue: config },
+        { provide: CLOCK, useValue: SYSTEM_CLOCK },
         {
           provide: DatabaseClient,
           inject: [SERVICE_CONFIGURATION],
@@ -52,6 +59,27 @@ export class AppModule implements NestModule {
           provide: TenantCreator,
           inject: [DatabaseClient],
           useFactory: (database: DatabaseClient) => new TenantCreator(database),
+        },
+        {
+          provide: AccessTokenIssuer,
+          inject: [SERVICE_CONFIGURATION, CLOCK],
+          useFactory: (validated: ServiceConfiguration, clock: Clock) =>
+            new AccessTokenIssuer(
+              validated.jwtSecret.value(),
+              validated.sessionTtlHours * 60 * 60,
+              clock,
+            ),
+        },
+        {
+          provide: RegistrationService,
+          inject: [DatabaseClient, TenantCreator, PasswordHasher, AccessTokenIssuer, CLOCK],
+          useFactory: (
+            database: DatabaseClient,
+            tenants: TenantCreator,
+            hasher: PasswordHasher,
+            tokens: AccessTokenIssuer,
+            clock: Clock,
+          ) => new RegistrationService(database, tenants, hasher, tokens, clock),
         },
         RequestIdMiddleware,
         ErrorContractFilter,

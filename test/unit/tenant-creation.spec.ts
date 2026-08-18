@@ -44,11 +44,9 @@ class FakeStore {
     const name = String(values[0]);
     const slug = String(values[1]);
     if (this.held.has(slug)) {
-      const refusal = new Error(
-        `duplicate key value violates unique constraint "tenants_slug_key"`,
-      );
-      Object.assign(refusal, { code: '23505', constraint: 'tenants_slug_key' });
-      return Promise.reject(refusal);
+                                                                                               
+                                  
+      return Promise.resolve({ rows: [], rowCount: 0 });
     }
 
     this.held.add(slug);
