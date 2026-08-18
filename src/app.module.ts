@@ -1,6 +1,6 @@
 import { DynamicModule, MiddlewareConsumer, Module, RequestMethod } from '@nestjs/common';
 import type { NestModule } from '@nestjs/common';
-import { APP_FILTER } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { CLOCK, SYSTEM_CLOCK } from './clock';
 import type { Clock } from './clock';
 import type { ServiceConfiguration } from './config/configuration';
@@ -11,12 +11,16 @@ import { HealthModule } from './health/health.module';
 import { RequestIdMiddleware } from './http/request-id.middleware';
 import { ReadLayer } from './database/read-layer';
 import { AccessTokenService } from './identity/access-token';
+import { AuthenticationGuard } from './identity/authentication.guard';
 import { LoginController } from './identity/login.controller';
 import { LoginService } from './identity/login';
+import { MeController } from './identity/me.controller';
+import { MeService } from './identity/me';
 import { PasswordHasher } from './identity/password-hasher';
 import { RegistrationController } from './identity/registration.controller';
 import { RegistrationService } from './identity/registration';
 import { TenantCreator } from './identity/tenant-creation';
+import { TenantStateReader } from './identity/tenant-state';
 
    
                           
@@ -34,7 +38,7 @@ export class AppModule implements NestModule {
     return {
       module: AppModule,
       imports: [HealthModule],
-      controllers: [RegistrationController, LoginController],
+      controllers: [RegistrationController, LoginController, MeController],
       providers: [
         { provide: SERVICE_CONFIGURATION, useValue: config },
         { provide: CLOCK, useValue: SYSTEM_CLOCK },
@@ -90,14 +94,29 @@ export class AppModule implements NestModule {
           ) => new RegistrationService(database, tenants, hasher, tokens, clock),
         },
         {
+          provide: TenantStateReader,
+          inject: [DatabaseClient, ReadLayer],
+          useFactory: (database: DatabaseClient, reads: ReadLayer) =>
+            new TenantStateReader(database, reads),
+        },
+        {
+          provide: MeService,
+          inject: [ReadLayer, TenantStateReader],
+          useFactory: (reads: ReadLayer, states: TenantStateReader) => new MeService(reads, states),
+        },
+        {
           provide: LoginService,
-          inject: [DatabaseClient, ReadLayer, PasswordHasher, AccessTokenService],
+          inject: [DatabaseClient, TenantStateReader, PasswordHasher, AccessTokenService],
           useFactory: (
             database: DatabaseClient,
-            reads: ReadLayer,
+            states: TenantStateReader,
             hasher: PasswordHasher,
             tokens: AccessTokenService,
-          ) => new LoginService(database, reads, hasher, tokens),
+          ) => new LoginService(database, states, hasher, tokens),
+        },
+        {
+          provide: APP_GUARD,
+          useClass: AuthenticationGuard,
         },
         RequestIdMiddleware,
         ErrorContractFilter,

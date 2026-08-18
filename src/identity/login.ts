@@ -1,12 +1,12 @@
 import type { Transaction } from '../database/database-client';
 import { mapRow } from '../database/row-mapper';
 import type { ReadColumn } from '../database/row-mapper';
-import type { ReadLayer } from '../database/read-layer';
 import { ServiceError } from '../errors/service-error';
 import type { AccessTokenService } from './access-token';
 import { validateLoginPayload } from './login-payload';
 import type { PasswordHasher } from './password-hasher';
 import type { RegisteredSubscription, RegisteredTenant, RegisteredUser } from './registration';
+import type { TenantStateReader } from './tenant-state';
 
    
                      
@@ -26,9 +26,6 @@ export type LoginComparison = Pick<PasswordHasher, 'verify' | 'compareWithDummy'
 
 export type LoginTokens = Pick<AccessTokenService, 'issue'>;
 
-                                                                        
-export type LoginRows = Pick<ReadLayer, 'list'>;
-
 const CREDENTIAL_COLUMNS = [
   { name: 'id', kind: 'uuid' },
   { name: 'tenant_id', kind: 'uuid' },
@@ -37,32 +34,12 @@ const CREDENTIAL_COLUMNS = [
   { name: 'role', kind: 'text' },
 ] as const satisfies readonly ReadColumn[];
 
-const TENANT_COLUMNS = [
-  { name: 'id', kind: 'uuid' },
-  { name: 'name', kind: 'text' },
-  { name: 'slug', kind: 'text' },
-] as const satisfies readonly ReadColumn[];
-
-const SUBSCRIPTION_COLUMNS = [
-  { name: 'plan_code', kind: 'text' },
-  { name: 'status', kind: 'text' },
-  { name: 'current_period_start', kind: 'timestamp' },
-  { name: 'current_period_end', kind: 'timestamp' },
-  { name: 'cancel_at_period_end', kind: 'boolean' },
-] as const satisfies readonly ReadColumn[];
-
 interface Credential {
   readonly id: string;
   readonly tenantId: string;
   readonly email: string;
   readonly credential: string;
   readonly role: string;
-}
-
-interface Tenant {
-  readonly id: string;
-  readonly name: string;
-  readonly slug: string;
 }
 
    
@@ -83,7 +60,7 @@ export interface LoginAnswer {
 export class LoginService {
   constructor(
     private readonly database: LoginStatement,
-    private readonly reads: LoginRows,
+    private readonly states: TenantStateReader,
     private readonly hasher: LoginComparison,
     private readonly tokens: LoginTokens,
   ) {}
@@ -111,8 +88,7 @@ export class LoginService {
       throw invalidCredentials();
     }
 
-    const tenant = await this.readTenant(user.tenantId);
-    const subscription = await this.readSubscription(user.tenantId);
+    const state = await this.states.read(user.tenantId);
     const issued = this.tokens.issue(user.id, user.tenantId, user.role);
 
     return {
@@ -120,8 +96,8 @@ export class LoginService {
       tokenType: 'Bearer',
       expiresIn: issued.expiresIn,
       user: { id: user.id, email: user.email, role: user.role },
-      tenant: { id: tenant.id, name: tenant.name, slug: tenant.slug },
-      subscription,
+      tenant: { id: state.tenant.id, name: state.tenant.name, slug: state.tenant.slug },
+      subscription: state.subscription,
     };
   }
 
@@ -151,47 +127,6 @@ export class LoginService {
       credential: values.password_hash,
       role: values.role,
     }));
-  }
-
-                                                                                          
-  private async readTenant(tenantId: string): Promise<Tenant> {
-    const answer = await this.database.query('SELECT id, name, slug FROM tenants WHERE id = $1', [
-      tenantId,
-    ]);
-
-    const row = answer.rows[0];
-    if (row === undefined) {
-      throw new ServiceError('INTERNAL_ERROR', 'The login could not be completed.');
-    }
-
-    return mapRow(row, TENANT_COLUMNS, (values) => ({
-      id: values.id,
-      name: values.name,
-      slug: values.slug,
-    }));
-  }
-
-                                                                                                  
-  private async readSubscription(tenantId: string): Promise<RegisteredSubscription> {
-    const rows = await this.reads.list(
-      tenantId,
-      'subscriptions',
-      SUBSCRIPTION_COLUMNS,
-      (values) => ({
-        planCode: values.plan_code,
-        status: values.status,
-        currentPeriodStart: values.current_period_start.toISOString(),
-        currentPeriodEnd: values.current_period_end.toISOString(),
-        cancelAtPeriodEnd: values.cancel_at_period_end,
-      }),
-    );
-
-    const subscription = rows[0];
-    if (subscription === undefined) {
-      throw new ServiceError('INTERNAL_ERROR', 'The login could not be completed.');
-    }
-
-    return subscription;
   }
 }
 

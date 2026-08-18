@@ -53,3 +53,25 @@ export async function waitForLogLines(
   }
   return parseLogLines(capture.lines);
 }
+
+   
+                                                                           
+  
+                                                                                               
+                                                                                             
+   
+export async function waitForEventLines(
+  capture: LogCapture,
+  event: string,
+  count: number,
+  timeoutMs = 2_000,
+): Promise<Record<string, unknown>[]> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const parsed = parseLogLines(capture.lines).filter((line) => line.event === event);
+    if (parsed.length >= count || Date.now() >= deadline) {
+      return parsed;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}

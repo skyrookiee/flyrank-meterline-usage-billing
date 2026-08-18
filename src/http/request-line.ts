@@ -75,7 +75,7 @@ export function writeRequestLine(context: RequestContext, line: RequestLine): vo
                                                                                        
                                                     
    
-function routeOf(request: Request | undefined): string {
+export function routeOf(request: Request | undefined): string {
   const matched = matchedRoute(request);
   if (matched !== undefined && !matched.includes('*') && !matched.includes('{')) {
     return matched;

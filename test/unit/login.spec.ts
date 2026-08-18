@@ -5,6 +5,7 @@ import { DatabaseClient } from '../../src/database/database-client';
 import { ReadLayer } from '../../src/database/read-layer';
 import { LoginService } from '../../src/identity/login';
 import { DUMMY_PLAINTEXT } from '../../src/identity/password-hasher';
+import { TenantStateReader } from '../../src/identity/tenant-state';
 import { PASSWORD_MAX_LENGTH } from '../../src/identity/password-policy';
 
    
@@ -89,19 +90,18 @@ class CountingTokens {
 }
 
    
-                                                             
+                                  
   
                                                                                            
                                            
    
-function unusedReads(): ReadLayer {
-  return new ReadLayer(
-    new DatabaseClient({
-      url: 'postgresql://meterline:a-password@127.0.0.1:5432/meterline',
-      maxConnections: 1,
-      statementTimeoutMs: 30_000,
-    }),
-  );
+function unusedStates(): TenantStateReader {
+  const database = new DatabaseClient({
+    url: 'postgresql://meterline:a-password@127.0.0.1:5432/meterline',
+    maxConnections: 1,
+    statementTimeoutMs: 30_000,
+  });
+  return new TenantStateReader(database, new ReadLayer(database));
 }
 
                                                                        
@@ -110,7 +110,7 @@ function service(
   hasher: CountingHasher,
   tokens: CountingTokens = new CountingTokens(),
 ): LoginService {
-  return new LoginService(store, unusedReads(), hasher, tokens);
+  return new LoginService(store, unusedStates(), hasher, tokens);
 }
 
 async function failureOf(work: Promise<unknown>): Promise<ServiceError | undefined> {

@@ -135,7 +135,7 @@ export class AccessTokenService {
   }
 }
 
-function invalidToken(): ServiceError {
+export function invalidToken(): ServiceError {
   return new ServiceError('UNAUTHORIZED', 'The token did not verify.');
 }
 
