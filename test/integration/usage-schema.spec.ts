@@ -163,6 +163,11 @@ describe('the plan, subscription, ledger and rollup schema', () => {
     throw new Error('The statement was accepted, and it should have been refused.');
   }
 
+  async function planCodes(client: DatabaseClient): Promise<string[]> {
+    const rows = await client.query('SELECT code FROM plans ORDER BY code');
+    return rows.rows.map((row) => String(row['code']));
+  }
+
   async function insertTenant(client: DatabaseClient, slug: string): Promise<string> {
     const answer = await client.query(
       'INSERT INTO tenants (name, slug) VALUES ($1, $2) RETURNING id',
@@ -467,6 +472,7 @@ describe('the plan, subscription, ledger and rollup schema', () => {
   describe('the plan', () => {
     it('refuses a plan without a positive allowance on both dimensions', async () => {
       const client = await migratedDatabase('meterline_it_sch_03_a');
+      const before = await planCodes(client);
 
       const calls = await refuses(
         client,
@@ -484,12 +490,12 @@ describe('the plan, subscription, ledger and rollup schema', () => {
       expect(tokens.code).toBe('23514');
       expect(tokens.constraint).toBe('plans_token_limit_positive');
 
-      const remaining = await client.query('SELECT count(*) AS total FROM plans');
-      expect(Number(remaining.rows[0]?.['total'])).toBe(0);
+      expect(await planCodes(client)).toEqual(before);
     });
 
     it('refuses a plan with a negative budget and a negative price', async () => {
       const client = await migratedDatabase('meterline_it_sch_03_b');
+      const before = await planCodes(client);
 
       const budget = await refuses(
         client,
@@ -507,12 +513,12 @@ describe('the plan, subscription, ledger and rollup schema', () => {
       expect(price.code).toBe('23514');
       expect(price.constraint).toBe('plans_prices_non_negative');
 
-      const remaining = await client.query('SELECT count(*) AS total FROM plans');
-      expect(Number(remaining.rows[0]?.['total'])).toBe(0);
+      expect(await planCodes(client)).toEqual(before);
     });
 
     it('refuses a cached price that is not below the fresh price', async () => {
       const client = await migratedDatabase('meterline_it_sch_03_c');
+      const before = await planCodes(client);
 
       const equal = await refuses(
         client,
@@ -530,16 +536,18 @@ describe('the plan, subscription, ledger and rollup schema', () => {
       );
       expect(dearer.constraint).toBe('plans_cached_cheaper_than_fresh');
 
-      const remaining = await client.query('SELECT count(*) AS total FROM plans');
-      expect(Number(remaining.rows[0]?.['total'])).toBe(0);
+      expect(await planCodes(client)).toEqual(before);
     });
 
     it('accepts a cached price exactly one nano-USD below the fresh price', async () => {
       const client = await migratedDatabase('meterline_it_sch_03_d');
 
-      await insertPlan(client, { code: 'free', cached_input_token_price_nano: 299 });
+      await insertPlan(client, { code: 'cached-one-below', cached_input_token_price_nano: 299 });
 
-      const stored = await client.query('SELECT cached_input_token_price_nano FROM plans');
+      const stored = await client.query(
+        'SELECT cached_input_token_price_nano FROM plans WHERE code = $1',
+        ['cached-one-below'],
+      );
       expect(Number(stored.rows[0]?.['cached_input_token_price_nano'])).toBe(299);
     });
   });
@@ -547,7 +555,6 @@ describe('the plan, subscription, ledger and rollup schema', () => {
   describe('the subscription', () => {
     it('gives a tenant exactly one subscription', async () => {
       const client = await migratedDatabase('meterline_it_sch_04_a');
-      await insertPlan(client);
 
       const tenant = await insertTenant(client, 'acme');
       await insertSubscription(client, tenant);
@@ -566,7 +573,6 @@ describe('the plan, subscription, ledger and rollup schema', () => {
 
     it('refuses a provider outside the integrated set and a backwards period', async () => {
       const client = await migratedDatabase('meterline_it_sch_04_b');
-      await insertPlan(client);
 
       const tenant = await insertTenant(client, 'acme');
 
@@ -594,7 +600,6 @@ describe('the plan, subscription, ledger and rollup schema', () => {
 
     it('refuses a provider subscription identifier that another tenant already holds', async () => {
       const client = await migratedDatabase('meterline_it_sch_04_c');
-      await insertPlan(client);
 
       const first = await insertTenant(client, 'acme');
       const second = await insertTenant(client, 'another');
@@ -612,7 +617,6 @@ describe('the plan, subscription, ledger and rollup schema', () => {
 
     it('accepts a subscription whose provider identifier is absent', async () => {
       const client = await migratedDatabase('meterline_it_sch_04_d');
-      await insertPlan(client);
 
       const first = await insertTenant(client, 'acme');
       const second = await insertTenant(client, 'another');
