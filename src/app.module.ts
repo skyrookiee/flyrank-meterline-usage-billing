@@ -7,6 +7,7 @@ import { DatabaseClient } from './database/database-client';
 import { ErrorContractFilter } from './errors/error-contract.filter';
 import { HealthModule } from './health/health.module';
 import { RequestIdMiddleware } from './http/request-id.middleware';
+import { PasswordHasher } from './identity/password-hasher';
 
    
                           
@@ -34,6 +35,16 @@ export class AppModule implements NestModule {
               url: validated.databaseUrl.value(),
               maxConnections: validated.databasePoolMax,
               statementTimeoutMs: validated.databaseStatementTimeoutMs,
+            }),
+        },
+        {
+          provide: PasswordHasher,
+          inject: [SERVICE_CONFIGURATION],
+          useFactory: (validated: ServiceConfiguration) =>
+            new PasswordHasher({
+              memoryKib: validated.argon2MemoryKib,
+              iterations: validated.argon2Iterations,
+              parallelism: validated.argon2Parallelism,
             }),
         },
         RequestIdMiddleware,

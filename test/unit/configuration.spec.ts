@@ -113,6 +113,23 @@ describe('the configuration contract', () => {
     expect(config.nodeEnv).toBeUndefined();
   });
 
+  it('refuses a hash cost that is not a positive integer, by name', () => {
+    for (const variable of ['ARGON2_MEMORY_KIB', 'ARGON2_ITERATIONS', 'ARGON2_PARALLELISM']) {
+      for (const value of ['0', '-1', '1.5', 'many']) {
+        const result = validateConfiguration({ ...COMPLETE_ENVIRONMENT, [variable]: value });
+
+        expect(result.ok).toBe(false);
+        if (result.ok) {
+          continue;
+        }
+        expect(result.problems).toHaveLength(1);
+        expect(result.problems[0]?.variable).toBe(variable);
+        expect(result.problems[0]?.reason).toContain(variable);
+        expect(result.problems[0]?.remedy).toContain(variable);
+      }
+    }
+  });
+
   it('refuses an unknown log level and lists the permitted levels', () => {
     const result = validateConfiguration({ ...COMPLETE_ENVIRONMENT, LOG_LEVEL: 'verbose' });
 
