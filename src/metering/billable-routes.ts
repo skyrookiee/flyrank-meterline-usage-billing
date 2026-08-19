@@ -2,9 +2,8 @@
                                          
   
                                                                                           
-                                                                                             
-                                                                                   
-                                                 
+                                                                                              
+                                                                                     
    
 
 export interface BillableRoute {
@@ -12,7 +11,7 @@ export interface BillableRoute {
   readonly path: string;
 }
 
-export const BILLABLE_ROUTES: readonly BillableRoute[] = [];
+export const BILLABLE_ROUTES: readonly BillableRoute[] = [{ method: 'POST', path: '/v1/meter' }];
 
    
                                                                    

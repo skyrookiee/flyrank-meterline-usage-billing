@@ -1,0 +1,65 @@
+import { Body, Controller, Post, Req, Res } from '@nestjs/common';
+import type { Request, Response } from 'express';
+import { costApiCalls } from '../costing/cost-engine';
+import { ServiceError } from '../errors/service-error';
+import { currentRequestContext } from '../http/request-context';
+import { principalOf } from '../identity/principal';
+import { validateMeterPayload } from './meter-payload';
+import { MeteringCommand } from './metering-command';
+
+   
+                           
+  
+                                                                                               
+                                                                                           
+                                                                                                
+                                    
+  
+                                                                                          
+                                               
+  
+                                                                                                
+                                                                                           
+   
+@Controller('v1/meter')
+export class MeterController {
+  constructor(private readonly metering: MeteringCommand) {}
+
+  @Post()
+  async meter(
+    @Req() request: Request,
+    @Res() response: Response,
+    @Body() body: unknown,
+  ): Promise<void> {
+    const principal = principalOf(request);
+    const context = currentRequestContext();
+
+    const key = context?.idempotencyKey;
+    if (key === undefined) {
+      throw new ServiceError('MISSING_IDEMPOTENCY_KEY', 'The idempotency key is required.');
+    }
+    const fingerprint = context?.fingerprint;
+    if (fingerprint === undefined) {
+      throw new ServiceError('INTERNAL_ERROR', 'The request could not be read.');
+    }
+
+    const validation = validateMeterPayload(body);
+    if (!validation.ok) {
+      throw new ServiceError('VALIDATION_ERROR', 'The request failed validation.', {
+        fields: validation.problems,
+      });
+    }
+
+    const answer = await this.metering.execute({
+      tenantId: principal.tenantId,
+      idempotencyKey: key,
+      requestFingerprint: fingerprint,
+      billable: { kind: 'api_call' },
+      work: () => Promise.resolve({ quantity: 1, detail: null }),
+      price: (prices, outcome) => costApiCalls(outcome.quantity, prices),
+      metadata: validation.value.metadata,
+    });
+
+    response.status(answer.status).type('application/json').send(answer.body);
+  }
+}

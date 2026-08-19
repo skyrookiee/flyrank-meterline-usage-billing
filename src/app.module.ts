@@ -22,6 +22,7 @@ import { RegistrationController } from './identity/registration.controller';
 import { RegistrationService } from './identity/registration';
 import { TenantCreator } from './identity/tenant-creation';
 import { TenantStateReader } from './identity/tenant-state';
+import { MeterController } from './metering/meter.controller';
 import { MeteringCommand } from './metering/metering-command';
 import { UsageLedger } from './metering/usage-ledger';
 import { DEFAULT_OUTPUT_TOKEN_BUDGET } from './quota/admission';
@@ -43,7 +44,7 @@ export class AppModule implements NestModule {
     return {
       module: AppModule,
       imports: [HealthModule],
-      controllers: [RegistrationController, LoginController, MeController],
+      controllers: [RegistrationController, LoginController, MeController, MeterController],
       providers: [
         { provide: SERVICE_CONFIGURATION, useValue: config },
         { provide: CLOCK, useValue: SYSTEM_CLOCK },
