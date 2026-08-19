@@ -10,12 +10,22 @@
 
 import { readAmount } from './exact-integer';
 
-export type ColumnKind = 'text' | 'uuid' | 'integer' | 'amount' | 'timestamp' | 'boolean';
+export type ColumnKind =
+  | 'text'
+  | 'uuid'
+  | 'integer'
+  | 'amount'
+  | 'timestamp'
+  | 'boolean'
+  | 'optional_text'
+  | 'optional_json';
 
                                                                 
 export interface ReadColumn {
   readonly name: string;
   readonly kind: ColumnKind;
+                                                                      
+  readonly aggregate?: 'sum';
 }
 
 interface ValueByKind {
@@ -25,6 +35,8 @@ interface ValueByKind {
   readonly amount: number;
   readonly timestamp: Date;
   readonly boolean: boolean;
+  readonly optional_text: string | null;
+  readonly optional_json: Record<string, unknown> | null;
 }
 
 export type ColumnValue<K extends ColumnKind> = ValueByKind[K];
@@ -81,17 +93,14 @@ function guard(row: Readonly<Record<string, unknown>>, column: ReadColumn): unkn
     throw new RowShapeError(column.name, 'is not in the row');
   }
   const value = row[column.name];
-  if (value === null) {
+  if (value === null && !isOptional(column.kind)) {
     throw new RowShapeError(column.name, 'is null');
   }
 
   switch (column.kind) {
     case 'text':
     case 'uuid':
-      if (typeof value !== 'string') {
-        throw new RowShapeError(column.name, 'is not text');
-      }
-      return value;
+      return textOf(value, column.name);
     case 'integer':
     case 'amount':
                                                                              
@@ -106,5 +115,29 @@ function guard(row: Readonly<Record<string, unknown>>, column: ReadColumn): unkn
         throw new RowShapeError(column.name, 'is not a boolean');
       }
       return value;
+    case 'optional_text':
+      return value === null ? null : textOf(value, column.name);
+    case 'optional_json':
+      return value === null ? null : objectOf(value, column.name);
   }
+}
+
+function isOptional(kind: ColumnKind): boolean {
+  return kind === 'optional_text' || kind === 'optional_json';
+}
+
+                                                                                     
+function textOf(value: unknown, column: string): string {
+  if (typeof value !== 'string') {
+    throw new RowShapeError(column, 'is not text');
+  }
+  return value;
+}
+
+                                                                                       
+function objectOf(value: unknown, column: string): Record<string, unknown> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw new RowShapeError(column, 'is not an object');
+  }
+  return value as Record<string, unknown>;
 }

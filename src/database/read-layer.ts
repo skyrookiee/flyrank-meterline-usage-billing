@@ -44,6 +44,17 @@ export interface ReadStatement {
   readonly values: readonly unknown[];
 }
 
+export interface ReadCondition {
+  readonly column: string;
+  readonly value: unknown;
+}
+
+                                                 
+export interface ScopedRead {
+  readonly conditions?: readonly ReadCondition[];
+  readonly groupBy?: readonly string[];
+}
+
                                                           
 export class ReadShapeError extends Error {
   constructor(
@@ -72,9 +83,34 @@ export class ReadLayer {
     table: TenantScopedTable,
     columns: readonly ReadColumn[],
   ): ReadStatement {
+    return this.buildScopedStatement(tenantId, table, columns, {});
+  }
+
+     
+                                                                     
+    
+                                                                                               
+                                                                             
+     
+  buildScopedStatement(
+    tenantId: string,
+    table: TenantScopedTable,
+    columns: readonly ReadColumn[],
+    read: ScopedRead,
+  ): ReadStatement {
+    const conditions = (read.conditions ?? []).map((condition) => ({
+      column: plainName(condition.column),
+      value: condition.value,
+    }));
+    const grouped = (read.groupBy ?? []).map((column) => plainName(column));
+
     return {
-      text: `SELECT ${selectList(columns)} FROM ${table} WHERE tenant_id = $1`,
-      values: [tenantId],
+      text: [
+        `SELECT ${selectList(columns)} FROM ${table} WHERE tenant_id = $1`,
+        ...conditions.map((condition, index) => `AND ${condition.column} = $${index + 2}`),
+        ...(grouped.length === 0 ? [] : [`GROUP BY ${grouped.join(', ')}`]),
+      ].join(' '),
+      values: [tenantId, ...conditions.map((condition) => condition.value)],
     };
   }
 
@@ -95,7 +131,23 @@ export class ReadLayer {
     columns: C,
     map: RowMapper<C, T>,
   ): Promise<T[]> {
-    const statement = this.buildStatement(tenantId, table, columns);
+    return this.listScoped(tenantId, table, columns, {}, map);
+  }
+
+     
+                                                       
+    
+                                                                                            
+                                                            
+     
+  async listScoped<C extends readonly ReadColumn[], T>(
+    tenantId: string,
+    table: TenantScopedTable,
+    columns: C,
+    read: ScopedRead,
+    map: RowMapper<C, T>,
+  ): Promise<T[]> {
+    const statement = this.buildScopedStatement(tenantId, table, columns, read);
     const answer = await this.client.query(statement.text, statement.values);
     return answer.rows.map((row) => mapRow(row, columns, map));
   }
@@ -117,10 +169,20 @@ function selectList(columns: readonly ReadColumn[]): string {
   }
   return columns
     .map((column) => {
-      if (!COLUMN_NAME.test(column.name)) {
-        throw new ReadShapeError(column.name, 'is not a plain column name');
-      }
-      return column.name;
+      const name = plainName(column.name);
+                                                                                         
+                                                                                       
+      return column.aggregate === 'sum'
+        ? `CAST(COALESCE(SUM(${name}), 0) AS bigint) AS ${name}`
+        : name;
     })
     .join(', ');
+}
+
+                                                                                               
+function plainName(column: string): string {
+  if (!COLUMN_NAME.test(column)) {
+    throw new ReadShapeError(column, 'is not a plain column name');
+  }
+  return column;
 }

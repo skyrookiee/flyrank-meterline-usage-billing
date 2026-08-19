@@ -21,6 +21,7 @@ import { RegistrationController } from './identity/registration.controller';
 import { RegistrationService } from './identity/registration';
 import { TenantCreator } from './identity/tenant-creation';
 import { TenantStateReader } from './identity/tenant-state';
+import { UsageLedger } from './metering/usage-ledger';
 
    
                           
@@ -114,6 +115,12 @@ export class AppModule implements NestModule {
             hasher: PasswordHasher,
             tokens: AccessTokenService,
           ) => new LoginService(database, states, hasher, tokens),
+        },
+        {
+          provide: UsageLedger,
+          inject: [DatabaseClient, ReadLayer, CLOCK],
+          useFactory: (database: DatabaseClient, reads: ReadLayer, clock: Clock) =>
+            new UsageLedger(database, reads, clock),
         },
         {
           provide: APP_GUARD,
