@@ -22,6 +22,8 @@ import { RegistrationService } from './identity/registration';
 import { TenantCreator } from './identity/tenant-creation';
 import { TenantStateReader } from './identity/tenant-state';
 import { UsageLedger } from './metering/usage-ledger';
+import { DEFAULT_OUTPUT_TOKEN_BUDGET } from './quota/admission';
+import { QuotaService } from './quota/quota-service';
 
    
                           
@@ -121,6 +123,22 @@ export class AppModule implements NestModule {
           inject: [DatabaseClient, ReadLayer, CLOCK],
           useFactory: (database: DatabaseClient, reads: ReadLayer, clock: Clock) =>
             new UsageLedger(database, reads, clock),
+        },
+        {
+          provide: QuotaService,
+          inject: [UsageLedger, ReadLayer, CLOCK, SERVICE_CONFIGURATION],
+          useFactory: (
+            ledger: UsageLedger,
+            reads: ReadLayer,
+            clock: Clock,
+            validated: ServiceConfiguration,
+          ) =>
+            new QuotaService(
+              ledger,
+              reads,
+              clock,
+              validated.maxOutputTokens ?? DEFAULT_OUTPUT_TOKEN_BUDGET,
+            ),
         },
         {
           provide: APP_GUARD,
