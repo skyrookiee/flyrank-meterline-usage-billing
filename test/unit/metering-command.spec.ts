@@ -7,7 +7,7 @@ import { ServiceError } from '../../src/errors/service-error';
 import { MeteringCommand } from '../../src/metering/metering-command';
 import type { MeteringRequest, WorkOutcome } from '../../src/metering/metering-command';
 import type {
-  ApiCallRequest,
+  EventRequest,
   EventIdentity,
   UsageEvent,
   WriteOutcome,
@@ -256,10 +256,18 @@ function apiCallRequest(): MeteringRequest {
     billable: { kind: 'api_call' },
     work: () => {
       steps.push('work');
-      return Promise.resolve({ quantity: 1, detail: null } satisfies WorkOutcome);
+      return Promise.resolve({
+        quantity: 1,
+        detail: null,
+        provider: 'internal',
+        providerRequestId: null,
+      } satisfies WorkOutcome);
     },
     price: (prices: PriceSet, outcome: WorkOutcome) => costApiCalls(outcome.quantity, prices),
-    metadata: null,
+    answer: (parts) => ({
+      usageEvent: parts.usageEvent,
+      usage: { apiCall: parts.usage.apiCall, aiToken: parts.usage.aiToken },
+    }),
   };
 }
 
@@ -279,8 +287,8 @@ function build(
       steps.push('period');
       return Promise.resolve(options.periodUsage ?? []);
     }),
-    recordApiCall: jest.fn(
-      (request: ApiCallRequest, response: (identity: EventIdentity) => Record<string, unknown>) => {
+    record: jest.fn(
+      (request: EventRequest, response: (identity: EventIdentity) => Record<string, unknown>) => {
         steps.push('write');
         const identity: EventIdentity = { id: EVENT_ID, createdAt: CREATED_AT };
         const snapshot = snapshotOf(response(identity));

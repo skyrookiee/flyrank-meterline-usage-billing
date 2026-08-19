@@ -2,7 +2,8 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { DatabaseClient } from '../../src/database/database-client';
 import { ReadLayer } from '../../src/database/read-layer';
-import { buildApiCallEvent, snapshotOf, UsageLedger } from '../../src/metering/usage-ledger';
+import { buildEvent, snapshotOf, UsageLedger } from '../../src/metering/usage-ledger';
+import type { EventRequest } from '../../src/metering/usage-ledger';
 
    
                                       
@@ -28,9 +29,25 @@ const RESPONSE = {
   usage: { apiCall: { used: 1, limit: 1000, remaining: 999 } },
 };
 
+function requestOf(overrides: Partial<EventRequest> = {}): EventRequest {
+  return {
+    tenantId: '2b0d5a41-9d1f-4a1e-9d3a-0f1e2d3c4b5a',
+    idempotencyKey: 'key-1',
+    requestFingerprint: 'fingerprint-1',
+    costNano: 2000000,
+    pricingVersion: 'v1',
+    dimension: 'api_call',
+    quantity: 1,
+    provider: 'internal',
+    providerRequestId: null,
+    usageDetail: null,
+    ...overrides,
+  };
+}
+
 describe('the event built for an API call', () => {
   it('carries the API-call dimension, the API-call type, one call and the internal provider', () => {
-    const event = buildApiCallEvent({ pricingVersion: 'v1', metadata: null, period: PERIOD });
+    const event = buildEvent(requestOf(), PERIOD);
 
     expect(event.usageDimension).toBe('api_call');
     expect(event.usageType).toBe('api_call');
@@ -40,30 +57,50 @@ describe('the event built for an API call', () => {
   });
 
   it('carries the pricing version it was given', () => {
-    const event = buildApiCallEvent({ pricingVersion: 'v1', metadata: null, period: PERIOD });
+    const event = buildEvent(requestOf({ pricingVersion: 'v1' }), PERIOD);
 
     expect(event.pricingVersion).toBe('v1');
   });
 
   it('carries the metadata when one was supplied and nothing when none was', () => {
-    const withMetadata = buildApiCallEvent({
-      pricingVersion: 'v1',
-      metadata: { source: 'batch' },
-      period: PERIOD,
-    });
-    const without = buildApiCallEvent({ pricingVersion: 'v1', metadata: null, period: PERIOD });
+    const withMetadata = buildEvent(requestOf({ usageDetail: { source: 'batch' } }), PERIOD);
+    const without = buildEvent(requestOf(), PERIOD);
 
     expect(withMetadata.usageDetail).toEqual({ source: 'batch' });
     expect(without.usageDetail).toBeNull();
   });
 
   it('carries the period of the subscription rather than the calendar month', () => {
-    const event = buildApiCallEvent({ pricingVersion: 'v1', metadata: null, period: PERIOD });
+    const event = buildEvent(requestOf(), PERIOD);
 
     expect(event.periodStart).toBe(PERIOD.start);
     expect(event.periodEnd).toBe(PERIOD.end);
     expect(event.periodStart.getTime()).toBeLessThan(event.periodEnd.getTime());
     expect(event.periodStart.getUTCDate()).toBe(15);
+  });
+
+  it('carries the AI-token dimension and the values an AI request produced', () => {
+    const event = buildEvent(
+      requestOf({
+        dimension: 'ai_token',
+        quantity: 1552,
+        provider: 'api.minimax.io',
+        providerRequestId: 'resp-1',
+        usageDetail: { inputTokens: 1240, cachedInputTokens: 640, outputTokens: 312 },
+      }),
+      PERIOD,
+    );
+
+    expect(event.usageDimension).toBe('ai_token');
+    expect(event.usageType).toBe('ai_token');
+    expect(event.quantity).toBe(1552);
+    expect(event.provider).toBe('api.minimax.io');
+    expect(event.providerRequestId).toBe('resp-1');
+    expect(event.usageDetail).toEqual({
+      inputTokens: 1240,
+      cachedInputTokens: 640,
+      outputTokens: 312,
+    });
   });
 });
 

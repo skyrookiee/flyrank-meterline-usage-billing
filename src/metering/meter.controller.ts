@@ -55,9 +55,21 @@ export class MeterController {
       idempotencyKey: key,
       requestFingerprint: fingerprint,
       billable: { kind: 'api_call' },
-      work: () => Promise.resolve({ quantity: 1, detail: null }),
+      work: () =>
+        Promise.resolve({
+          quantity: 1,
+          detail: validation.value.metadata,
+          provider: 'internal',
+          providerRequestId: null,
+        }),
       price: (prices, outcome) => costApiCalls(outcome.quantity, prices),
-      metadata: validation.value.metadata,
+      answer: (parts) => ({
+        usageEvent: parts.usageEvent,
+        usage: {
+          apiCall: parts.usage.apiCall,
+          aiToken: parts.usage.aiToken,
+        },
+      }),
     });
 
     response.status(answer.status).type('application/json').send(answer.body);

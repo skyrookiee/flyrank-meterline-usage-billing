@@ -272,15 +272,19 @@ describe('the usage ledger', () => {
     key: string,
     fingerprint: string,
     costNano: number,
-  ): Promise<Awaited<ReturnType<UsageLedger['recordApiCall']>>> {
-    return ledger.recordApiCall(
+  ): Promise<Awaited<ReturnType<UsageLedger['record']>>> {
+    return ledger.record(
       {
         tenantId: owner,
         idempotencyKey: key,
         requestFingerprint: fingerprint,
         costNano,
         pricingVersion: 'v1',
-        metadata: null,
+        dimension: 'api_call',
+        quantity: 1,
+        provider: 'internal',
+        providerRequestId: null,
+        usageDetail: null,
       },
       (identity) => ({
         usageEvent: { id: identity.id, createdAt: identity.createdAt.toISOString() },

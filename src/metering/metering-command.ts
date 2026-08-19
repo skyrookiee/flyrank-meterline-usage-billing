@@ -11,9 +11,9 @@ import type { SubscriptionState } from '../quota/subscription';
 import { readSubscription } from '../quota/subscription';
 import { classifyDelivery } from './idempotency';
 import type {
-  ApiCallRequest,
   DimensionUsage,
   EventIdentity,
+  EventRequest,
   UsageEvent,
   WriteOutcome,
 } from './usage-ledger';
@@ -38,19 +38,36 @@ export interface WorkOutcome {
   readonly quantity: number;
                                                                                      
   readonly detail: Record<string, unknown> | null;
+  readonly provider: string;
+                                                                     
+  readonly providerRequestId: string | null;
 }
 
-export interface MeteringRequest {
+export interface MeteringRequest<
+  Outcome extends WorkOutcome = WorkOutcome,
+  Priced extends Cost = Cost,
+> {
   readonly tenantId: string;
   readonly idempotencyKey: string;
                                                              
   readonly requestFingerprint: string;
   readonly billable: BillableRequest;
                                                                           
-  readonly work: () => Promise<WorkOutcome>;
+  readonly work: () => Promise<Outcome>;
                                                                       
-  readonly price: (prices: PriceSet, outcome: WorkOutcome) => Cost;
-  readonly metadata: Record<string, unknown> | null;
+  readonly price: (prices: PriceSet, outcome: Outcome) => Priced;
+  readonly answer: (parts: AnswerParts<Outcome, Priced>) => Record<string, unknown>;
+}
+
+export interface AnswerParts<
+  Outcome extends WorkOutcome = WorkOutcome,
+  Priced extends Cost = Cost,
+> {
+  readonly usageEvent: Record<string, unknown>;
+  readonly outcome: Outcome;
+  readonly cost: Priced;
+                                             
+  readonly usage: UsageBlock;
 }
 
 export interface MeteringAnswer {
@@ -65,8 +82,8 @@ export interface EventLedger {
   find(tenantId: string, idempotencyKey: string): Promise<UsageEvent | undefined>;
                                                                            
   periodUsage(tenantId: string, periodStart: Date): Promise<DimensionUsage[]>;
-  recordApiCall(
-    request: ApiCallRequest,
+  record(
+    request: EventRequest,
     response: (identity: EventIdentity) => Record<string, unknown>,
   ): Promise<WriteOutcome>;
 }
@@ -112,10 +129,16 @@ export class MeteringCommand {
                                                                                               
                   
      
-  async execute(request: MeteringRequest): Promise<MeteringAnswer> {
-    const existing = await this.ledger.find(request.tenantId, request.idempotencyKey);
-    if (existing !== undefined) {
-      return this.answerForStored(existing, request.requestFingerprint);
+  async execute<Outcome extends WorkOutcome, Priced extends Cost>(
+    request: MeteringRequest<Outcome, Priced>,
+  ): Promise<MeteringAnswer> {
+    const replayed = await this.replay(
+      request.tenantId,
+      request.idempotencyKey,
+      request.requestFingerprint,
+    );
+    if (replayed !== undefined) {
+      return replayed;
     }
 
     return this.database.transaction(async () => {
@@ -131,16 +154,26 @@ export class MeteringCommand {
       const cost = request.price(plan.prices, outcome);
       const usage = await this.usageBlock(request, subscription, plan, outcome, cost);
 
-      const written = await this.ledger.recordApiCall(
+      const written = await this.ledger.record(
         {
           tenantId: request.tenantId,
           idempotencyKey: request.idempotencyKey,
           requestFingerprint: request.requestFingerprint,
           costNano: cost.costNano,
           pricingVersion: cost.pricingVersion,
-          metadata: request.metadata,
+          dimension: request.billable.kind,
+          quantity: outcome.quantity,
+          provider: outcome.provider,
+          providerRequestId: outcome.providerRequestId,
+          usageDetail: outcome.detail,
         },
-        (identity) => this.body(request, subscription, outcome, cost, usage, identity),
+        (identity) =>
+          request.answer({
+            usageEvent: this.usageEvent(request, subscription, outcome, cost, identity),
+            outcome,
+            cost,
+            usage,
+          }),
       );
 
       if (written.outcome === 'already present') {
@@ -149,6 +182,36 @@ export class MeteringCommand {
 
       return { status: 201, body: written.event.responseSnapshot, replayed: false };
     });
+  }
+
+     
+                                                              
+    
+                                                                                            
+                                                                                          
+                                                                                    
+     
+  async replay(
+    tenantId: string,
+    idempotencyKey: string,
+    requestFingerprint: string,
+  ): Promise<MeteringAnswer | undefined> {
+    const existing = await this.ledger.find(tenantId, idempotencyKey);
+    if (existing === undefined) {
+      return undefined;
+    }
+    return this.answerForStored(existing, requestFingerprint);
+  }
+
+     
+                                            
+    
+                                                                                        
+                                                                                             
+     
+  async planFor(tenantId: string): Promise<PlanTerms> {
+    const subscription = await readSubscription(this.reads, tenantId);
+    return this.planOf(await this.catalogue.all(), subscription);
   }
 
      
@@ -176,11 +239,11 @@ export class MeteringCommand {
                                                                                               
                                                                                             
      
-  private async usageBlock(
-    request: MeteringRequest,
+  private async usageBlock<Outcome extends WorkOutcome, Priced extends Cost>(
+    request: MeteringRequest<Outcome, Priced>,
     subscription: SubscriptionState,
     plan: PlanTerms,
-    outcome: WorkOutcome,
+    outcome: Outcome,
     cost: Cost,
   ): Promise<UsageBlock> {
     const dimension = request.billable.kind;
@@ -205,30 +268,23 @@ export class MeteringCommand {
     return { apiCall: position('api_call'), aiToken: position('ai_token') };
   }
 
-  private body(
-    request: MeteringRequest,
+  private usageEvent<Outcome extends WorkOutcome, Priced extends Cost>(
+    request: MeteringRequest<Outcome, Priced>,
     subscription: SubscriptionState,
-    outcome: WorkOutcome,
+    outcome: Outcome,
     cost: Cost,
-    usage: UsageBlock,
     identity: EventIdentity,
   ): Record<string, unknown> {
     return {
-      usageEvent: {
-        id: identity.id,
-        dimension: request.billable.kind,
-        quantity: outcome.quantity,
-        costNano: cost.costNano,
-        costUsd: renderUsd(cost.costNano),
-        periodStart: subscription.periodStart.toISOString(),
-        periodEnd: subscription.periodEnd.toISOString(),
-        idempotencyKey: request.idempotencyKey,
-        createdAt: identity.createdAt.toISOString(),
-      },
-      usage: {
-        apiCall: usage.apiCall,
-        aiToken: usage.aiToken,
-      },
+      id: identity.id,
+      dimension: request.billable.kind,
+      quantity: outcome.quantity,
+      costNano: cost.costNano,
+      costUsd: renderUsd(cost.costNano),
+      periodStart: subscription.periodStart.toISOString(),
+      periodEnd: subscription.periodEnd.toISOString(),
+      idempotencyKey: request.idempotencyKey,
+      createdAt: identity.createdAt.toISOString(),
     };
   }
 

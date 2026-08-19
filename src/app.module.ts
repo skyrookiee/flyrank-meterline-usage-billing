@@ -2,6 +2,10 @@ import { DynamicModule, MiddlewareConsumer, Module, RequestMethod } from '@nestj
 import type { NestModule } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { AiConcurrency } from './ai/concurrency';
+import { GenerateAction } from './ai/generate-action';
+import { GenerateController } from './ai/generate.controller';
+import { ProviderAdapter } from './ai/provider-adapter';
+import { normaliseUsage } from './ai/usage-normaliser';
 import { CLOCK, SYSTEM_CLOCK } from './clock';
 import type { Clock } from './clock';
 import type { ServiceConfiguration } from './config/configuration';
@@ -52,6 +56,7 @@ export class AppModule implements NestModule {
         LoginController,
         MeController,
         MeterController,
+        GenerateController,
         UsageEventsController,
       ],
       providers: [
@@ -189,6 +194,25 @@ export class AppModule implements NestModule {
           inject: [SERVICE_CONFIGURATION],
           useFactory: (validated: ServiceConfiguration) =>
             new AiConcurrency(validated.aiMaxConcurrencyPerTenant),
+        },
+        {
+          provide: ProviderAdapter,
+          inject: [SERVICE_CONFIGURATION],
+          useFactory: (validated: ServiceConfiguration) =>
+            new ProviderAdapter(validated, (section, surface) => {
+              const outcome = normaliseUsage(section, surface);
+              return outcome.accepted ? outcome.report : null;
+            }),
+        },
+        {
+          provide: GenerateAction,
+          inject: [MeteringCommand, ProviderAdapter, AiConcurrency, SERVICE_CONFIGURATION],
+          useFactory: (
+            metering: MeteringCommand,
+            provider: ProviderAdapter,
+            concurrency: AiConcurrency,
+            validated: ServiceConfiguration,
+          ) => new GenerateAction(metering, provider, concurrency, validated),
         },
         {
           provide: APP_GUARD,

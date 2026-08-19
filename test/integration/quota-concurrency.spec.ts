@@ -195,14 +195,18 @@ describe('the admission decision under concurrency', () => {
     return service.database.transaction(async () => {
       const outcome = await quota.admit(tenantId, { kind: 'api_call' });
       if (outcome.admitted) {
-        await ledger.recordApiCall(
+        await ledger.record(
           {
             tenantId,
             idempotencyKey: key,
             requestFingerprint: `fingerprint-${key}`,
             costNano: 2000000,
             pricingVersion: 'v1',
-            metadata: null,
+            dimension: 'api_call',
+            quantity: 1,
+            provider: 'internal',
+            providerRequestId: null,
+            usageDetail: null,
           },
           (identity) => ({
             usageEvent: { id: identity.id, createdAt: identity.createdAt.toISOString() },

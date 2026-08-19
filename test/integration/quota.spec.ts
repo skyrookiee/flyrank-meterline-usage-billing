@@ -142,14 +142,18 @@ describe('the admission decision', () => {
 
   it('IT-QTA-05 reads the committed usage of the ledger rather than of a separate counter', async () => {
     const owner = await createTenant('Ledger Co', 'ledger-co-quota', 'free', 'active');
-    await ledger.recordApiCall(
+    await ledger.record(
       {
         tenantId: owner,
         idempotencyKey: 'ledger-1',
         requestFingerprint: 'fingerprint-1',
         costNano: 2000000,
         pricingVersion: 'v1',
-        metadata: null,
+        dimension: 'api_call',
+        quantity: 1,
+        provider: 'internal',
+        providerRequestId: null,
+        usageDetail: null,
       },
       (identity) => ({
         usageEvent: { id: identity.id, createdAt: identity.createdAt.toISOString() },

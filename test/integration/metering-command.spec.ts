@@ -198,9 +198,18 @@ describe('the metering command', () => {
       idempotencyKey: key,
       requestFingerprint: fingerprint,
       billable: { kind: 'api_call' },
-      work: () => Promise.resolve({ quantity: 1, detail: null }),
+      work: () =>
+        Promise.resolve({
+          quantity: 1,
+          detail: null,
+          provider: 'internal',
+          providerRequestId: null,
+        }),
       price: (prices, outcome) => costApiCalls(outcome.quantity, prices),
-      metadata: null,
+      answer: (parts) => ({
+        usageEvent: parts.usageEvent,
+        usage: { apiCall: parts.usage.apiCall, aiToken: parts.usage.aiToken },
+      }),
     };
   }
 

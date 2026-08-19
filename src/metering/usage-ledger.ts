@@ -5,6 +5,7 @@ import type { ReadLayer } from '../database/read-layer';
 import { mapRow } from '../database/row-mapper';
 import type { ReadColumn, ReadValues } from '../database/row-mapper';
 import { ServiceError } from '../errors/service-error';
+import type { UsageDimension } from '../errors/catalogue';
 
    
                     
@@ -24,22 +25,21 @@ export interface EventPeriod {
   readonly end: Date;
 }
 
-export interface ApiCallRequest {
+export interface EventRequest {
   readonly tenantId: string;
   readonly idempotencyKey: string;
   readonly requestFingerprint: string;
   readonly costNano: number;
   readonly pricingVersion: string;
-  readonly metadata: Record<string, unknown> | null;
+  readonly dimension: UsageDimension;
+  readonly quantity: number;
+  readonly provider: string;
+                                                                     
+  readonly providerRequestId: string | null;
+  readonly usageDetail: Record<string, unknown> | null;
 }
 
-export interface ApiCallEventInput {
-  readonly pricingVersion: string;
-  readonly metadata: Record<string, unknown> | null;
-  readonly period: EventPeriod;
-}
-
-export interface ApiCallEvent {
+export interface EventValues {
   readonly usageDimension: string;
   readonly usageType: string;
   readonly quantity: number;
@@ -124,7 +124,7 @@ const PERIOD_COLUMNS = [
   { name: 'current_period_end', kind: 'timestamp' },
 ] as const satisfies readonly ReadColumn[];
 
-interface PendingEvent extends ApiCallEvent {
+interface PendingEvent extends EventValues {
   readonly id: string;
   readonly tenantId: string;
   readonly idempotencyKey: string;
@@ -135,23 +135,23 @@ interface PendingEvent extends ApiCallEvent {
 }
 
    
-                                        
+                               
   
-                                                                                           
                                                                                              
-                                                                         
+                                                                                                 
+                          
    
-export function buildApiCallEvent(input: ApiCallEventInput): ApiCallEvent {
+export function buildEvent(request: EventRequest, period: EventPeriod): EventValues {
   return {
-    usageDimension: 'api_call',
-    usageType: 'api_call',
-    quantity: 1,
-    provider: 'internal',
-    providerRequestId: null,
-    pricingVersion: input.pricingVersion,
-    usageDetail: input.metadata,
-    periodStart: input.period.start,
-    periodEnd: input.period.end,
+    usageDimension: request.dimension,
+    usageType: request.dimension,
+    quantity: request.quantity,
+    provider: request.provider,
+    providerRequestId: request.providerRequestId,
+    pricingVersion: request.pricingVersion,
+    usageDetail: request.usageDetail,
+    periodStart: period.start,
+    periodEnd: period.end,
   };
 }
 
@@ -186,7 +186,7 @@ export class UsageLedger {
   ) {}
 
      
-                               
+                      
     
                                                                                              
                                                                                          
@@ -197,16 +197,12 @@ export class UsageLedger {
                                                                                          
                                                                
      
-  async recordApiCall(
-    request: ApiCallRequest,
+  async record(
+    request: EventRequest,
     response: (identity: EventIdentity) => Record<string, unknown>,
   ): Promise<WriteOutcome> {
     const period = await this.periodOf(request.tenantId);
-    const values = buildApiCallEvent({
-      pricingVersion: request.pricingVersion,
-      metadata: request.metadata,
-      period,
-    });
+    const values = buildEvent(request, period);
     const identity: EventIdentity = { id: randomUUID(), createdAt: this.clock.now() };
 
     const inserted = await this.insert({

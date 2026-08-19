@@ -28,9 +28,14 @@ export type ProviderUsageSection = Readonly<Record<string, unknown>>;
                                                                                   
   
                                                                                               
-                                                 
+                                                                                              
+                                                                                              
+                                       
    
-export type UsageNormaliser = (section: ProviderUsageSection | null) => CanonicalUsageReport | null;
+export type UsageNormaliser = (
+  section: ProviderUsageSection | null,
+  surface: ProviderSurface,
+) => CanonicalUsageReport | null;
 
    
                                                                               
@@ -180,7 +185,7 @@ export class ProviderAdapter implements AiProviderPort {
           finishReason: envelope.finishReason,
           model: envelope.model ?? this.configuration.openaiModel ?? '',
           providerRequestId: envelope.providerRequestId,
-          usage: this.normalise(envelope.usage),
+          usage: this.normalise(envelope.usage, surface),
         },
       },
       absent: false,

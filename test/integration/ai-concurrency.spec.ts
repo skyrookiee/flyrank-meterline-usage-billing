@@ -261,10 +261,15 @@ describe('the per-tenant concurrency cap', () => {
             outputTokens: report.outputTokens,
             reasoningTokens: report.reasoningTokens ?? 0,
           },
+          provider: 'api.minimax.io',
+          providerRequestId: outcome.response.providerRequestId,
         };
       },
       price: (prices, outcome) => costAiTokens(tokenDetailOf(outcome.detail), prices),
-      metadata: null,
+      answer: (parts) => ({
+        usageEvent: parts.usageEvent,
+        usage: { apiCall: parts.usage.apiCall, aiToken: parts.usage.aiToken },
+      }),
     };
   }
 
