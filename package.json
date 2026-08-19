@@ -17,10 +17,12 @@
     "test:unit": "jest --selectProjects unit --passWithNoTests=false",
     "test:integration": "jest --selectProjects integration",
     "test:e2e": "jest --selectProjects e2e",
+    "test:all": "jest --runInBand",
     "start": "node --env-file-if-exists=.env dist/main.js",
     "start:dev": "node --env-file-if-exists=.env --require ts-node/register/transpile-only src/main.ts",
     "migrate": "node --env-file-if-exists=.env dist/scripts/migrate.js apply",
     "migrate:status": "node --env-file-if-exists=.env dist/scripts/migrate.js status",
+    "seed": "node --env-file-if-exists=.env dist/scripts/seed.js",
     "secrets:generate": "ts-node src/scripts/generate-secret.ts"
   },
   "dependencies": {
