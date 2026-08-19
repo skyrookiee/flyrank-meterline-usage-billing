@@ -22,6 +22,7 @@ import { RegistrationController } from './identity/registration.controller';
 import { RegistrationService } from './identity/registration';
 import { TenantCreator } from './identity/tenant-creation';
 import { TenantStateReader } from './identity/tenant-state';
+import { MeteringCommand } from './metering/metering-command';
 import { UsageLedger } from './metering/usage-ledger';
 import { DEFAULT_OUTPUT_TOKEN_BUDGET } from './quota/admission';
 import { QuotaService } from './quota/quota-service';
@@ -156,6 +157,17 @@ export class AppModule implements NestModule {
               validated.maxOutputTokens ?? DEFAULT_OUTPUT_TOKEN_BUDGET,
               database,
             ),
+        },
+        {
+          provide: MeteringCommand,
+          inject: [UsageLedger, QuotaService, PlanCatalogue, ReadLayer, DatabaseClient],
+          useFactory: (
+            ledger: UsageLedger,
+            quota: QuotaService,
+            catalogue: PlanCatalogue,
+            reads: ReadLayer,
+            database: DatabaseClient,
+          ) => new MeteringCommand(ledger, quota, catalogue, reads, database),
         },
         {
           provide: APP_GUARD,

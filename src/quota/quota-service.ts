@@ -1,7 +1,6 @@
 import type { Clock } from '../clock';
 import type { PlanCatalogue, PlanTerms } from '../costing/plan-catalogue';
 import type { Transaction } from '../database/database-client';
-import type { ReadColumn } from '../database/row-mapper';
 import type { ReadLayer } from '../database/read-layer';
 import { ServiceError } from '../errors/service-error';
 import type {
@@ -9,9 +8,10 @@ import type {
   BillableRequest,
   CommittedUsage,
   DimensionAllowance,
-  SubscriptionState,
 } from './admission';
 import { decideAdmission, remainingAllowance } from './admission';
+import type { SubscriptionState } from './subscription';
+import { readSubscription } from './subscription';
 
    
                                                                    
@@ -38,13 +38,6 @@ export interface CommittedUsageReader {
 export interface TransactionRunner {
   transaction<T>(work: (tx: Transaction) => Promise<T>): Promise<T>;
 }
-
-const SUBSCRIPTION_COLUMNS = [
-  { name: 'plan_code', kind: 'text' },
-  { name: 'status', kind: 'text' },
-  { name: 'current_period_start', kind: 'timestamp' },
-  { name: 'current_period_end', kind: 'timestamp' },
-] as const satisfies readonly ReadColumn[];
 
 export class QuotaService {
   constructor(
@@ -118,23 +111,7 @@ export class QuotaService {
 
                                                                             
   private async subscriptionOf(tenantId: string): Promise<SubscriptionState> {
-    const subscriptions = await this.reads.list(
-      tenantId,
-      'subscriptions',
-      SUBSCRIPTION_COLUMNS,
-      (values) => ({
-        planCode: values.plan_code,
-        status: values.status,
-        periodStart: values.current_period_start,
-        periodEnd: values.current_period_end,
-      }),
-    );
-
-    const subscription = subscriptions[0];
-    if (subscription === undefined) {
-      throw new ServiceError('INTERNAL_ERROR', 'The subscription could not be read.');
-    }
-    return subscription;
+    return readSubscription(this.reads, tenantId);
   }
 
      

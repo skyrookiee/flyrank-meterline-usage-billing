@@ -1,6 +1,7 @@
 import type { PlanTerms } from '../costing/plan-catalogue';
 import type { ErrorDetails, UsageDimension } from '../errors/catalogue';
 import { ServiceError } from '../errors/service-error';
+import type { SubscriptionState } from './subscription';
 
    
                       
@@ -31,13 +32,6 @@ export type BillableRequest =
       readonly estimatedInputTokens: number;
       readonly reservedCostNano: number;
     };
-
-export interface SubscriptionState {
-  readonly planCode: string;
-  readonly status: string;
-  readonly periodStart: Date;
-  readonly periodEnd: Date;
-}
 
                                                               
 export interface CommittedUsage {
