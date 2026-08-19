@@ -46,6 +46,8 @@ export interface ProviderFailure {
                                                  
   readonly kind: 'timeout' | 'unavailable' | 'error';
   readonly message: string;
+                                                              
+  readonly providerStatus?: number;
 }
 
    

@@ -1,12 +1,9 @@
 import { createHash } from 'node:crypto';
 import type { ServiceConfiguration } from '../config/configuration';
 import { writeLog } from '../logging/logger';
-import type {
-  AiProviderPort,
-  CompletionRequest,
-  ProviderFailure,
-  ProviderOutcome,
-} from './provider-port';
+import { classifyProviderFault, providerFailureMessage } from './failure-taxonomy';
+import type { ProviderFault, ProviderOutcome as ProviderFailureOutcome } from './failure-taxonomy';
+import type { AiProviderPort, CompletionRequest, ProviderOutcome } from './provider-port';
 import type { CanonicalUsageReport } from './usage-report';
 
    
@@ -80,20 +77,24 @@ export class ProviderAdapter implements AiProviderPort {
   async complete(request: CompletionRequest): Promise<ProviderOutcome> {
     const correlationId = correlationIdentifier(request.requestId, request.tenantId);
     const surface = this.#surface();
+    let attempts = 0;
 
     if (surface === 'responses' && this.configuration.aiTransport === 'auto') {
-      const primary = await this.#exchange('responses', request, correlationId);
+      attempts += 1;
+      const primary = await this.#exchange('responses', request, correlationId, attempts);
       if (!primary.absent) {
         return primary.outcome;
       }
-      const fallback = await this.#exchange('chat', request, correlationId);
+      attempts += 1;
+      const fallback = await this.#exchange('chat', request, correlationId, attempts);
       if (fallback.outcome.ok) {
         this.#working = 'chat';
       }
       return fallback.outcome;
     }
 
-    return (await this.#exchange(surface, request, correlationId)).outcome;
+    attempts += 1;
+    return (await this.#exchange(surface, request, correlationId, attempts)).outcome;
   }
 
   #surface(): ProviderSurface {
@@ -107,12 +108,15 @@ export class ProviderAdapter implements AiProviderPort {
     surface: ProviderSurface,
     request: CompletionRequest,
     correlationId: string,
+    attempts: number,
   ): Promise<Exchange> {
     const url = this.#url(surface);
     const body = this.#body(surface, request);
     const credential = this.configuration.openaiApiKey?.value() ?? null;
     if (url === null || body === null || credential === null) {
-      return { outcome: this.#refused('error', 'The provider is not configured.'), absent: false };
+      const outcome = classifyProviderFault({ kind: 'unusable', reason: 'not configured' });
+      this.#log(request, correlationId, surface, 'failed', null, outcome, attempts);
+      return { outcome: this.#failed(outcome), absent: false };
     }
 
     let answer: Response;
@@ -128,43 +132,45 @@ export class ProviderAdapter implements AiProviderPort {
         signal: AbortSignal.timeout(request.timeoutMs),
       });
     } catch (error) {
-      const failure = isTimeout(error)
-        ? this.#refused('timeout', 'The provider did not answer within the timeout.')
-        : this.#refused('unavailable', 'The provider could not be reached.');
-      this.#log(request, correlationId, surface, 'failed', null);
-      return { outcome: failure, absent: false };
+      const outcome = classifyProviderFault(transportFault(error));
+      this.#log(request, correlationId, surface, 'failed', null, outcome, attempts);
+      return { outcome: this.#failed(outcome), absent: false };
     }
 
     if (answer.status === 404 || answer.status === 501) {
-      this.#log(request, correlationId, surface, 'absent', null);
-      return {
-        outcome: this.#refused('error', 'The provider does not serve that surface here.'),
-        absent: true,
-      };
+      const outcome = classifyProviderFault({ kind: 'status', status: answer.status });
+      this.#log(request, correlationId, surface, 'absent', null, outcome, attempts);
+      return { outcome: this.#failed(outcome), absent: true };
     }
 
     if (!answer.ok) {
-      this.#log(request, correlationId, surface, 'status', null);
-      return {
-        outcome: this.#refused('error', 'The provider answered with a status the service refuses.'),
-        absent: false,
-      };
+      const envelope = await errorEnvelopeOf(answer);
+      const outcome = classifyProviderFault(
+        envelope === null
+          ? { kind: 'status', status: answer.status }
+          : { kind: 'envelope', status: answer.status, envelope },
+      );
+      this.#log(request, correlationId, surface, 'failed', null, outcome, attempts);
+      return { outcome: this.#failed(outcome), absent: false };
     }
 
     const payload = await readJson(answer);
     const envelope = payload === null ? null : readEnvelope(surface, payload);
     if (envelope === null) {
-      this.#log(request, correlationId, surface, 'unusable_payload', null);
-      return {
-        outcome: this.#refused(
-          'error',
-          'The provider answered with a payload the service cannot read.',
-        ),
-        absent: false,
-      };
+      const outcome = classifyProviderFault({ kind: 'unusable', reason: 'unreadable payload' });
+      this.#log(request, correlationId, surface, 'unusable_payload', null, outcome, attempts);
+      return { outcome: this.#failed(outcome), absent: false };
     }
 
-    this.#log(request, correlationId, surface, 'answered', envelope.providerRequestId);
+    this.#log(
+      request,
+      correlationId,
+      surface,
+      'answered',
+      envelope.providerRequestId,
+      null,
+      attempts,
+    );
     return {
       outcome: {
         ok: true,
@@ -224,8 +230,15 @@ export class ProviderAdapter implements AiProviderPort {
     };
   }
 
-  #refused(kind: ProviderFailure['kind'], message: string): ProviderOutcome {
-    return { ok: false, failure: { kind, message } };
+  #failed(outcome: ProviderFailureOutcome): ProviderOutcome {
+    return {
+      ok: false,
+      failure: {
+        kind: outcome.cause,
+        message: providerFailureMessage(outcome.cause),
+        ...(outcome.providerStatus === null ? {} : { providerStatus: outcome.providerStatus }),
+      },
+    };
   }
 
      
@@ -234,7 +247,8 @@ export class ProviderAdapter implements AiProviderPort {
                                                                                           
                                                                                              
                                                                                         
-                        
+                                                                                           
+                                                         
      
   #log(
     request: CompletionRequest,
@@ -242,6 +256,8 @@ export class ProviderAdapter implements AiProviderPort {
     transport: ProviderSurface,
     outcome: string,
     providerRequestId: string | null,
+    failure: ProviderFailureOutcome | null,
+    attempts: number,
   ): void {
     writeLog('info', 'ai.provider', {
                                                                                            
@@ -253,8 +269,50 @@ export class ProviderAdapter implements AiProviderPort {
       transport,
       outcome,
       providerRequestId,
+      attempts,
+      ...(failure === null ? {} : { cause: failure.cause, providerStatus: failure.providerStatus }),
     });
   }
+}
+
+   
+                                                                  
+  
+                                                                                             
+                                                                                          
+                                                                       
+   
+function transportFault(error: unknown): ProviderFault {
+  if (isTimeout(error)) {
+    return { kind: 'timeout' };
+  }
+  const code = isRecord(error) && isRecord(error['cause']) ? textOf(error['cause']['code']) : null;
+  if (code === 'ECONNREFUSED') {
+    return { kind: 'refused' };
+  }
+  if (code === 'ENOTFOUND' || code === 'EAI_AGAIN') {
+    return { kind: 'unresolvable' };
+  }
+  return { kind: 'handshake' };
+}
+
+   
+                                                                   
+  
+                                                                                          
+                                                                                             
+                  
+   
+async function errorEnvelopeOf(answer: Response): Promise<string | null> {
+  const payload = await readJson(answer);
+  if (!isRecord(payload)) {
+    return null;
+  }
+  const error = payload['error'];
+  if (!isRecord(error)) {
+    return null;
+  }
+  return textOf(error['code']) ?? textOf(error['type']);
 }
 
 const CHAT_FINISH_REASONS: Readonly<Record<string, string>> = {
