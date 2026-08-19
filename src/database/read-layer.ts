@@ -55,6 +55,17 @@ export interface ScopedRead {
   readonly groupBy?: readonly string[];
 }
 
+                                                           
+export interface PageBoundary {
+  readonly orderColumn: string;
+                                                          
+  readonly tieColumn: string;
+                                                                                           
+  readonly after?: { readonly order: unknown; readonly tie: unknown };
+                                         
+  readonly limit: number;
+}
+
                                                           
 export class ReadShapeError extends Error {
   constructor(
@@ -120,6 +131,35 @@ export class ReadLayer {
   }
 
      
+                                                                        
+    
+                                                                                                
+                                                                                                
+                                                                                            
+                                                                                    
+     
+  buildPageStatement(
+    tenantId: string,
+    table: TenantScopedTable,
+    columns: readonly ReadColumn[],
+    page: PageBoundary,
+  ): ReadStatement {
+    const order = plainName(page.orderColumn);
+    const tie = plainName(page.tieColumn);
+    const after = page.after;
+
+    return {
+      text: [
+        `SELECT ${selectList(columns)} FROM ${table} WHERE tenant_id = $1`,
+        ...(after === undefined ? [] : [`AND (${order}, ${tie}) < ($2, $3)`]),
+        `ORDER BY ${order} DESC, ${tie} DESC`,
+        `LIMIT $${after === undefined ? 2 : 4}`,
+      ].join(' '),
+      values: [tenantId, ...(after === undefined ? [] : [after.order, after.tie]), page.limit],
+    };
+  }
+
+     
                            
     
                                                                                             
@@ -157,6 +197,26 @@ export class ReadLayer {
     map: RowMapper<C, T>,
   ): Promise<T[]> {
     const statement = this.buildCatalogueStatement(columns);
+    const answer = await this.client.query(statement.text, statement.values);
+    return answer.rows.map((row) => mapRow(row, columns, map));
+  }
+
+     
+                                                     
+    
+                                                                                             
+                                                                                            
+                                                                                                
+            
+     
+  async listPage<C extends readonly ReadColumn[], T>(
+    tenantId: string,
+    table: TenantScopedTable,
+    columns: C,
+    page: PageBoundary,
+    map: RowMapper<C, T>,
+  ): Promise<T[]> {
+    const statement = this.buildPageStatement(tenantId, table, columns, page);
     const answer = await this.client.query(statement.text, statement.values);
     return answer.rows.map((row) => mapRow(row, columns, map));
   }

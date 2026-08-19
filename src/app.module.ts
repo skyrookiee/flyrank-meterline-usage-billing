@@ -25,6 +25,8 @@ import { TenantStateReader } from './identity/tenant-state';
 import { MeterController } from './metering/meter.controller';
 import { MeteringCommand } from './metering/metering-command';
 import { UsageLedger } from './metering/usage-ledger';
+import { UsageEventsController } from './metering/usage-events.controller';
+import { UsageListing } from './metering/usage-listing';
 import { DEFAULT_OUTPUT_TOKEN_BUDGET } from './quota/admission';
 import { QuotaService } from './quota/quota-service';
 
@@ -44,7 +46,13 @@ export class AppModule implements NestModule {
     return {
       module: AppModule,
       imports: [HealthModule],
-      controllers: [RegistrationController, LoginController, MeController, MeterController],
+      controllers: [
+        RegistrationController,
+        LoginController,
+        MeController,
+        MeterController,
+        UsageEventsController,
+      ],
       providers: [
         { provide: SERVICE_CONFIGURATION, useValue: config },
         { provide: CLOCK, useValue: SYSTEM_CLOCK },
@@ -126,6 +134,11 @@ export class AppModule implements NestModule {
           inject: [DatabaseClient, ReadLayer, CLOCK],
           useFactory: (database: DatabaseClient, reads: ReadLayer, clock: Clock) =>
             new UsageLedger(database, reads, clock),
+        },
+        {
+          provide: UsageListing,
+          inject: [ReadLayer],
+          useFactory: (reads: ReadLayer) => new UsageListing(reads),
         },
         {
           provide: PlanCatalogue,
