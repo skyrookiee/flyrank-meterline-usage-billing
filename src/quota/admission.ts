@@ -67,6 +67,25 @@ export interface AdmissionFacts {
 export type AdmissionOutcome =
   { readonly admitted: true } | { readonly admitted: false; readonly error: ServiceError };
 
+                                                                              
+export interface DimensionAllowance {
+  readonly dimension: UsageDimension;
+  readonly used: number;
+  readonly limit: number;
+  readonly remaining: number;
+}
+
+   
+                                          
+  
+                                                                                           
+                                                                                               
+                                                                                          
+   
+export function remainingAllowance(limit: number, used: number): number {
+  return limit - used;
+}
+
    
                                          
   

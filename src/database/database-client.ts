@@ -73,6 +73,10 @@ export class DatabaseClient {
 
   async query(text: string, values: readonly unknown[] = []): Promise<QueryResult> {
     this.assertOpen();
+    const enclosing = this.context.getStore();
+    if (enclosing !== undefined) {
+      return enclosing.query(text, values);
+    }
     return this.run(this.pool, text, values);
   }
 

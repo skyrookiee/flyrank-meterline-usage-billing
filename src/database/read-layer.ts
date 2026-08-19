@@ -160,6 +160,24 @@ export class ReadLayer {
     const answer = await this.client.query(statement.text, statement.values);
     return answer.rows.map((row) => mapRow(row, columns, map));
   }
+
+     
+                                                                             
+    
+                                                                                               
+                                                                                                
+                                                                                              
+    
+                                                                                               
+                                                                                               
+     
+  async lockSubscription(tenantId: string): Promise<boolean> {
+    const answer = await this.client.query(
+      'SELECT id FROM subscriptions WHERE tenant_id = $1 FOR UPDATE',
+      [tenantId],
+    );
+    return answer.rowCount > 0;
+  }
 }
 
                                                                                               

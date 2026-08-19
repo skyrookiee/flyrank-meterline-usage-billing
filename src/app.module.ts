@@ -126,18 +126,20 @@ export class AppModule implements NestModule {
         },
         {
           provide: QuotaService,
-          inject: [UsageLedger, ReadLayer, CLOCK, SERVICE_CONFIGURATION],
+          inject: [UsageLedger, ReadLayer, CLOCK, SERVICE_CONFIGURATION, DatabaseClient],
           useFactory: (
             ledger: UsageLedger,
             reads: ReadLayer,
             clock: Clock,
             validated: ServiceConfiguration,
+            database: DatabaseClient,
           ) =>
             new QuotaService(
               ledger,
               reads,
               clock,
               validated.maxOutputTokens ?? DEFAULT_OUTPUT_TOKEN_BUDGET,
+              database,
             ),
         },
         {

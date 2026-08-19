@@ -1,4 +1,5 @@
 import { DatabaseClient } from '../../src/database/database-client';
+import type { Transaction } from '../../src/database/database-client';
 import { ReadLayer } from '../../src/database/read-layer';
 import { ERROR_CATALOGUE } from '../../src/errors/catalogue';
 import type { ServiceError } from '../../src/errors/service-error';
@@ -6,6 +7,7 @@ import {
   decideAdmission,
   planThatWouldCover,
   planThatWouldCoverCost,
+  remainingAllowance,
   reservationFor,
 } from '../../src/quota/admission';
 import type { AdmissionFacts, PlanTerms } from '../../src/quota/admission';
@@ -320,6 +322,46 @@ describe('the quota service', () => {
   });
 });
 
+describe('the remaining allowance', () => {
+  it('UT-QTA-07 is the limit minus the used amount', () => {
+    expect(remainingAllowance(1000, 999)).toBe(1);
+  });
+
+  it('UT-QTA-07 is zero exactly at the allowance', () => {
+    expect(remainingAllowance(1000, 1000)).toBe(0);
+  });
+
+  it('UT-QTA-07 is negative when the period is over-consumed, and is not clamped', () => {
+    expect(remainingAllowance(1000, 1005)).toBe(-5);
+  });
+});
+
+describe('a read of a period that has been over-consumed', () => {
+  it('UT-QTA-08 answers with a negative remainder rather than an error', async () => {
+    const quota = service({ committedApiCall: 1005 });
+
+    const allowance = await quota.periodAllowance(TENANT);
+
+    expect(allowance).toEqual([
+      { dimension: 'api_call', used: 1005, limit: 1000, remaining: -5 },
+      { dimension: 'ai_token', used: 0, limit: 100000, remaining: 100000 },
+    ]);
+  });
+
+  it('UT-QTA-08 answers for a tenant whose allowance is exactly spent', async () => {
+    const quota = service({ committedApiCall: 1000 });
+
+    const allowance = await quota.periodAllowance(TENANT);
+
+    expect(allowance[0]).toEqual({
+      dimension: 'api_call',
+      used: 1000,
+      limit: 1000,
+      remaining: 0,
+    });
+  });
+});
+
                                                                                                  
 function facts(overrides: Partial<AdmissionFacts> = {}): AdmissionFacts {
   return {
@@ -405,5 +447,11 @@ function service(
     new ReadLayer(client),
     { now: () => NOW },
     options.outputTokenBudget ?? 4000,
+    { transaction: <T>(work: (tx: Transaction) => Promise<T>) => work(TRANSACTION) },
   );
 }
+
+const TRANSACTION: Transaction = {
+  query: () => Promise.resolve({ rows: [], rowCount: 0 }),
+  transaction: <T>(work: (tx: Transaction) => Promise<T>) => work(TRANSACTION),
+};

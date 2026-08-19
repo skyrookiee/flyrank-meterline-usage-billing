@@ -1,6 +1,8 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
-import { buildApiCallEvent, snapshotOf } from '../../src/metering/usage-ledger';
+import { DatabaseClient } from '../../src/database/database-client';
+import { ReadLayer } from '../../src/database/read-layer';
+import { buildApiCallEvent, snapshotOf, UsageLedger } from '../../src/metering/usage-ledger';
 
    
                                       
@@ -95,6 +97,35 @@ describe('the response stored with an event', () => {
     const second = snapshotOf({ usageEvent: { id: 'event-2' } });
 
     expect(first).not.toBe(second);
+  });
+});
+
+describe('the committed usage of one dimension', () => {
+  it("UT-QTA-06 reads the tenant's own rows, one dimension and one period, and nothing else", async () => {
+    const statements: { text: string; values: readonly unknown[] }[] = [];
+    const client = new DatabaseClient({
+      url: 'postgresql://meterline:a-password@127.0.0.1:5432/meterline',
+      maxConnections: 1,
+      statementTimeoutMs: 1000,
+    });
+    jest.spyOn(client, 'query').mockImplementation((text: string, values?: readonly unknown[]) => {
+      statements.push({ text, values: values ?? [] });
+      return Promise.resolve({ rows: [], rowCount: 0 });
+    });
+    const ledger = new UsageLedger(client, new ReadLayer(client), { now: () => PERIOD.start });
+
+    await ledger.committedUsage('11111111-1111-4111-8111-111111111111', 'ai_token', PERIOD.start);
+
+    expect(statements).toHaveLength(1);
+    const [statement] = statements;
+    expect(statement?.text).toContain('FROM usage_events WHERE tenant_id = $1');
+    expect(statement?.text).toContain('AND usage_dimension = $2');
+    expect(statement?.text).toContain('AND period_start = $3');
+    expect(statement?.values).toEqual([
+      '11111111-1111-4111-8111-111111111111',
+      'ai_token',
+      PERIOD.start,
+    ]);
   });
 });
 
