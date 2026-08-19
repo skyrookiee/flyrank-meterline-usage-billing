@@ -1,4 +1,5 @@
 import type { Clock } from '../clock';
+import type { PlanCatalogue, PlanTerms } from '../costing/plan-catalogue';
 import type { Transaction } from '../database/database-client';
 import type { ReadColumn } from '../database/row-mapper';
 import type { ReadLayer } from '../database/read-layer';
@@ -8,7 +9,6 @@ import type {
   BillableRequest,
   CommittedUsage,
   DimensionAllowance,
-  PlanTerms,
   SubscriptionState,
 } from './admission';
 import { decideAdmission, remainingAllowance } from './admission';
@@ -22,7 +22,8 @@ import { decideAdmission, remainingAllowance } from './admission';
   
                                                                                          
                                                                                            
-          
+                                                                                                
+                                                 
    
 
 export interface CommittedUsageReader {
@@ -45,18 +46,11 @@ const SUBSCRIPTION_COLUMNS = [
   { name: 'current_period_end', kind: 'timestamp' },
 ] as const satisfies readonly ReadColumn[];
 
-const PLAN_COLUMNS = [
-  { name: 'code', kind: 'text' },
-  { name: 'name', kind: 'text' },
-  { name: 'monthly_api_call_limit', kind: 'integer' },
-  { name: 'monthly_ai_token_limit', kind: 'integer' },
-  { name: 'monthly_cost_budget_nano', kind: 'amount' },
-] as const satisfies readonly ReadColumn[];
-
 export class QuotaService {
   constructor(
     private readonly usage: CommittedUsageReader,
-    private readonly reads: Pick<ReadLayer, 'list' | 'catalogue' | 'lockSubscription'>,
+    private readonly reads: Pick<ReadLayer, 'list' | 'lockSubscription'>,
+    private readonly catalogue: PlanCatalogue,
     private readonly clock: Clock,
     private readonly outputTokenBudget: number,
     private readonly database: TransactionRunner,
@@ -80,12 +74,12 @@ export class QuotaService {
       }
 
       const subscription = await this.subscriptionOf(tenantId);
-      const plan = await this.planOf(subscription);
+      const catalogue = await this.catalogue.all();
 
       return decideAdmission({
         subscription,
-        plan,
-        catalogue: await this.catalogue(),
+        plan: planOf(catalogue, subscription),
+        catalogue,
         committed: await this.committedOf(tenantId, request, subscription),
         request,
         outputTokenBudget: this.outputTokenBudget,
@@ -102,7 +96,7 @@ export class QuotaService {
      
   async periodAllowance(tenantId: string): Promise<DimensionAllowance[]> {
     const subscription = await this.subscriptionOf(tenantId);
-    const plan = await this.planOf(subscription);
+    const plan = planOf(await this.catalogue.all(), subscription);
     const calls = await this.usage.committedUsage(tenantId, 'api_call', subscription.periodStart);
     const tokens = await this.usage.committedUsage(tenantId, 'ai_token', subscription.periodStart);
 
@@ -143,25 +137,6 @@ export class QuotaService {
     return subscription;
   }
 
-  private async planOf(subscription: SubscriptionState): Promise<PlanTerms> {
-    const catalogue = await this.catalogue();
-    const plan = catalogue.find((candidate) => candidate.code === subscription.planCode);
-    if (plan === undefined) {
-      throw new ServiceError('INTERNAL_ERROR', 'The plan could not be read.');
-    }
-    return plan;
-  }
-
-  private async catalogue(): Promise<PlanTerms[]> {
-    return this.reads.catalogue(PLAN_COLUMNS, (values) => ({
-      code: values.code,
-      name: values.name,
-      apiCallLimit: values.monthly_api_call_limit,
-      aiTokenLimit: values.monthly_ai_token_limit,
-      costBudgetNano: values.monthly_cost_budget_nano,
-    }));
-  }
-
      
                                                                               
     
@@ -181,4 +156,13 @@ export class QuotaService {
     const tokens = await this.usage.committedUsage(tenantId, 'ai_token', subscription.periodStart);
     return { apiCall: calls.quantity, aiToken: tokens.quantity, costNano: tokens.costNano };
   }
+}
+
+                                                             
+function planOf(catalogue: readonly PlanTerms[], subscription: SubscriptionState): PlanTerms {
+  const plan = catalogue.find((candidate) => candidate.code === subscription.planCode);
+  if (plan === undefined) {
+    throw new ServiceError('INTERNAL_ERROR', 'The plan could not be read.');
+  }
+  return plan;
 }

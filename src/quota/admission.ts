@@ -1,3 +1,4 @@
+import type { PlanTerms } from '../costing/plan-catalogue';
 import type { ErrorDetails, UsageDimension } from '../errors/catalogue';
 import { ServiceError } from '../errors/service-error';
 
@@ -17,15 +18,6 @@ import { ServiceError } from '../errors/service-error';
 
                                                                                            
 export const DEFAULT_OUTPUT_TOKEN_BUDGET = 4000;
-
-                                                                                      
-export interface PlanTerms {
-  readonly code: string;
-  readonly name: string;
-  readonly apiCallLimit: number;
-  readonly aiTokenLimit: number;
-  readonly costBudgetNano: number;
-}
 
 export interface Reservation {
   readonly apiCall: number;

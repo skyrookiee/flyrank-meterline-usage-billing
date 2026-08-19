@@ -1,3 +1,5 @@
+import { PlanCatalogue } from '../../src/costing/plan-catalogue';
+import type { PlanTerms } from '../../src/costing/plan-catalogue';
 import { DatabaseClient } from '../../src/database/database-client';
 import type { Transaction } from '../../src/database/database-client';
 import { ReadLayer } from '../../src/database/read-layer';
@@ -10,7 +12,7 @@ import {
   remainingAllowance,
   reservationFor,
 } from '../../src/quota/admission';
-import type { AdmissionFacts, PlanTerms } from '../../src/quota/admission';
+import type { AdmissionFacts } from '../../src/quota/admission';
 import { QuotaService } from '../../src/quota/quota-service';
 
    
@@ -31,6 +33,14 @@ const FREE: PlanTerms = {
   apiCallLimit: 1000,
   aiTokenLimit: 100000,
   costBudgetNano: 500000000,
+  prices: {
+    apiCall: 2000000,
+    freshInputToken: 300,
+    cachedInputToken: 30,
+    outputToken: 1500,
+    version: 'v1',
+  },
+  isActive: true,
 };
 
 const PRO: PlanTerms = {
@@ -39,6 +49,14 @@ const PRO: PlanTerms = {
   apiCallLimit: 50000,
   aiTokenLimit: 5000000,
   costBudgetNano: 2000000000,
+  prices: {
+    apiCall: 1000000,
+    freshInputToken: 300,
+    cachedInputToken: 30,
+    outputToken: 1500,
+    version: 'v1',
+  },
+  isActive: true,
 };
 
 const CATALOGUE: readonly PlanTerms[] = [FREE, PRO];
@@ -413,6 +431,12 @@ function service(
           monthly_api_call_limit: plan.apiCallLimit,
           monthly_ai_token_limit: plan.aiTokenLimit,
           monthly_cost_budget_nano: plan.costBudgetNano,
+          api_call_price_nano: plan.prices.apiCall,
+          input_token_price_nano: plan.prices.freshInputToken,
+          cached_input_token_price_nano: plan.prices.cachedInputToken,
+          output_token_price_nano: plan.prices.outputToken,
+          pricing_version: plan.prices.version,
+          is_active: plan.isActive,
         })),
         rowCount: CATALOGUE.length,
       });
@@ -445,6 +469,7 @@ function service(
   return new QuotaService(
     usage,
     new ReadLayer(client),
+    new PlanCatalogue(new ReadLayer(client)),
     { now: () => NOW },
     options.outputTokenBudget ?? 4000,
     { transaction: <T>(work: (tx: Transaction) => Promise<T>) => work(TRANSACTION) },

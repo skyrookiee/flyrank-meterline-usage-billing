@@ -5,6 +5,7 @@ import { CLOCK, SYSTEM_CLOCK } from './clock';
 import type { Clock } from './clock';
 import type { ServiceConfiguration } from './config/configuration';
 import { SERVICE_CONFIGURATION } from './config/configuration';
+import { PlanCatalogue } from './costing/plan-catalogue';
 import { DatabaseClient } from './database/database-client';
 import { ErrorContractFilter } from './errors/error-contract.filter';
 import { HealthModule } from './health/health.module';
@@ -125,11 +126,24 @@ export class AppModule implements NestModule {
             new UsageLedger(database, reads, clock),
         },
         {
+          provide: PlanCatalogue,
+          inject: [ReadLayer],
+          useFactory: (reads: ReadLayer) => new PlanCatalogue(reads),
+        },
+        {
           provide: QuotaService,
-          inject: [UsageLedger, ReadLayer, CLOCK, SERVICE_CONFIGURATION, DatabaseClient],
+          inject: [
+            UsageLedger,
+            ReadLayer,
+            PlanCatalogue,
+            CLOCK,
+            SERVICE_CONFIGURATION,
+            DatabaseClient,
+          ],
           useFactory: (
             ledger: UsageLedger,
             reads: ReadLayer,
+            catalogue: PlanCatalogue,
             clock: Clock,
             validated: ServiceConfiguration,
             database: DatabaseClient,
@@ -137,6 +151,7 @@ export class AppModule implements NestModule {
             new QuotaService(
               ledger,
               reads,
+              catalogue,
               clock,
               validated.maxOutputTokens ?? DEFAULT_OUTPUT_TOKEN_BUDGET,
               database,
