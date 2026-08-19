@@ -1,6 +1,7 @@
 import { DynamicModule, MiddlewareConsumer, Module, RequestMethod } from '@nestjs/common';
 import type { NestModule } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { AiConcurrency } from './ai/concurrency';
 import { CLOCK, SYSTEM_CLOCK } from './clock';
 import type { Clock } from './clock';
 import type { ServiceConfiguration } from './config/configuration';
@@ -182,6 +183,12 @@ export class AppModule implements NestModule {
             reads: ReadLayer,
             database: DatabaseClient,
           ) => new MeteringCommand(ledger, quota, catalogue, reads, database),
+        },
+        {
+          provide: AiConcurrency,
+          inject: [SERVICE_CONFIGURATION],
+          useFactory: (validated: ServiceConfiguration) =>
+            new AiConcurrency(validated.aiMaxConcurrencyPerTenant),
         },
         {
           provide: APP_GUARD,
