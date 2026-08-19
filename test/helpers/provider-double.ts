@@ -187,9 +187,7 @@ export class ProviderDouble {
     this.#calls += 1;
     this.#requests.push(recorded(input, init));
 
-    if (this.#gate !== null) {
-      await this.#gate;
-    }
+    await this.#awaitRelease(init?.signal);
 
     const fault = this.#fault;
     if (fault !== null) {
@@ -201,6 +199,42 @@ export class ProviderDouble {
     return new Response(JSON.stringify(body), {
       status: 200,
       headers: { 'Content-Type': 'application/json' },
+    });
+  }
+
+     
+                                                                       
+    
+                                                                                              
+                                                                                        
+                       
+     
+  async #awaitRelease(signal: AbortSignal | null | undefined): Promise<void> {
+    if (this.#gate === null) {
+      return;
+    }
+    if (signal === undefined || signal === null) {
+      await this.#gate;
+      return;
+    }
+
+    const gate = this.#gate;
+    await new Promise<void>((resolve, reject) => {
+      const onAbort = (): void => {
+        const error = new Error('The provider call was given up.');
+        error.name = 'AbortError';
+        reject(error);
+      };
+
+      if (signal.aborted) {
+        onAbort();
+        return;
+      }
+
+      signal.addEventListener('abort', onAbort, { once: true });
+      gate.then(resolve, reject).finally(() => {
+        signal.removeEventListener('abort', onAbort);
+      });
     });
   }
 }
