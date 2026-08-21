@@ -95,6 +95,7 @@ describe('the usage event listing', () => {
         STRIPE_HOST: 'localhost',
         STRIPE_PORT: '9100',
         STRIPE_SECRET_KEY: 'meterline-test-payment-key-value-0001',
+        STRIPE_WEBHOOK_SECRET: 'meterline-test-webhook-secret-value-0001',
         STRIPE_PLAN_PRICE_ID_PRO: 'price_local_plan_pro',
         PUBLIC_BASE_URL: 'http://localhost:3200',
         PORT: String(port),

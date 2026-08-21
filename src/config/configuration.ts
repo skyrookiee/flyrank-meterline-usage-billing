@@ -52,7 +52,7 @@ export interface ServiceConfiguration {
   readonly aiMaxConcurrencyPerTenant: number;
   readonly aiMaxPromptChars: number;
   readonly stripeSecretKey: Secret;
-  readonly stripeWebhookSecret: Secret | undefined;
+  readonly stripeWebhookSecret: Secret;
   readonly stripeHost: string;
   readonly stripePort: number;
   readonly stripeProtocol: 'http' | 'https';

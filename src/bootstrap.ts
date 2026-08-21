@@ -78,7 +78,12 @@ export async function startService(options: ServiceOptions): Promise<RunningServ
                                             
   setLogLevel(effectiveLogLevel(config.logLevel, config.nodeEnv));
 
-  const app = await NestFactory.create(AppModule.forService(config), { logger: false });
+                                                                                              
+                                                
+  const app = await NestFactory.create(AppModule.forService(config), {
+    logger: false,
+    rawBody: true,
+  });
   const state = app.get(ServiceState);
   const health = app.get(HealthService);
   const database = app.get(DatabaseClient);

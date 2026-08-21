@@ -202,9 +202,11 @@ export const RULES: readonly VariableRule[] = [
   },
   {
     name: 'STRIPE_WEBHOOK_SECRET',
-    mandatory: false,
+    mandatory: true,
     kind: 'text',
     secret: true,
+    missingRemedy:
+      'Set STRIPE_WEBHOOK_SECRET to the key the payment provider signs its events with, as a non-empty value. The service refuses to start without it because it cannot tell a genuine event from a forgery.',
   },
   {
     name: 'STRIPE_HOST',

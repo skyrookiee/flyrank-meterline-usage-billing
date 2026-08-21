@@ -37,6 +37,8 @@ import { PaymentAdapter } from './payments/payment-adapter';
 import { CheckoutAction } from './payments/checkout-action';
 import { CheckoutController } from './payments/checkout.controller';
 import { ProviderCustomerBinder } from './payments/provider-customer';
+import { SignatureVerifier } from './payments/signature-verifier';
+import { WebhookController } from './payments/webhook.controller';
 import { DEFAULT_OUTPUT_TOKEN_BUDGET } from './quota/admission';
 import { QuotaService } from './quota/quota-service';
 
@@ -65,6 +67,7 @@ export class AppModule implements NestModule {
         UsageEventsController,
         PlansController,
         CheckoutController,
+        WebhookController,
       ],
       providers: [
         { provide: SERVICE_CONFIGURATION, useValue: config },
@@ -241,6 +244,16 @@ export class AppModule implements NestModule {
             validated: ServiceConfiguration,
             bindings: ProviderCustomerBinder,
           ) => new CheckoutAction(catalogue, provider, validated, bindings),
+        },
+        {
+          provide: SignatureVerifier,
+          inject: [SERVICE_CONFIGURATION, CLOCK],
+          useFactory: (validated: ServiceConfiguration, clock: Clock) =>
+            new SignatureVerifier(
+              validated.stripeWebhookSecret.value(),
+              validated.stripeWebhookToleranceSeconds,
+              clock,
+            ),
         },
         {
           provide: APP_GUARD,

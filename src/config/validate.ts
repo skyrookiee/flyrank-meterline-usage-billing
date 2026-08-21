@@ -188,7 +188,7 @@ function buildConfiguration(resolved: Map<string, Resolved>): ServiceConfigurati
     aiMaxConcurrencyPerTenant: numberValue(resolved, 'AI_MAX_CONCURRENCY_PER_TENANT'),
     aiMaxPromptChars: numberValue(resolved, 'AI_MAX_PROMPT_CHARS'),
     stripeSecretKey: requiredSecret(resolved, 'STRIPE_SECRET_KEY'),
-    stripeWebhookSecret: optionalSecret(resolved, 'STRIPE_WEBHOOK_SECRET'),
+    stripeWebhookSecret: requiredSecret(resolved, 'STRIPE_WEBHOOK_SECRET'),
     stripeHost: requiredTextValue(resolved, 'STRIPE_HOST'),
     stripePort: numberValue(resolved, 'STRIPE_PORT'),
     stripeProtocol: requiredTextValue(resolved, 'STRIPE_PROTOCOL') as 'http' | 'https',
