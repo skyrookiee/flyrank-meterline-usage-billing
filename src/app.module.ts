@@ -45,6 +45,7 @@ import { WebhookController } from './payments/webhook.controller';
 import { DEFAULT_OUTPUT_TOKEN_BUDGET } from './quota/admission';
 import { QuotaService } from './quota/quota-service';
 import { UsageReport } from './reporting/usage-report';
+import { UsageReportController } from './reporting/usage-report.controller';
 
    
                           
@@ -69,6 +70,7 @@ export class AppModule implements NestModule {
         MeterController,
         GenerateController,
         UsageEventsController,
+        UsageReportController,
         PlansController,
         CheckoutController,
         WebhookController,
