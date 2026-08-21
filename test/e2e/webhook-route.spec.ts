@@ -17,8 +17,11 @@ import { aWrongDigest, signEvent, WEBHOOK_SECRET } from '../helpers/signed-event
   
                                                                                               
                                                                                                
-                                                                                              
-                                        
+                                     
+  
+                                                                                       
+                                                                                        
+                                                                              
    
 
 const SIGNING_SECRET = 'meterline-test-signing-secret-value-0001';
@@ -97,6 +100,14 @@ describe('the provider event route', () => {
     return Number(result.rows[0]?.['count'] ?? '0');
   }
 
+  async function receiptsOf(eventId: string): Promise<readonly Record<string, unknown>[]> {
+    const result = await application.query(
+      'SELECT * FROM provider_events WHERE provider_event_id = $1',
+      [eventId],
+    );
+    return result.rows;
+  }
+
   async function deliver(header?: string, body = EVENT): Promise<request.Response> {
     const call = request(server)
       .post('/v1/webhooks/stripe')
@@ -134,15 +145,31 @@ describe('the provider event route', () => {
     expect(body.duplicate).toBe(false);
   });
 
-  it('needs no token, and a token grants nothing', async () => {
-    const header = signEvent(WEBHOOK_SECRET, nowSeconds(), EVENT);
+  it('records the event it accepted', async () => {
+    const rows = await receiptsOf('evt_1');
 
-    const withoutToken = await deliver(header);
-    const withToken = await deliver(header);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.['provider']).toBe('stripe');
+    expect(rows[0]?.['provider_event_id']).toBe('evt_1');
+    expect(rows[0]?.['event_type']).toBe('checkout.session.completed');
+    expect(rows[0]?.['signature_valid']).toBe(true);
+    expect(rows[0]?.['outcome']).toBe('ignored');
+    expect(rows[0]?.['payload']).toEqual({ id: 'evt_1', type: 'checkout.session.completed' });
+    expect(rows[0]?.['received_at']).toBeDefined();
+    expect(rows[0]?.['processed_at']).toBeDefined();
+  });
+
+  it('needs no token, and a token grants nothing', async () => {
+    const first = '{"id":"evt_token_1","type":"checkout.session.completed"}';
+    const second = '{"id":"evt_token_2","type":"checkout.session.completed"}';
+
+    const withoutToken = await deliver(signEvent(WEBHOOK_SECRET, nowSeconds(), first), first);
+    const withToken = await deliver(signEvent(WEBHOOK_SECRET, nowSeconds(), second), second);
 
     expect(withoutToken.status).toBe(200);
     expect(withToken.status).toBe(200);
-    expect(withToken.body).toEqual(withoutToken.body);
+    expect((withToken.body as AcceptedBody).outcome).toBe('ignored');
+    expect((withToken.body as AcceptedBody).duplicate).toBe(false);
   });
 
   it('refuses a body that was changed after it was signed', async () => {
@@ -204,10 +231,41 @@ describe('the provider event route', () => {
     expect(body.error.code).toBe('VALIDATION_ERROR');
   });
 
-  it('records nothing for any of it', async () => {
-    await receiptCount();
+  it('records nothing for a forgery, and leaves the identifier free', async () => {
+    const forged = '{"id":"evt_forged_1","type":"checkout.session.completed"}';
+    const before = await receiptCount();
 
-    expect(await receiptCount()).toBe(0);
+    const response = await deliver(signEvent(OTHER_SECRET, nowSeconds(), forged));
+
+    expect(response.status).toBe(400);
+    expect(await receiptCount()).toBe(before);
+    expect(await receiptsOf('evt_forged_1')).toHaveLength(0);
+
+    const genuine = await deliver(signEvent(WEBHOOK_SECRET, nowSeconds(), forged), forged);
+
+    expect(genuine.status).toBe(200);
+    expect((genuine.body as AcceptedBody).outcome).toBe('ignored');
+    expect((genuine.body as AcceptedBody).duplicate).toBe(false);
+  });
+
+  it('E2E-PAY-05 answers a replay as a duplicate and changes nothing', async () => {
+    const tenant = await tenantWithSubscription();
+    const before = await subscriptionState(tenant);
+    const event = '{"id":"evt_replay_1","type":"checkout.session.completed"}';
+
+    const first = await deliver(signEvent(WEBHOOK_SECRET, nowSeconds(), event), event);
+    const second = await deliver(signEvent(WEBHOOK_SECRET, nowSeconds(), event), event);
+
+    expect(first.status).toBe(200);
+    expect((first.body as AcceptedBody).outcome).toBe('ignored');
+    expect((first.body as AcceptedBody).duplicate).toBe(false);
+
+    expect(second.status).toBe(200);
+    expect((second.body as AcceptedBody).outcome).toBe('duplicate');
+    expect((second.body as AcceptedBody).duplicate).toBe(true);
+
+    expect(await receiptsOf('evt_replay_1')).toHaveLength(1);
+    expect(await subscriptionState(tenant)).toEqual(before);
   });
 
   it('writes the secret to no answer and to no log line', async () => {
@@ -229,4 +287,40 @@ describe('the provider event route', () => {
       capture.restore();
     }
   });
+
+  async function tenantWithSubscription(): Promise<string> {
+    const created = await application.query(
+      'INSERT INTO tenants (name, slug) VALUES ($1, $2) RETURNING id',
+      ['Tenant replay', 'tenant-replay'],
+    );
+    const id = created.rows[0]?.['id'];
+    if (typeof id !== 'string') {
+      throw new Error('the tenant was not created.');
+    }
+
+    await application.query(
+      `INSERT INTO subscriptions (tenant_id, plan_code, status, current_period_start, current_period_end)
+       VALUES ($1, 'free', 'active', now(), now() + interval '1 month')`,
+      [id],
+    );
+    return id;
+  }
+
+                                                                  
+  async function subscriptionState(
+    tenantId: string,
+  ): Promise<{ readonly subscription: unknown; readonly plans: number; readonly usage: number }> {
+    const subscription = await application.query(
+      'SELECT * FROM subscriptions WHERE tenant_id = $1',
+      [tenantId],
+    );
+    const plans = await application.query('SELECT count(*) AS count FROM plans');
+    const usage = await application.query('SELECT count(*) AS count FROM usage_events');
+
+    return {
+      subscription: subscription.rows,
+      plans: Number(plans.rows[0]?.['count'] ?? '0'),
+      usage: Number(usage.rows[0]?.['count'] ?? '0'),
+    };
+  }
 });

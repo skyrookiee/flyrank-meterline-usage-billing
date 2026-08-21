@@ -17,6 +17,7 @@ export type ColumnKind =
   | 'amount'
   | 'timestamp'
   | 'boolean'
+  | 'json'
   | 'optional_text'
   | 'optional_json';
 
@@ -35,6 +36,7 @@ interface ValueByKind {
   readonly amount: number;
   readonly timestamp: Date;
   readonly boolean: boolean;
+  readonly json: Record<string, unknown>;
   readonly optional_text: string | null;
   readonly optional_json: Record<string, unknown> | null;
 }
@@ -115,6 +117,8 @@ function guard(row: Readonly<Record<string, unknown>>, column: ReadColumn): unkn
         throw new RowShapeError(column.name, 'is not a boolean');
       }
       return value;
+    case 'json':
+      return objectOf(value, column.name);
     case 'optional_text':
       return value === null ? null : textOf(value, column.name);
     case 'optional_json':

@@ -37,6 +37,9 @@ import { PaymentAdapter } from './payments/payment-adapter';
 import { CheckoutAction } from './payments/checkout-action';
 import { CheckoutController } from './payments/checkout.controller';
 import { ProviderCustomerBinder } from './payments/provider-customer';
+import { ProviderEventAction } from './payments/provider-event-action';
+import { ProviderEventEffects } from './payments/provider-event-effects';
+import { ProviderEventReceipts } from './payments/provider-event-receipt';
 import { SignatureVerifier } from './payments/signature-verifier';
 import { WebhookController } from './payments/webhook.controller';
 import { DEFAULT_OUTPUT_TOKEN_BUDGET } from './quota/admission';
@@ -254,6 +257,24 @@ export class AppModule implements NestModule {
               validated.stripeWebhookToleranceSeconds,
               clock,
             ),
+        },
+        {
+          provide: ProviderEventReceipts,
+          inject: [CLOCK],
+          useFactory: (clock: Clock) => new ProviderEventReceipts(clock),
+        },
+        {
+          provide: ProviderEventEffects,
+          useFactory: () => new ProviderEventEffects(),
+        },
+        {
+          provide: ProviderEventAction,
+          inject: [DatabaseClient, ProviderEventReceipts, ProviderEventEffects],
+          useFactory: (
+            database: DatabaseClient,
+            receipts: ProviderEventReceipts,
+            effects: ProviderEventEffects,
+          ) => new ProviderEventAction(database, receipts, effects),
         },
         {
           provide: APP_GUARD,

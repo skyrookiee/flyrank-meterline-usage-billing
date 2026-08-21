@@ -3,6 +3,8 @@ import type { RawBodyRequest } from '@nestjs/common';
 import type { Request } from 'express';
 import { ServiceError } from '../errors/service-error';
 import { writeLog } from '../logging/logger';
+import type { ProviderEventAnswer } from './provider-event-action';
+import { ProviderEventAction } from './provider-event-action';
 import { SignatureVerifier } from './signature-verifier';
 
    
@@ -13,26 +15,23 @@ import { SignatureVerifier } from './signature-verifier';
                                                                                                 
                                                                                             
   
-                                                                                           
-                                                                                               
-             
+                                                                                            
+                                                                                             
+                                
    
 
-export interface ProviderEventAnswer {
-  readonly received: boolean;
-                                                 
-  readonly eventId: string;
-  readonly outcome: 'ignored';
-  readonly duplicate: boolean;
-}
+export type { ProviderEventAnswer } from './provider-event-action';
 
 @Controller('v1/webhooks')
 export class WebhookController {
-  constructor(private readonly verifier: SignatureVerifier) {}
+  constructor(
+    private readonly verifier: SignatureVerifier,
+    private readonly action: ProviderEventAction,
+  ) {}
 
   @Post('stripe')
   @HttpCode(200)
-  receive(@Req() request: RawBodyRequest<Request>): ProviderEventAnswer {
+  async receive(@Req() request: RawBodyRequest<Request>): Promise<ProviderEventAnswer> {
     const rawBody = request.rawBody ?? Buffer.alloc(0);
     const verdict = this.verifier.verify(signatureHeaderOf(request), rawBody);
 
@@ -43,10 +42,14 @@ export class WebhookController {
       });
     }
 
-    const event = readEvent(rawBody);
-    writeLog('info', 'payment.webhook', { outcome: 'accepted', eventId: event.id });
+    const answer = await this.action.receive(rawBody);
+    writeLog('info', 'payment.webhook', {
+      outcome: answer.outcome,
+      eventId: answer.eventId,
+      duplicate: answer.duplicate,
+    });
 
-    return { received: true, eventId: event.id, outcome: 'ignored', duplicate: false };
+    return answer;
   }
 }
 
@@ -60,31 +63,4 @@ function signatureHeaderOf(request: Request): string | undefined {
   const header = request.headers['stripe-signature'];
 
   return typeof header === 'string' ? header : undefined;
-}
-
-   
-                                                     
-  
-                                                                                           
-                                                                                            
-                                                   
-   
-function readEvent(rawBody: Buffer): { readonly id: string } {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(rawBody.toString('utf8'));
-  } catch {
-    throw new ServiceError('VALIDATION_ERROR', 'The request failed validation.', {
-      fields: [{ field: 'body', reason: 'The body is not a JSON document.' }],
-    });
-  }
-
-  const id = (parsed as { readonly id?: unknown } | null)?.id;
-  if (typeof id !== 'string' || id === '') {
-    throw new ServiceError('VALIDATION_ERROR', 'The request failed validation.', {
-      fields: [{ field: 'id', reason: 'The event identifier is required.' }],
-    });
-  }
-
-  return { id };
 }
