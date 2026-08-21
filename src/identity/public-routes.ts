@@ -3,7 +3,7 @@ import { LIVENESS_PATH, READINESS_PATH } from '../health/health-routes';
    
                             
   
-                                                                                              
+                                                                                             
                                                                                             
                                                                                               
                                                                                             
@@ -40,6 +40,12 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
     method: 'POST',
     path: '/v1/auth/login',
     reason: 'The caller has no token yet, so there is nothing to present.',
+  },
+  {
+    method: 'GET',
+    path: '/v1/plans',
+    reason:
+      'The catalogue is published constants: the same for every reader, and it carries no tenant and no usage.',
   },
   {
     method: 'POST',

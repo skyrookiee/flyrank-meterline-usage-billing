@@ -11,6 +11,7 @@ import type { Clock } from './clock';
 import type { ServiceConfiguration } from './config/configuration';
 import { SERVICE_CONFIGURATION } from './config/configuration';
 import { PlanCatalogue } from './costing/plan-catalogue';
+import { PlansController } from './costing/plans.controller';
 import { DatabaseClient } from './database/database-client';
 import { ErrorContractFilter } from './errors/error-contract.filter';
 import { HealthModule } from './health/health.module';
@@ -59,6 +60,7 @@ export class AppModule implements NestModule {
         MeterController,
         GenerateController,
         UsageEventsController,
+        PlansController,
       ],
       providers: [
         { provide: SERVICE_CONFIGURATION, useValue: config },

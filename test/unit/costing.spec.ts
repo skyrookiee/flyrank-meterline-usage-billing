@@ -11,7 +11,7 @@ import {
 } from '../../src/costing/cost-engine';
 import type { AiTokenDetail } from '../../src/costing/cost-engine';
 import { PlanCatalogue } from '../../src/costing/plan-catalogue';
-import type { PlanTerms, PriceSet } from '../../src/costing/plan-catalogue';
+import type { PlanTerms, PriceSet, PublishedPlan } from '../../src/costing/plan-catalogue';
 
    
                                       
@@ -280,7 +280,130 @@ describe('the dollar string', () => {
   });
 });
 
+describe('the published catalogue', () => {
+  it('UT-SUB-07 publishes the seeded plans with their money as an integer and a decimal string', async () => {
+    const published = await publishedCatalogue();
+
+    expect(published).toEqual([
+      {
+        code: 'free',
+        name: 'Free',
+        monthlyApiCallLimit: 1000,
+        monthlyAiTokenLimit: 100000,
+        monthlyCostBudgetNano: 500000000,
+        monthlyCostBudgetUsd: '0.500000',
+        pricing: {
+          version: 'v1',
+          apiCallNano: 2000000,
+          freshInputTokenNano: 300,
+          cachedInputTokenNano: 30,
+          outputTokenNano: 1500,
+        },
+      },
+      {
+        code: 'pro',
+        name: 'Pro',
+        monthlyApiCallLimit: 50000,
+        monthlyAiTokenLimit: 5000000,
+        monthlyCostBudgetNano: 2000000000,
+        monthlyCostBudgetUsd: '2.000000',
+        pricing: {
+          version: 'v1',
+          apiCallNano: 1000000,
+          freshInputTokenNano: 300,
+          cachedInputTokenNano: 30,
+          outputTokenNano: 1500,
+        },
+      },
+    ]);
+  });
+
+  it('UT-SUB-07 publishes no plan that is not offered', async () => {
+    const published = await publishedCatalogue([
+      {
+        code: 'retired',
+        name: 'Retired',
+        monthly_api_call_limit: 10,
+        monthly_ai_token_limit: 100,
+        monthly_cost_budget_nano: 1,
+        api_call_price_nano: 1,
+        input_token_price_nano: 2,
+        cached_input_token_price_nano: 1,
+        output_token_price_nano: 3,
+        pricing_version: 'v1',
+        is_active: false,
+      },
+    ]);
+
+    expect(published.map((plan) => plan.code)).toEqual(['free', 'pro']);
+  });
+
+  it('UT-SUB-07 publishes the plans in a fixed order', async () => {
+    const published = await publishedCatalogue([
+      {
+        code: 'aardvark',
+        name: 'Aardvark',
+        monthly_api_call_limit: 10,
+        monthly_ai_token_limit: 100,
+        monthly_cost_budget_nano: 1,
+        api_call_price_nano: 1,
+        input_token_price_nano: 2,
+        cached_input_token_price_nano: 1,
+        output_token_price_nano: 3,
+        pricing_version: 'v1',
+        is_active: true,
+      },
+    ]);
+
+    expect(published.map((plan) => plan.code)).toEqual(['aardvark', 'free', 'pro']);
+  });
+});
+
+const SEEDED_ROWS: readonly Record<string, unknown>[] = [
+  {
+    code: 'free',
+    name: 'Free',
+    monthly_api_call_limit: 1000,
+    monthly_ai_token_limit: 100000,
+    monthly_cost_budget_nano: 500000000,
+    api_call_price_nano: 2000000,
+    input_token_price_nano: 300,
+    cached_input_token_price_nano: 30,
+    output_token_price_nano: 1500,
+    pricing_version: 'v1',
+    is_active: true,
+  },
+  {
+    code: 'pro',
+    name: 'Pro',
+    monthly_api_call_limit: 50000,
+    monthly_ai_token_limit: 5000000,
+    monthly_cost_budget_nano: 2000000000,
+    api_call_price_nano: 1000000,
+    input_token_price_nano: 300,
+    cached_input_token_price_nano: 30,
+    output_token_price_nano: 1500,
+    pricing_version: 'v1',
+    is_active: true,
+  },
+];
+
 async function seededCatalogue(): Promise<PlanTerms[]> {
+  const client = catalogueOver(SEEDED_ROWS);
+
+  return new PlanCatalogue(new ReadLayer(client)).all();
+}
+
+async function publishedCatalogue(
+  extra: readonly Record<string, unknown>[] = [],
+): Promise<PublishedPlan[]> {
+  const client = catalogueOver([...extra, ...SEEDED_ROWS]);
+
+  return new PlanCatalogue(new ReadLayer(client)).published();
+}
+
+                                                                             
+function catalogueOver(rows: readonly Record<string, unknown>[]): DatabaseClient {
   const client = new DatabaseClient({
     url: 'postgresql://meterline:a-password@127.0.0.1:5432/meterline',
     maxConnections: 1,
@@ -289,37 +412,10 @@ async function seededCatalogue(): Promise<PlanTerms[]> {
 
   jest.spyOn(client, 'query').mockImplementation(() =>
     Promise.resolve({
-      rows: [
-        {
-          code: 'free',
-          name: 'Free',
-          monthly_api_call_limit: 1000,
-          monthly_ai_token_limit: 100000,
-          monthly_cost_budget_nano: 500000000,
-          api_call_price_nano: 2000000,
-          input_token_price_nano: 300,
-          cached_input_token_price_nano: 30,
-          output_token_price_nano: 1500,
-          pricing_version: 'v1',
-          is_active: true,
-        },
-        {
-          code: 'pro',
-          name: 'Pro',
-          monthly_api_call_limit: 50000,
-          monthly_ai_token_limit: 5000000,
-          monthly_cost_budget_nano: 2000000000,
-          api_call_price_nano: 1000000,
-          input_token_price_nano: 300,
-          cached_input_token_price_nano: 30,
-          output_token_price_nano: 1500,
-          pricing_version: 'v1',
-          is_active: true,
-        },
-      ],
-      rowCount: 2,
+      rows: [...rows],
+      rowCount: rows.length,
     }),
   );
 
-  return new PlanCatalogue(new ReadLayer(client)).all();
+  return client;
 }

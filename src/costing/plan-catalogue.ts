@@ -1,5 +1,6 @@
 import type { ReadColumn, ReadValues } from '../database/row-mapper';
 import type { ReadLayer } from '../database/read-layer';
+import { renderUsd } from './cost-engine';
 
    
                       
@@ -38,6 +39,35 @@ export interface PlanTerms {
   readonly isActive: boolean;
 }
 
+export interface PublishedCatalogue {
+                                                        
+  readonly plans: readonly PublishedPlan[];
+}
+
+export interface PublishedPricing {
+  readonly version: string;
+                                                
+  readonly apiCallNano: number;
+                                                         
+  readonly freshInputTokenNano: number;
+                                                          
+  readonly cachedInputTokenNano: number;
+                                                    
+  readonly outputTokenNano: number;
+}
+
+export interface PublishedPlan {
+  readonly code: string;
+  readonly name: string;
+  readonly monthlyApiCallLimit: number;
+  readonly monthlyAiTokenLimit: number;
+                                                                   
+  readonly monthlyCostBudgetNano: number;
+                                                                                       
+  readonly monthlyCostBudgetUsd: string;
+  readonly pricing: PublishedPricing;
+}
+
 const PLAN_COLUMNS = [
   { name: 'code', kind: 'text' },
   { name: 'name', kind: 'text' },
@@ -67,6 +97,37 @@ export class PlanCatalogue {
     const plans = await this.reads.catalogue(PLAN_COLUMNS, toPlanTerms);
     return [...plans].sort((left, right) => left.code.localeCompare(right.code));
   }
+
+     
+                                                    
+    
+                                                                                                
+                                                                                        
+                                                                                       
+             
+     
+  async published(): Promise<PublishedPlan[]> {
+    const plans = await this.all();
+    return plans.filter((plan) => plan.isActive).map(toPublishedPlan);
+  }
+}
+
+function toPublishedPlan(plan: PlanTerms): PublishedPlan {
+  return {
+    code: plan.code,
+    name: plan.name,
+    monthlyApiCallLimit: plan.apiCallLimit,
+    monthlyAiTokenLimit: plan.aiTokenLimit,
+    monthlyCostBudgetNano: plan.costBudgetNano,
+    monthlyCostBudgetUsd: renderUsd(plan.costBudgetNano),
+    pricing: {
+      version: plan.prices.version,
+      apiCallNano: plan.prices.apiCall,
+      freshInputTokenNano: plan.prices.freshInputToken,
+      cachedInputTokenNano: plan.prices.cachedInputToken,
+      outputTokenNano: plan.prices.outputToken,
+    },
+  };
 }
 
 function toPlanTerms(values: ReadValues<typeof PLAN_COLUMNS>): PlanTerms {

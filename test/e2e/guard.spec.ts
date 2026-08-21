@@ -406,6 +406,7 @@ describe('the public route surface', () => {
       .post('/v1/auth/login')
       .send({ email: 'public@example.com', password: PASSWORD });
     const webhook = await request(server).post('/v1/webhooks/stripe').send({});
+    const catalogue = await request(server).get('/v1/plans');
 
     console.log('the public routes', {
       liveness: liveness.status,
@@ -413,6 +414,7 @@ describe('the public route surface', () => {
       registration: registration.status,
       login: login.status,
       webhook: webhook.status,
+      catalogue: catalogue.status,
     });
 
     expect(liveness.status).toBe(200);
@@ -420,6 +422,7 @@ describe('the public route surface', () => {
     expect(registration.status).toBe(201);
     expect(login.status).toBe(200);
     expect(webhook.status).not.toBe(401);
+    expect(catalogue.status).toBe(200);
   });
 
   it('answers any other route with a refusal', async () => {
