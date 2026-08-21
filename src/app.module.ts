@@ -41,6 +41,8 @@ import { ProviderEventAction } from './payments/provider-event-action';
 import { ProviderEventEffects } from './payments/provider-event-effects';
 import { ProviderEventReceipts } from './payments/provider-event-receipt';
 import { SignatureVerifier } from './payments/signature-verifier';
+import { SubscriptionRead } from './payments/subscription-read';
+import { SubscriptionController } from './payments/subscription.controller';
 import { WebhookController } from './payments/webhook.controller';
 import { DEFAULT_OUTPUT_TOKEN_BUDGET } from './quota/admission';
 import { QuotaService } from './quota/quota-service';
@@ -73,6 +75,7 @@ export class AppModule implements NestModule {
         UsageReportController,
         PlansController,
         CheckoutController,
+        SubscriptionController,
         WebhookController,
       ],
       providers: [
@@ -286,6 +289,11 @@ export class AppModule implements NestModule {
             receipts: ProviderEventReceipts,
             effects: ProviderEventEffects,
           ) => new ProviderEventAction(database, receipts, effects),
+        },
+        {
+          provide: SubscriptionRead,
+          inject: [ReadLayer],
+          useFactory: (reads: ReadLayer) => new SubscriptionRead(reads),
         },
         {
           provide: APP_GUARD,
