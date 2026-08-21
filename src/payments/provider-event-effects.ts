@@ -97,6 +97,12 @@ type Period =
   | { readonly kind: 'invalid' }
   | { readonly kind: 'bounds'; readonly start: Date; readonly end: Date };
 
+                                                                          
+type CustomerMatch =
+  | { readonly kind: 'none' }
+  | { readonly kind: 'one'; readonly row: SubscriptionRow }
+  | { readonly kind: 'ambiguous' };
+
 export class ProviderEventEffects implements ProviderEventEffect {
   constructor(
     private readonly configuration: ServiceConfiguration,
@@ -278,9 +284,17 @@ export class ProviderEventEffects implements ProviderEventEffect {
     }
 
     if (subject.providerCustomerId !== null) {
-      const row = await this.rowByProviderCustomer(transaction, subject.providerCustomerId);
-      if (row !== undefined) {
-        return row;
+      const match = await this.rowByProviderCustomer(transaction, subject.providerCustomerId);
+      if (match.kind === 'one') {
+        return match.row;
+      }
+
+                                                                                                  
+                                                                                                   
+                                                                                                   
+                                   
+      if (match.kind === 'ambiguous') {
+        return undefined;
       }
     }
 
@@ -317,7 +331,7 @@ export class ProviderEventEffects implements ProviderEventEffect {
   private async rowByProviderCustomer(
     transaction: Transaction,
     providerCustomerId: string,
-  ): Promise<SubscriptionRow | undefined> {
+  ): Promise<CustomerMatch> {
     const answer = await transaction.query(
       `SELECT ${SUBSCRIPTION_NAMES} FROM subscriptions
         WHERE provider_customer_id = $1
@@ -328,12 +342,14 @@ export class ProviderEventEffects implements ProviderEventEffect {
                                                                                                  
                                                                                                
                                                           
-    if (answer.rows.length !== 1) {
-      return undefined;
+    if (answer.rows.length > 1) {
+      return { kind: 'ambiguous' };
     }
 
     const row = answer.rows[0];
-    return row === undefined ? undefined : mapRow(row, SUBSCRIPTION_COLUMNS, toSubscription);
+    return row === undefined
+      ? { kind: 'none' }
+      : { kind: 'one', row: mapRow(row, SUBSCRIPTION_COLUMNS, toSubscription) };
   }
 
   private async write(
