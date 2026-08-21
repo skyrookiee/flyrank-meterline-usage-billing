@@ -132,14 +132,16 @@ export function costAiTokens(detail: AiTokenDetail, prices: PriceSet): AiCost {
                                                                                             
                                                                                          
   
-                                                           
+                                                                                                 
+                                                                                
    
 export function renderUsd(nano: number): string {
-  const rounded = roundToMicroUsd(nano);
+  const magnitude = Math.abs(nano);
+  const rounded = roundToMicroUsd(magnitude);
   const digits = String(rounded).padStart(10, '0');
   const whole = digits.slice(0, digits.length - 9);
   const fraction = digits.slice(digits.length - 9, digits.length - 3);
-  return `${whole}.${fraction}`;
+  return `${nano < 0 ? '-' : ''}${whole}.${fraction}`;
 }
 
    

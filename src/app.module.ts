@@ -44,6 +44,7 @@ import { SignatureVerifier } from './payments/signature-verifier';
 import { WebhookController } from './payments/webhook.controller';
 import { DEFAULT_OUTPUT_TOKEN_BUDGET } from './quota/admission';
 import { QuotaService } from './quota/quota-service';
+import { UsageReport } from './reporting/usage-report';
 
    
                           
@@ -163,6 +164,12 @@ export class AppModule implements NestModule {
           provide: PlanCatalogue,
           inject: [ReadLayer],
           useFactory: (reads: ReadLayer) => new PlanCatalogue(reads),
+        },
+        {
+          provide: UsageReport,
+          inject: [ReadLayer, UsageLedger, PlanCatalogue],
+          useFactory: (reads: ReadLayer, ledger: UsageLedger, catalogue: PlanCatalogue) =>
+            new UsageReport(reads, ledger, catalogue),
         },
         {
           provide: QuotaService,

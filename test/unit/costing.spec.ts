@@ -278,6 +278,12 @@ describe('the dollar string', () => {
     expect(renderUsd(1500)).toBe('0.000002');
     expect(renderUsd(1499)).not.toBe(renderUsd(1500));
   });
+
+  it('UT-CST-01 carries the sign of an amount that is below zero', () => {
+    expect(renderUsd(-100_000_000)).toBe('-0.100000');
+    expect(renderUsd(-500)).toBe('-0.000001');
+    expect(renderUsd(-1_500)).toBe('-0.000002');
+  });
 });
 
 describe('the published catalogue', () => {

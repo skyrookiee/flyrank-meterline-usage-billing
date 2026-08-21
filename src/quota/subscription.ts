@@ -27,11 +27,17 @@ const SUBSCRIPTION_COLUMNS = [
   { name: 'current_period_end', kind: 'timestamp' },
 ] as const satisfies readonly ReadColumn[];
 
-                                                                             
-export async function readSubscription(
+   
+                                                                         
+  
+                                                                                                
+                                                                                              
+          
+   
+export async function findSubscription(
   reads: Pick<ReadLayer, 'list'>,
   tenantId: string,
-): Promise<SubscriptionState> {
+): Promise<SubscriptionState | undefined> {
   const subscriptions = await reads.list(
     tenantId,
     'subscriptions',
@@ -44,7 +50,15 @@ export async function readSubscription(
     }),
   );
 
-  const subscription = subscriptions[0];
+  return subscriptions[0];
+}
+
+                                                                             
+export async function readSubscription(
+  reads: Pick<ReadLayer, 'list'>,
+  tenantId: string,
+): Promise<SubscriptionState> {
+  const subscription = await findSubscription(reads, tenantId);
   if (subscription === undefined) {
     throw new ServiceError('INTERNAL_ERROR', 'The subscription could not be read.');
   }
