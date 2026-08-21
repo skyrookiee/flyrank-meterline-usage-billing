@@ -32,6 +32,7 @@ import { MeteringCommand } from './metering/metering-command';
 import { UsageLedger } from './metering/usage-ledger';
 import { UsageEventsController } from './metering/usage-events.controller';
 import { UsageListing } from './metering/usage-listing';
+import { PaymentAdapter } from './payments/payment-adapter';
 import { DEFAULT_OUTPUT_TOKEN_BUDGET } from './quota/admission';
 import { QuotaService } from './quota/quota-service';
 
@@ -213,6 +214,11 @@ export class AppModule implements NestModule {
             concurrency: AiConcurrency,
             validated: ServiceConfiguration,
           ) => new GenerateAction(metering, provider, concurrency, validated),
+        },
+        {
+          provide: PaymentAdapter,
+          inject: [SERVICE_CONFIGURATION],
+          useFactory: (validated: ServiceConfiguration) => new PaymentAdapter(validated),
         },
         {
           provide: APP_GUARD,

@@ -28,6 +28,10 @@ afterEach(async () => {
 function completeEnvironment(port: number): NodeJS.ProcessEnv {
   return {
     JWT_SECRET: SIGNING_SECRET,
+    STRIPE_PROTOCOL: 'http',
+    STRIPE_HOST: 'localhost',
+    STRIPE_PORT: '9100',
+    STRIPE_SECRET_KEY: 'meterline-test-payment-key-value-0001',
     PORT: String(port),
     NODE_ENV: 'test',
     LOG_LEVEL: 'info',
@@ -49,6 +53,10 @@ describe('the wired application', () => {
       'DATABASE_URL',
       'MIGRATIONS_DIR',
       'DATABASE_STATEMENT_TIMEOUT_MS',
+      'STRIPE_SECRET_KEY',
+      'STRIPE_HOST',
+      'STRIPE_PORT',
+      'STRIPE_PROTOCOL',
     ]);
     expect(exit).not.toHaveBeenCalled();
   });

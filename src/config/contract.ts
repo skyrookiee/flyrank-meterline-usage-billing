@@ -194,9 +194,11 @@ export const RULES: readonly VariableRule[] = [
   },
   {
     name: 'STRIPE_SECRET_KEY',
-    mandatory: false,
+    mandatory: true,
     kind: 'text',
     secret: true,
+    missingRemedy:
+      'Set STRIPE_SECRET_KEY to the payment provider credential, as a non-empty value. The service refuses to start without it because it cannot reach the payment provider.',
   },
   {
     name: 'STRIPE_WEBHOOK_SECRET',
@@ -206,27 +208,27 @@ export const RULES: readonly VariableRule[] = [
   },
   {
     name: 'STRIPE_HOST',
-    mandatory: false,
-    default: 'localhost',
+    mandatory: true,
     kind: 'text',
     secret: false,
+    missingRemedy: 'Set STRIPE_HOST to the payment provider host, as a non-empty value.',
   },
   {
     name: 'STRIPE_PORT',
-    mandatory: false,
-    default: '9100',
+    mandatory: true,
     kind: 'integer',
     min: 1,
     max: 65535,
     secret: false,
+    missingRemedy: 'Set STRIPE_PORT to the port the payment provider listens on.',
   },
   {
     name: 'STRIPE_PROTOCOL',
-    mandatory: false,
-    default: 'http',
+    mandatory: true,
     kind: 'enum',
     allowed: ['http', 'https'],
     secret: false,
+    missingRemedy: 'Set STRIPE_PROTOCOL to http or https, as the payment provider is reached.',
   },
   {
     name: 'WEBHOOK_TARGET_URL',
@@ -252,6 +254,7 @@ export const RULES: readonly VariableRule[] = [
   {
     name: 'PUBLIC_BASE_URL',
     mandatory: false,
+    default: 'http://localhost:3200',
     kind: 'url',
     secret: false,
   },

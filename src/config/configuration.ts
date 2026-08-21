@@ -51,7 +51,7 @@ export interface ServiceConfiguration {
   readonly aiTimeoutMs: number;
   readonly aiMaxConcurrencyPerTenant: number;
   readonly aiMaxPromptChars: number;
-  readonly stripeSecretKey: Secret | undefined;
+  readonly stripeSecretKey: Secret;
   readonly stripeWebhookSecret: Secret | undefined;
   readonly stripeHost: string;
   readonly stripePort: number;
@@ -59,7 +59,7 @@ export interface ServiceConfiguration {
   readonly stripePlanPriceIdPro: string | undefined;
   readonly stripeWebhookToleranceSeconds: number;
   readonly webhookTargetUrl: string;
-  readonly publicBaseUrl: string | undefined;
+  readonly publicBaseUrl: string;
   readonly paymentTimeoutMs: number;
 }
 

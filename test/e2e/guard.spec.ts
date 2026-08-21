@@ -145,6 +145,10 @@ describe('the protected route', () => {
     service = await startService({
       env: {
         JWT_SECRET: SIGNING_SECRET,
+        STRIPE_PROTOCOL: 'http',
+        STRIPE_HOST: 'localhost',
+        STRIPE_PORT: '9100',
+        STRIPE_SECRET_KEY: 'meterline-test-payment-key-value-0001',
         PORT: String(port),
         NODE_ENV: 'test',
         DATABASE_URL: database.url,
@@ -304,6 +308,10 @@ describe('the guard when the database is unreachable', () => {
     service = await startService({
       env: {
         JWT_SECRET: SIGNING_SECRET,
+        STRIPE_PROTOCOL: 'http',
+        STRIPE_HOST: 'localhost',
+        STRIPE_PORT: '9100',
+        STRIPE_SECRET_KEY: 'meterline-test-payment-key-value-0001',
         PORT: String(port),
         NODE_ENV: 'test',
         DATABASE_URL: 'postgresql://meterline:a-password@127.0.0.1:1/meterline',
@@ -367,6 +375,10 @@ describe('the public route surface', () => {
     service = await startService({
       env: {
         JWT_SECRET: SIGNING_SECRET,
+        STRIPE_PROTOCOL: 'http',
+        STRIPE_HOST: 'localhost',
+        STRIPE_PORT: '9100',
+        STRIPE_SECRET_KEY: 'meterline-test-payment-key-value-0001',
         PORT: String(port),
         NODE_ENV: 'test',
         DATABASE_URL: database.url,

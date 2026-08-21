@@ -79,6 +79,10 @@ describe('the seed command', () => {
   function configurationOf(): ServiceConfiguration {
     const result = validateConfiguration({
       JWT_SECRET: SIGNING_SECRET,
+      STRIPE_PROTOCOL: 'http',
+      STRIPE_HOST: 'localhost',
+      STRIPE_PORT: '9100',
+      STRIPE_SECRET_KEY: 'meterline-test-payment-key-value-0001',
       DATABASE_URL: database.url,
       DATABASE_STATEMENT_TIMEOUT_MS: '15000',
       MIGRATIONS_DIR: MIGRATIONS,

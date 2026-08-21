@@ -57,6 +57,10 @@ describe('the idempotency key and the request fingerprint', () => {
     service = await startService({
       env: {
         JWT_SECRET: SIGNING_SECRET,
+        STRIPE_PROTOCOL: 'http',
+        STRIPE_HOST: 'localhost',
+        STRIPE_PORT: '9100',
+        STRIPE_SECRET_KEY: 'meterline-test-payment-key-value-0001',
         PORT: String(port),
         NODE_ENV: 'test',
         DATABASE_URL: database.url,

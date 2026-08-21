@@ -187,7 +187,7 @@ function buildConfiguration(resolved: Map<string, Resolved>): ServiceConfigurati
     aiTimeoutMs: numberValue(resolved, 'AI_TIMEOUT_MS'),
     aiMaxConcurrencyPerTenant: numberValue(resolved, 'AI_MAX_CONCURRENCY_PER_TENANT'),
     aiMaxPromptChars: numberValue(resolved, 'AI_MAX_PROMPT_CHARS'),
-    stripeSecretKey: optionalSecret(resolved, 'STRIPE_SECRET_KEY'),
+    stripeSecretKey: requiredSecret(resolved, 'STRIPE_SECRET_KEY'),
     stripeWebhookSecret: optionalSecret(resolved, 'STRIPE_WEBHOOK_SECRET'),
     stripeHost: requiredTextValue(resolved, 'STRIPE_HOST'),
     stripePort: numberValue(resolved, 'STRIPE_PORT'),
@@ -195,7 +195,7 @@ function buildConfiguration(resolved: Map<string, Resolved>): ServiceConfigurati
     stripePlanPriceIdPro: textValue(resolved, 'STRIPE_PLAN_PRICE_ID_PRO'),
     stripeWebhookToleranceSeconds: numberValue(resolved, 'STRIPE_WEBHOOK_TOLERANCE_SECONDS'),
     webhookTargetUrl: requiredTextValue(resolved, 'WEBHOOK_TARGET_URL'),
-    publicBaseUrl: textValue(resolved, 'PUBLIC_BASE_URL'),
+    publicBaseUrl: requiredTextValue(resolved, 'PUBLIC_BASE_URL'),
     paymentTimeoutMs: numberValue(resolved, 'PAYMENT_TIMEOUT_MS'),
   };
 }
