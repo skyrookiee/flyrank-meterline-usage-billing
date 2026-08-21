@@ -58,7 +58,6 @@ export interface ServiceConfiguration {
   readonly stripeProtocol: 'http' | 'https';
   readonly stripePlanPriceIdPro: string;
   readonly stripeWebhookToleranceSeconds: number;
-  readonly webhookTargetUrl: string;
   readonly publicBaseUrl: string;
   readonly paymentTimeoutMs: number;
 }

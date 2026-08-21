@@ -22,38 +22,29 @@ describe('the container-scoped resolution', () => {
     expect(resolved.databaseUrl).not.toContain('db.example.internal');
   });
 
-  it('resolves the webhook target to the container own loopback', () => {
-    const resolved = resolveContainerEnvironment(workstation);
-
-    expect(resolved.webhookTargetUrl).toBe('http://127.0.0.1:3200/v1/webhooks/stripe');
-    expect(resolved.webhookTargetUrl).not.toContain('stripe-mock.local');
-  });
-
   it('leaves every other value unchanged', () => {
     const resolved = resolveContainerEnvironment(workstation);
 
     for (const [name, value] of Object.entries(workstation)) {
-      if (name === 'DATABASE_URL' || name === 'WEBHOOK_TARGET_URL') {
+      if (name === 'DATABASE_URL') {
         continue;
       }
       expect(resolved.values[name]).toBe(value);
     }
   });
 
-  it('replaces the two addresses the operator file names for the workstation', () => {
+  it('replaces the one address the operator file names for the workstation', () => {
     const resolved = resolveContainerEnvironment(workstation);
 
     expect(resolved.values.DATABASE_URL).toBe(resolved.databaseUrl);
-    expect(resolved.values.WEBHOOK_TARGET_URL).toBe(resolved.webhookTargetUrl);
     expect(resolved.values.DATABASE_URL).not.toBe(workstation.DATABASE_URL);
-    expect(resolved.values.WEBHOOK_TARGET_URL).not.toBe(workstation.WEBHOOK_TARGET_URL);
   });
 
-  it('follows the port the application listens on', () => {
-    const resolved = resolveContainerEnvironment({ ...workstation, PORT: '3300' });
+  it('leaves the webhook target the operator file states for the external emitter alone', () => {
+    const resolved = resolveContainerEnvironment(workstation);
 
-    expect(resolved.webhookTargetUrl).toBe('http://127.0.0.1:3300/v1/webhooks/stripe');
-    expect(resolved.databaseUrl).toContain(':5432/');
+    expect(resolved.values.WEBHOOK_TARGET_URL).toBe(workstation.WEBHOOK_TARGET_URL);
+    expect(resolved.values.WEBHOOK_TARGET_URL).not.toContain('127.0.0.1');
   });
 
   it('uses the image own database and user when the environment is silent', () => {

@@ -2,18 +2,15 @@
                                       
   
                                                                                              
-                                                                                       
-                                                                                            
-                                                                                           
-                                                
+                                                                                      
+                                                                                              
+                                                                                         
+             
    
 
 export const CONTAINER_LOOPBACK = '127.0.0.1';
 
 export const CONTAINER_DATABASE_PORT = 5432;
-
-                                                                             
-export const DEFAULT_APPLICATION_PORT = '3200';
 
                                                                                   
 export const DEFAULT_DATABASE_NAME = 'meterline';
@@ -25,7 +22,6 @@ const RESERVED_IN_A_URL = /[@:/?#[\]%\s]/;
 export interface ContainerEnvironment {
   readonly values: Readonly<Record<string, string>>;
   readonly databaseUrl: string;
-  readonly webhookTargetUrl: string;
 }
 
                                                                                 
@@ -42,8 +38,8 @@ export class ContainerEnvironmentRefused extends Error {
    
                                                     
   
-                                                                                          
-                                                            
+                                                                                             
+                                                      
    
 export function resolveContainerEnvironment(operator: NodeJS.ProcessEnv): ContainerEnvironment {
   const values: Record<string, string> = {};
@@ -69,13 +65,10 @@ export function resolveContainerEnvironment(operator: NodeJS.ProcessEnv): Contai
 
   const user = values.POSTGRES_USER ?? DEFAULT_DATABASE_USER;
   const database = values.POSTGRES_DB ?? DEFAULT_DATABASE_NAME;
-  const port = values.PORT ?? DEFAULT_APPLICATION_PORT;
 
   const databaseUrl = `postgresql://${user}:${password}@${CONTAINER_LOOPBACK}:${CONTAINER_DATABASE_PORT}/${database}`;
-  const webhookTargetUrl = `http://${CONTAINER_LOOPBACK}:${port}/v1/webhooks/stripe`;
 
   values.DATABASE_URL = databaseUrl;
-  values.WEBHOOK_TARGET_URL = webhookTargetUrl;
 
-  return { values, databaseUrl, webhookTargetUrl };
+  return { values, databaseUrl };
 }

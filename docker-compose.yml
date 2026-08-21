@@ -6,11 +6,10 @@
 # keep its data and a way in.
 #
 # The operator's environment file is injected at run time and is never copied into the image
-# or into the container. Only two values are overridden, because only two addresses are
-# container-specific: the database the application connects to, and the webhook target the
-# application sends its signed provider events to. Every other value reaches the container
-# exactly as the operator wrote it, which is what lets the same file run the service on the
-# host.
+# or into the container. Only one value is overridden, because only one address is
+# container-specific: the database the application connects to. Every other value reaches the
+# container exactly as the operator wrote it, which is what lets the same file run the service
+# on the host.
 
 name: meterline
 
@@ -51,7 +50,6 @@ services:
       # The embedded database, on the container's own loopback interface. The password is
       # interpolated from the operator's environment and never written into this file.
       DATABASE_URL: 'postgresql://${POSTGRES_USER:-meterline}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required in the environment file}@127.0.0.1:5432/${POSTGRES_DB:-meterline}'
-      WEBHOOK_TARGET_URL: 'http://127.0.0.1:${PORT:-3200}/v1/webhooks/stripe'
     volumes:
       # The cluster lives here, and nowhere else. Removing the volume resets the data.
       - pgdata:/var/lib/postgresql/data

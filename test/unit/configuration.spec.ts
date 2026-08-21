@@ -115,7 +115,6 @@ describe('the configuration contract', () => {
     expect(config.stripeHost).toBe('localhost');
     expect(config.stripePort).toBe(9100);
     expect(config.stripeProtocol).toBe('http');
-    expect(config.webhookTargetUrl).toBe('http://localhost:3200/v1/webhooks/stripe');
     expect(config.publicBaseUrl).toBe('http://localhost:3200');
     expect(config.paymentTimeoutMs).toBe(15000);
     expect(config.nodeEnv).toBeUndefined();

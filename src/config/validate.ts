@@ -194,7 +194,6 @@ function buildConfiguration(resolved: Map<string, Resolved>): ServiceConfigurati
     stripeProtocol: requiredTextValue(resolved, 'STRIPE_PROTOCOL') as 'http' | 'https',
     stripePlanPriceIdPro: requiredTextValue(resolved, 'STRIPE_PLAN_PRICE_ID_PRO'),
     stripeWebhookToleranceSeconds: numberValue(resolved, 'STRIPE_WEBHOOK_TOLERANCE_SECONDS'),
-    webhookTargetUrl: requiredTextValue(resolved, 'WEBHOOK_TARGET_URL'),
     publicBaseUrl: requiredTextValue(resolved, 'PUBLIC_BASE_URL'),
     paymentTimeoutMs: numberValue(resolved, 'PAYMENT_TIMEOUT_MS'),
   };

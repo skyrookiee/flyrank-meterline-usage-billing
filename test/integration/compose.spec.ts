@@ -95,8 +95,10 @@ describe('the compose stack', () => {
       POSTGRES_PASSWORD: DATABASE_PASSWORD,
       DATABASE_STATEMENT_TIMEOUT_MS: '15000',
       MIGRATIONS_DIR: '/app/db/migrations',
-                                                                                      
+                                                                              
       DATABASE_URL: 'postgresql://meterline:workstation@db.example.internal:5432/meterline',
+                                                                                           
+                                                                                 
       WEBHOOK_TARGET_URL: 'http://stripe-mock.local:9100/v1/webhooks/stripe',
     });
 
@@ -143,24 +145,22 @@ describe('the compose stack', () => {
       expect(Object.keys(config.volumes)).toEqual(['pgdata']);
     }, 120_000);
 
-    it('reaches the container with the two container addresses and nothing else changed', () => {
+    it('reaches the container with the one container address and nothing else changed', () => {
       const operator = readEnvironment(environmentFile);
       const expected = resolveContainerEnvironment(operator);
       const received = containerEnvironment(container);
 
       for (const [name, value] of Object.entries(operator)) {
-        if (name === 'DATABASE_URL' || name === 'WEBHOOK_TARGET_URL') {
+        if (name === 'DATABASE_URL') {
           continue;
         }
         expect(received[name]).toBe(value);
       }
 
       expect(received.DATABASE_URL).toBe(expected.databaseUrl);
-      expect(received.WEBHOOK_TARGET_URL).toBe(expected.webhookTargetUrl);
       expect(received.DATABASE_URL).toContain('@127.0.0.1:5432/');
-      expect(received.WEBHOOK_TARGET_URL).toContain('http://127.0.0.1:3200/');
       expect(received.DATABASE_URL).not.toContain('db.example.internal');
-      expect(received.WEBHOOK_TARGET_URL).not.toContain('stripe-mock.local');
+      expect(received.WEBHOOK_TARGET_URL).toBe(operator.WEBHOOK_TARGET_URL);
     });
 
     it('leaves the operator environment file byte-identical', () => {

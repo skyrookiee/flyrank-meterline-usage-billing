@@ -233,13 +233,6 @@ export const RULES: readonly VariableRule[] = [
     missingRemedy: 'Set STRIPE_PROTOCOL to http or https, as the payment provider is reached.',
   },
   {
-    name: 'WEBHOOK_TARGET_URL',
-    mandatory: false,
-    default: 'http://localhost:3200/v1/webhooks/stripe',
-    kind: 'url',
-    secret: false,
-  },
-  {
     name: 'STRIPE_PLAN_PRICE_ID_PRO',
     mandatory: true,
     kind: 'text',
