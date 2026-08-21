@@ -15,6 +15,9 @@ import { join } from 'node:path';
 const WORKSPACE = join(__dirname, '..', '..');
 const IMAGE = 'meterline-test-postgres';
 
+                                                                                               
+const TEST_DATABASE_PREFIX = 'meterline-test-postgres-';
+
 const ROLE = 'meterline';
 const PASSWORD = 'meterline-test-database-password-0001';
 const DATABASE = 'meterline';
@@ -57,6 +60,60 @@ function docker(...args: string[]): { status: number | null; output: string } {
 }
 
    
+                                                               
+  
+                                                                                                
+                                                                                            
+                                                                                          
+                                                                                               
+                                                
+   
+export function leftoverTestDatabases(
+  names: readonly string[],
+  isAlive: (pid: number) => boolean,
+): string[] {
+  return names.filter((name) => {
+    if (!name.startsWith(TEST_DATABASE_PREFIX)) {
+      return false;
+    }
+    const pid = Number(name.slice(TEST_DATABASE_PREFIX.length).split('-')[0]);
+    if (!Number.isInteger(pid) || pid <= 0) {
+      return false;
+    }
+    return !isAlive(pid);
+  });
+}
+
+function isProcessAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+                                                                   
+function sweepLeftoverDatabases(): void {
+  const listed = docker(
+    'ps',
+    '-a',
+    '--filter',
+    `name=${TEST_DATABASE_PREFIX}`,
+    '--format',
+    '{{.Names}}',
+  );
+  const names = listed.output
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line !== '');
+
+  for (const name of leftoverTestDatabases(names, isProcessAlive)) {
+    docker('rm', '-f', name);
+  }
+}
+
+   
                                                         
   
                                                                                              
@@ -66,6 +123,8 @@ function docker(...args: string[]): { status: number | null; output: string } {
    
 export function startTestDatabase(): TestDatabase {
   const container = `meterline-test-postgres-${process.pid}-${databaseNumber()}`;
+
+  sweepLeftoverDatabases();
 
   const built = docker('build', '-t', IMAGE, '.');
   if (built.status !== 0) {
