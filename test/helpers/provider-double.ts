@@ -154,6 +154,16 @@ export class ProviderDouble {
     this.#original = null;
   }
 
+     
+                                                                                    
+    
+                                                                                               
+                                                                               
+     
+  handle(input: FetchInput, init?: FetchInit): Promise<Response> {
+    return this.#answer(input, init);
+  }
+
   answerWith(body: Record<string, unknown>): void {
     this.#primary = body;
   }

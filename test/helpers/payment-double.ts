@@ -101,6 +101,16 @@ export class PaymentDouble {
     this.#original = null;
   }
 
+     
+                                                                                    
+    
+                                                                                               
+                                                                               
+     
+  handle(input: FetchInput, init?: FetchInit): Promise<Response> {
+    return this.#answer(input, init);
+  }
+
   answerSessionWith(payload: Record<string, unknown>): void {
     this.#session = payload;
   }
