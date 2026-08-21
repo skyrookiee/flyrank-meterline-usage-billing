@@ -83,6 +83,8 @@ describe('the seed command', () => {
       STRIPE_HOST: 'localhost',
       STRIPE_PORT: '9100',
       STRIPE_SECRET_KEY: 'meterline-test-payment-key-value-0001',
+      STRIPE_PLAN_PRICE_ID_PRO: 'price_local_plan_pro',
+      PUBLIC_BASE_URL: 'http://localhost:3200',
       DATABASE_URL: database.url,
       DATABASE_STATEMENT_TIMEOUT_MS: '15000',
       MIGRATIONS_DIR: MIGRATIONS,

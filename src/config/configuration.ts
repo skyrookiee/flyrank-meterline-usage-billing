@@ -56,7 +56,7 @@ export interface ServiceConfiguration {
   readonly stripeHost: string;
   readonly stripePort: number;
   readonly stripeProtocol: 'http' | 'https';
-  readonly stripePlanPriceIdPro: string | undefined;
+  readonly stripePlanPriceIdPro: string;
   readonly stripeWebhookToleranceSeconds: number;
   readonly webhookTargetUrl: string;
   readonly publicBaseUrl: string;

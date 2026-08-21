@@ -45,6 +45,8 @@ function configurationOf(overrides: Record<string, string> = {}): ServiceConfigu
     STRIPE_HOST: 'localhost',
     STRIPE_PORT: '9100',
     STRIPE_SECRET_KEY: CREDENTIAL,
+    STRIPE_PLAN_PRICE_ID_PRO: 'price_local_plan_pro',
+    PUBLIC_BASE_URL: 'http://localhost:3200',
     ...overrides,
   };
 
@@ -295,6 +297,8 @@ describe('the payment provider port', () => {
         STRIPE_HOST: 'localhost',
         STRIPE_PORT: '9100',
         STRIPE_SECRET_KEY: CREDENTIAL,
+        STRIPE_PLAN_PRICE_ID_PRO: 'price_local_plan_pro',
+        PUBLIC_BASE_URL: 'http://localhost:3200',
       };
       delete environment['STRIPE_SECRET_KEY'];
 

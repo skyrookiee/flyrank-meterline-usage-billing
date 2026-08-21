@@ -32,6 +32,8 @@ function completeEnvironment(port: number): NodeJS.ProcessEnv {
     STRIPE_HOST: 'localhost',
     STRIPE_PORT: '9100',
     STRIPE_SECRET_KEY: 'meterline-test-payment-key-value-0001',
+    STRIPE_PLAN_PRICE_ID_PRO: 'price_local_plan_pro',
+    PUBLIC_BASE_URL: 'http://localhost:3200',
     PORT: String(port),
     NODE_ENV: 'test',
     LOG_LEVEL: 'info',
@@ -57,6 +59,8 @@ describe('the wired application', () => {
       'STRIPE_HOST',
       'STRIPE_PORT',
       'STRIPE_PROTOCOL',
+      'STRIPE_PLAN_PRICE_ID_PRO',
+      'PUBLIC_BASE_URL',
     ]);
     expect(exit).not.toHaveBeenCalled();
   });

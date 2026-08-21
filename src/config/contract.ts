@@ -239,9 +239,11 @@ export const RULES: readonly VariableRule[] = [
   },
   {
     name: 'STRIPE_PLAN_PRICE_ID_PRO',
-    mandatory: false,
+    mandatory: true,
     kind: 'text',
     secret: false,
+    missingRemedy:
+      'Set STRIPE_PLAN_PRICE_ID_PRO to the price identifier the payment provider charges for the higher plan, as a non-empty value.',
   },
   {
     name: 'STRIPE_WEBHOOK_TOLERANCE_SECONDS',
@@ -253,10 +255,11 @@ export const RULES: readonly VariableRule[] = [
   },
   {
     name: 'PUBLIC_BASE_URL',
-    mandatory: false,
-    default: 'http://localhost:3200',
+    mandatory: true,
     kind: 'url',
     secret: false,
+    missingRemedy:
+      'Set PUBLIC_BASE_URL to the address a customer is sent back to after a checkout, as an absolute http or https URL.',
   },
   {
     name: 'PAYMENT_TIMEOUT_MS',

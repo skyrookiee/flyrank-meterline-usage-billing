@@ -34,6 +34,9 @@ import { UsageLedger } from './metering/usage-ledger';
 import { UsageEventsController } from './metering/usage-events.controller';
 import { UsageListing } from './metering/usage-listing';
 import { PaymentAdapter } from './payments/payment-adapter';
+import { CheckoutAction } from './payments/checkout-action';
+import { CheckoutController } from './payments/checkout.controller';
+import { ProviderCustomerBinder } from './payments/provider-customer';
 import { DEFAULT_OUTPUT_TOKEN_BUDGET } from './quota/admission';
 import { QuotaService } from './quota/quota-service';
 
@@ -61,6 +64,7 @@ export class AppModule implements NestModule {
         GenerateController,
         UsageEventsController,
         PlansController,
+        CheckoutController,
       ],
       providers: [
         { provide: SERVICE_CONFIGURATION, useValue: config },
@@ -221,6 +225,22 @@ export class AppModule implements NestModule {
           provide: PaymentAdapter,
           inject: [SERVICE_CONFIGURATION],
           useFactory: (validated: ServiceConfiguration) => new PaymentAdapter(validated),
+        },
+        {
+          provide: ProviderCustomerBinder,
+          inject: [DatabaseClient, ReadLayer],
+          useFactory: (database: DatabaseClient, reads: ReadLayer) =>
+            new ProviderCustomerBinder(database, reads),
+        },
+        {
+          provide: CheckoutAction,
+          inject: [PlanCatalogue, PaymentAdapter, SERVICE_CONFIGURATION, ProviderCustomerBinder],
+          useFactory: (
+            catalogue: PlanCatalogue,
+            provider: PaymentAdapter,
+            validated: ServiceConfiguration,
+            bindings: ProviderCustomerBinder,
+          ) => new CheckoutAction(catalogue, provider, validated, bindings),
         },
         {
           provide: APP_GUARD,
