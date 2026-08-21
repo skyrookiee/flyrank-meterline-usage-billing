@@ -45,7 +45,6 @@ class InMemoryReceipts implements ProviderEventRecorder {
   record(
     transaction: Pick<Transaction, 'query'>,
     event: ProviderEvent,
-    outcome: ProviderEventOutcome,
   ): Promise<ProviderEventReceipt | undefined> {
     this.calls.push('record');
     this.transactions.push(transaction);
@@ -60,7 +59,7 @@ class InMemoryReceipts implements ProviderEventRecorder {
       providerEventId: event.id,
       eventType: event.type,
       signatureValid: true,
-      outcome,
+      outcome: 'ignored',
       payload: event.payload,
       receivedAt: FIXED_MOMENT,
     };
@@ -68,9 +67,17 @@ class InMemoryReceipts implements ProviderEventRecorder {
     return Promise.resolve(receipt);
   }
 
-  markProcessed(transaction: Pick<Transaction, 'query'>, receiptId: string): Promise<void> {
+  markProcessed(
+    transaction: Pick<Transaction, 'query'>,
+    receiptId: string,
+    outcome: ProviderEventOutcome,
+  ): Promise<void> {
     this.calls.push(`markProcessed:${receiptId}`);
     this.transactions.push(transaction);
+    const row = this.rows.find((candidate) => candidate.id === receiptId);
+    if (row !== undefined) {
+      this.rows[this.rows.indexOf(row)] = { ...row, outcome };
+    }
     return Promise.resolve();
   }
 }
@@ -79,19 +86,15 @@ class InMemoryReceipts implements ProviderEventRecorder {
 class CountingEffect implements ProviderEventEffect {
   applied = 0;
   readonly calls: string[] = [];
-  readonly types: string[] = [];
   readonly transactions: unknown[] = [];
+                                             
+  outcome: ProviderEventOutcome = 'ignored';
 
-  outcomeOf(type: string): ProviderEventOutcome {
-    this.types.push(type);
-    return 'ignored';
-  }
-
-  apply(transaction: Transaction, event: ProviderEvent): Promise<void> {
+  apply(transaction: Transaction, event: ProviderEvent): Promise<ProviderEventOutcome> {
     this.calls.push(`apply:${event.id}`);
     this.transactions.push(transaction);
     this.applied += 1;
-    return Promise.resolve();
+    return Promise.resolve(this.outcome);
   }
 }
 
@@ -210,18 +213,21 @@ describe('the provider event action', () => {
     expect(receipts.calls[1]).toBe(`markProcessed:${receiptId}`);
   });
 
+  it('UT-SUB-10 answers with the outcome the effect really produced', async () => {
+    effects.outcome = 'applied';
+
+    const answer = await deliver('{"id":"evt_3d","type":"checkout.session.completed"}');
+
+    expect(answer.outcome).toBe('applied');
+    expect(receipts.rows[0]?.outcome).toBe('applied');
+  });
+
   it('UT-SUB-10 writes the receipt and the effect inside one unit of work', async () => {
     await deliver('{"id":"evt_3b","type":"checkout.session.completed"}');
 
     const transaction = database.transactions[0];
     expect(receipts.transactions).toEqual([transaction, transaction]);
     expect(effects.transactions).toEqual([transaction]);
-  });
-
-  it('UT-SUB-10 asks the dispatch about the type before it records anything', async () => {
-    await deliver('{"id":"evt_3c","type":"invoice.payment_succeeded"}');
-
-    expect(effects.types).toEqual(['invoice.payment_succeeded']);
   });
 
   it('UT-SUB-10 refuses an event with no identifier and records nothing', async () => {

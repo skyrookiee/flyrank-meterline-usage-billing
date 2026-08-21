@@ -45,15 +45,14 @@ export class ProviderEventAction {
     const event = readProviderEvent(rawBody);
 
     return this.database.transaction(async (transaction) => {
-      const outcome = this.effects.outcomeOf(event.type);
-      const receipt = await this.receipts.record(transaction, event, outcome);
+      const receipt = await this.receipts.record(transaction, event);
 
       if (receipt === undefined) {
         return { received: true, eventId: event.id, outcome: 'duplicate', duplicate: true };
       }
 
-      await this.effects.apply(transaction, event);
-      await this.receipts.markProcessed(transaction, receipt.id);
+      const outcome = await this.effects.apply(transaction, event);
+      await this.receipts.markProcessed(transaction, receipt.id, outcome);
 
       return { received: true, eventId: event.id, outcome, duplicate: false };
     });

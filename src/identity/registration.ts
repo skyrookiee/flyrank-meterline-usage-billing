@@ -1,8 +1,10 @@
 import type { Clock } from '../clock';
+import { BASE_PLAN_CODE } from '../costing/plan-catalogue';
 import type { DatabaseClient, Transaction } from '../database/database-client';
 import { mapRow } from '../database/row-mapper';
 import type { ReadColumn } from '../database/row-mapper';
 import { ServiceError } from '../errors/service-error';
+import { oneMonthLater } from '../period';
 import type { AccessTokenService } from './access-token';
 import type { PasswordHasher } from './password-hasher';
 import { validateRegistrationPayload } from './registration-payload';
@@ -23,9 +25,6 @@ import type { Tenant } from './tenant-creation';
                                                                                               
                                                        
    
-
-                                                                                        
-const BASE_PLAN_CODE = 'free';
 
 const OWNER_ROLE = 'owner';
 
@@ -226,24 +225,4 @@ function isEmailTaken(error: unknown): boolean {
 
   const failure = error as { code?: unknown; constraint?: unknown };
   return failure.code === '23505' && failure.constraint === 'users_email_key';
-}
-
-                                                                                    
-function oneMonthLater(from: Date): Date {
-  const year = from.getUTCFullYear();
-  const month = from.getUTCMonth();
-  const day = from.getUTCDate();
-  const lastDay = new Date(Date.UTC(year, month + 2, 0)).getUTCDate();
-
-  return new Date(
-    Date.UTC(
-      year,
-      month + 1,
-      Math.min(day, lastDay),
-      from.getUTCHours(),
-      from.getUTCMinutes(),
-      from.getUTCSeconds(),
-      from.getUTCMilliseconds(),
-    ),
-  );
 }

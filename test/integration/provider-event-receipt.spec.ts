@@ -34,23 +34,19 @@ class CountingEffect implements ProviderEventEffect {
   applied = 0;
                                                                     
   failure: Error | null = null;
-  readonly types: string[] = [];
   readonly appliedTo: string[] = [];
   readonly transactions: Transaction[] = [];
+                                             
+  outcome: ProviderEventOutcome = 'ignored';
 
-  outcomeOf(type: string): ProviderEventOutcome {
-    this.types.push(type);
-    return 'ignored';
-  }
-
-  apply(transaction: Transaction, event: ProviderEvent): Promise<void> {
+  apply(transaction: Transaction, event: ProviderEvent): Promise<ProviderEventOutcome> {
     this.transactions.push(transaction);
     if (this.failure !== null) {
       return Promise.reject(this.failure);
     }
     this.appliedTo.push(event.id);
     this.applied += 1;
-    return Promise.resolve();
+    return Promise.resolve(this.outcome);
   }
 }
 

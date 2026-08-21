@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { ServiceConfiguration } from '../config/configuration';
 import type { PlanCatalogue } from '../costing/plan-catalogue';
+import { PAID_PLAN_CODE } from '../costing/plan-catalogue';
 import { ServiceError } from '../errors/service-error';
 import { validateCheckoutPayload } from './checkout-payload';
 import type { PaymentProviderPort } from './payment-port';
@@ -33,9 +34,6 @@ const SUCCESS_PATH = '/billing/success';
 
                                                                                     
 const CANCEL_PATH = '/billing/cancel';
-
-                                                           
-const PRICED_PLAN_CODE = 'pro';
 
 export class CheckoutAction {
   constructor(
@@ -114,7 +112,7 @@ export class CheckoutAction {
                                               
    
 function configuredPrice(configuration: ServiceConfiguration, planCode: string): string | null {
-  if (planCode === PRICED_PLAN_CODE) {
+  if (planCode === PAID_PLAN_CODE) {
     return configuration.stripePlanPriceIdPro;
   }
   return null;

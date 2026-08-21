@@ -274,7 +274,9 @@ export class AppModule implements NestModule {
         },
         {
           provide: ProviderEventEffects,
-          useFactory: () => new ProviderEventEffects(),
+          inject: [SERVICE_CONFIGURATION, CLOCK, ReadLayer],
+          useFactory: (validated: ServiceConfiguration, clock: Clock, reads: ReadLayer) =>
+            new ProviderEventEffects(validated, clock, reads),
         },
         {
           provide: ProviderEventAction,

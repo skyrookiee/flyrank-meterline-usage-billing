@@ -54,15 +54,27 @@ export interface ProviderEventRecorder {
     
                                                                                        
                                                                      
+    
+                                                                                           
+                                                                                             
+                                                                
      
   record(
     transaction: Pick<Transaction, 'query'>,
     event: ProviderEvent,
-    outcome: ProviderEventOutcome,
   ): Promise<ProviderEventReceipt | undefined>;
 
-                                                                                     
-  markProcessed(transaction: Pick<Transaction, 'query'>, receiptId: string): Promise<void>;
+     
+                                                                                  
+    
+                                                                                                
+                                                                                           
+     
+  markProcessed(
+    transaction: Pick<Transaction, 'query'>,
+    receiptId: string,
+    outcome: ProviderEventOutcome,
+  ): Promise<void>;
 }
 
 const RECEIPT_COLUMNS = [
@@ -89,7 +101,6 @@ export class ProviderEventReceipts implements ProviderEventRecorder {
   async record(
     transaction: Pick<Transaction, 'query'>,
     event: ProviderEvent,
-    outcome: ProviderEventOutcome,
   ): Promise<ProviderEventReceipt | undefined> {
     const names = RECEIPT_COLUMNS.map((column) => column.name).join(', ');
     const placeholders = RECEIPT_COLUMNS.map((_, index) => `$${index + 1}`).join(', ');
@@ -105,7 +116,7 @@ export class ProviderEventReceipts implements ProviderEventRecorder {
         event.id,
         event.type,
         true,
-        outcome,
+        'ignored',
         event.payload,
         this.clock.now(),
       ],
@@ -116,16 +127,21 @@ export class ProviderEventReceipts implements ProviderEventRecorder {
   }
 
      
-                                    
+                                                                           
     
-                                                                                              
-                                                                  
+                                                                                                
+                                                                                                 
+                                           
      
-  async markProcessed(transaction: Pick<Transaction, 'query'>, receiptId: string): Promise<void> {
-    await transaction.query('UPDATE provider_events SET processed_at = $2 WHERE id = $1', [
-      receiptId,
-      this.clock.now(),
-    ]);
+  async markProcessed(
+    transaction: Pick<Transaction, 'query'>,
+    receiptId: string,
+    outcome: ProviderEventOutcome,
+  ): Promise<void> {
+    await transaction.query(
+      'UPDATE provider_events SET processed_at = $2, outcome = $3 WHERE id = $1',
+      [receiptId, this.clock.now(), outcome],
+    );
   }
 }
 

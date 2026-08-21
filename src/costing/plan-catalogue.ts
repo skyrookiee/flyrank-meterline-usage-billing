@@ -15,6 +15,22 @@ import { renderUsd } from './cost-engine';
                                               
    
 
+   
+                               
+  
+                                                                                               
+                                 
+   
+export const BASE_PLAN_CODE = 'free';
+
+   
+                               
+  
+                                                                                                
+                                     
+   
+export const PAID_PLAN_CODE = 'pro';
+
 export interface PriceSet {
                                                 
   readonly apiCall: number;
