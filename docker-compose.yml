@@ -39,7 +39,10 @@ services:
     ports:
       # The host port the operator chose, mapped onto the port the application listens on.
       # It is published on the loopback interface only, because this is a local environment.
-      - '127.0.0.1:${API_HOST_PORT:-3200}:${PORT:-3200}'
+      # The default is this project's own port, so that a second project on the same machine
+      # cannot want it: the port stays a configuration value, and an operator whose machine
+      # already holds it moves it in the environment file rather than in this one.
+      - '127.0.0.1:${API_HOST_PORT:-32180}:${PORT:-3200}'
     env_file:
       # The path is a variable so that the integration suite can run the stack against its
       # own environment file without touching the operator's.
