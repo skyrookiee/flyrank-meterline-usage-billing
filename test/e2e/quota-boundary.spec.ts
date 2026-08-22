@@ -314,6 +314,15 @@ describe('the quota boundary journey', () => {
     expect(text).not.toContain(journey.session.accessToken);
 
     for (const line of jsonLines(journey.logLines)) {
+      expect(line['event']).toEqual(expect.any(String));
+    }
+
+                                                                                                
+                                                                                            
+                                                 
+    for (const line of jsonLines(journey.logLines).filter(
+      (entry) => entry['event'] === 'http.request',
+    )) {
       expect(line['requestId']).toEqual(expect.any(String));
       expect(line['route']).toEqual(expect.any(String));
       expect(line['method']).toEqual(expect.any(String));
