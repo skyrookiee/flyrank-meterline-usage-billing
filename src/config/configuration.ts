@@ -6,6 +6,22 @@ export type AiTransport = 'responses' | 'chat' | 'auto';
 export const SERVICE_CONFIGURATION = 'SERVICE_CONFIGURATION';
 
    
+                                                                    
+  
+                                                                                             
+                                                                                       
+                                                                                      
+             
+   
+export const JOB_MAX_ATTEMPTS = 3;
+
+                                                                                       
+export const JOB_BACKOFF_BASE_MS = 1_000;
+
+                                                                                          
+export const JOB_BACKOFF_CEILING_MS = 30_000;
+
+   
                                            
   
                                                                                           
