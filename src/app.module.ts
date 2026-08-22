@@ -24,8 +24,8 @@ import { RequestIdMiddleware } from './http/request-id.middleware';
 import { JobRecords } from './jobs/job-records';
 import { JobRunner } from './jobs/job-runner';
 import { JobScheduler, DEFAULT_TICK_MS } from './jobs/job-scheduler';
+import { jobDefinitions } from './jobs/registry';
 import { RollupStore } from './jobs/rollup-store';
-import { currentPeriodOf, ROLLUP_EVERY_MS, UsageRollupJob } from './jobs/usage-rollup';
 import { writeLog } from './logging/logger';
 import { PostgresJobLock } from './jobs/postgres-job-lock';
 import { ReadLayer } from './database/read-layer';
@@ -334,21 +334,22 @@ export class AppModule implements NestModule {
           useFactory: (database: DatabaseClient) => new RollupStore(database),
         },
         {
-          provide: UsageRollupJob,
-          inject: [RollupStore, UsageLedger, ReadLayer],
-          useFactory: (store: RollupStore, ledger: UsageLedger, reads: ReadLayer) =>
-            new UsageRollupJob(store, ledger, (tenantId) => currentPeriodOf(reads, tenantId)),
-        },
-        {
           provide: JobScheduler,
-          inject: [JobRunner, UsageRollupJob],
-          useFactory: (runner: JobRunner, rollup: UsageRollupJob) => {
+          inject: [JobRunner, ReadLayer, UsageLedger, RollupStore],
+          useFactory: (
+            runner: JobRunner,
+            reads: ReadLayer,
+            ledger: UsageLedger,
+            store: RollupStore,
+          ) => {
             const scheduler = new JobScheduler(runner, {
               tickMs: DEFAULT_TICK_MS,
               wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
               report: (event, detail) => writeLog('info', event, detail),
             });
-            scheduler.register({ job: rollup, everyMs: ROLLUP_EVERY_MS });
+            for (const definition of jobDefinitions(reads, ledger, store)) {
+              scheduler.register(definition);
+            }
             return scheduler;
           },
         },
