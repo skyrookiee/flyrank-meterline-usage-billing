@@ -39,6 +39,19 @@ interface Stored {
   readonly computedAt: Date;
 }
 
+                                                                                              
+interface TableCounts {
+  readonly tenants: number;
+  readonly users: number;
+  readonly subscriptions: number;
+  readonly plans: number;
+  readonly usage_events: number;
+  readonly usage_rollups: number;
+  readonly job_runs: number;
+  readonly alerts: number;
+  readonly schema_migrations: number;
+}
+
                                                                        
 function without(row: Stored): Omit<Stored, 'computedAt'> {
   return { dimension: row.dimension, quantity: row.quantity, costNano: row.costNano };
@@ -208,6 +221,20 @@ describe('the rollup', () => {
     expect(second[0]?.computedAt.getTime()).toBeGreaterThan(first[0]?.computedAt.getTime() ?? 0);
   });
 
+  it('IT-RPT-02 writes nothing but the rollup rows', async () => {
+    const owner = await tenant('Rollup Only');
+    await events(owner, 'rollup-only', [
+      { dimension: 'api_call', quantity: 1, costNano: 2_000_000 },
+    ]);
+
+    const before = await counts();
+    await job.body();
+    const after = await counts();
+
+    expect(after.usage_rollups).toBeGreaterThanOrEqual(before.usage_rollups);
+    expect({ ...after, usage_rollups: 0 }).toEqual({ ...before, usage_rollups: 0 });
+  });
+
   it('IT-RPT-02 writes no row for a dimension the tenant never used', async () => {
     const owner = await tenant('Rollup One Dimension');
     await events(owner, 'rollup-one-dimension', [
@@ -223,6 +250,39 @@ describe('the rollup', () => {
     expect(body.dimensions.aiToken.used).toBe(0);
     expect(body.dimensions.aiToken.costNano).toBe(0);
   });
+
+                                                                                                
+  async function counts(): Promise<TableCounts> {
+    const tables = [
+      'tenants',
+      'users',
+      'subscriptions',
+      'plans',
+      'usage_events',
+      'usage_rollups',
+      'job_runs',
+      'alerts',
+      'schema_migrations',
+    ] as const;
+
+    const answer: Record<string, number> = {};
+    for (const table of tables) {
+      const rows = await application.query(`SELECT count(*) AS count FROM ${table}`);
+      answer[table] = Number(rows.rows[0]?.['count']);
+    }
+
+    return {
+      tenants: answer['tenants'] ?? 0,
+      users: answer['users'] ?? 0,
+      subscriptions: answer['subscriptions'] ?? 0,
+      plans: answer['plans'] ?? 0,
+      usage_events: answer['usage_events'] ?? 0,
+      usage_rollups: answer['usage_rollups'] ?? 0,
+      job_runs: answer['job_runs'] ?? 0,
+      alerts: answer['alerts'] ?? 0,
+      schema_migrations: answer['schema_migrations'] ?? 0,
+    };
+  }
 
   async function storedRows(owner: string): Promise<Stored[]> {
     const answer = await application.query(
