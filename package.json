@@ -13,6 +13,7 @@
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "pack:check": "node scripts/check-manifest-addresses.mjs",
     "test": "jest --selectProjects unit --passWithNoTests=false",
     "test:unit": "jest --selectProjects unit --passWithNoTests=false",
     "test:integration": "jest --selectProjects integration",
