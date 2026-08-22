@@ -1,5 +1,5 @@
 import type { OnModuleDestroy, OnModuleInit } from '@nestjs/common';
-import type { Job } from './job-runner';
+import type { Job, JobName } from './job-runner';
 
    
                  
@@ -52,6 +52,16 @@ export class JobScheduler implements OnModuleInit, OnModuleDestroy {
 
   register(job: ScheduledJob): void {
     this.jobs.push(job);
+  }
+
+     
+                                                         
+    
+                                                                                                 
+                                                     
+     
+  find(name: JobName): Job | undefined {
+    return this.jobs.find((scheduled) => scheduled.job.name === name)?.job;
   }
 
   get isRunning(): boolean {

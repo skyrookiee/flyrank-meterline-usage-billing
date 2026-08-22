@@ -1,6 +1,11 @@
-import type { DimensionUsage } from '../metering/usage-ledger';
-import type { UsageAggregate } from '../reporting/usage-report';
+import type { ReadLayer } from '../database/read-layer';
+import type { DimensionUsage, UsageLedger } from '../metering/usage-ledger';
+import type { PeriodBounds } from '../reporting/usage-report';
 import { summarise } from '../reporting/usage-report';
+import type { UsageAggregate } from '../reporting/usage-report';
+import { findSubscription } from '../quota/subscription';
+import type { Job } from './job-runner';
+import type { RollupStore } from './rollup-store';
 
    
                                 
@@ -9,6 +14,9 @@ import { summarise } from '../reporting/usage-report';
                                                                                                
                                                                                        
    
+
+                                                    
+export const ROLLUP_EVERY_MS = 300_000;
 
 export interface RollupRow {
   readonly dimension: string;
@@ -65,4 +73,78 @@ export function storedEquals(stored: readonly RollupRow[], aggregate: UsageAggre
     }
   }
   return true;
+}
+
+   
+                                                              
+  
+                                                                                                 
+                 
+   
+export async function currentPeriodOf(
+  reads: Pick<ReadLayer, 'list'>,
+  tenantId: string,
+): Promise<PeriodBounds | undefined> {
+  const subscription = await findSubscription(reads, tenantId);
+  if (subscription === undefined) {
+    return undefined;
+  }
+  return { start: subscription.periodStart, end: subscription.periodEnd };
+}
+
+   
+                  
+  
+                                                                                                 
+                                                                                               
+                                                                                               
+                                                      
+   
+export class UsageRollupJob implements Job {
+  readonly name = 'usage-rollup';
+
+  constructor(
+    private readonly store: Pick<RollupStore, 'coverage' | 'write'>,
+    private readonly ledger: Pick<UsageLedger, 'periodUsage'>,
+    private readonly currentPeriod: (tenantId: string) => Promise<PeriodBounds | undefined>,
+  ) {}
+
+     
+                                                
+    
+                                                                                                  
+                                                                                               
+                                                                                             
+     
+  async body(): Promise<void> {
+    for (const { tenantId, periods } of await this.store.coverage()) {
+      for (const period of await this.periodsOf(tenantId, periods)) {
+        const rows = await this.ledger.periodUsage(tenantId, period.start);
+        for (const row of materialisationOf(rows)) {
+          await this.store.write(tenantId, period, row);
+        }
+      }
+    }
+  }
+
+     
+                                           
+    
+                                                                                                
+                                                                                               
+           
+     
+  private async periodsOf(
+    tenantId: string,
+    held: readonly PeriodBounds[],
+  ): Promise<PeriodBounds[]> {
+    const current = await this.currentPeriod(tenantId);
+    if (current === undefined) {
+      return [...held];
+    }
+    if (held.some((period) => period.start.getTime() === current.start.getTime())) {
+      return [...held];
+    }
+    return [...held, current];
+  }
 }

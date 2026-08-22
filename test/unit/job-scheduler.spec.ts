@@ -33,6 +33,17 @@ function schedulerFor(runner: ReturnType<typeof executor>, reported: string[] = 
 }
 
 describe('the job scheduler', () => {
+  it('finds a registered job by its name, and nothing for a name it does not know', () => {
+    const scheduler = schedulerFor(executor());
+    scheduler.register({
+      job: { name: 'usage-rollup', body: () => Promise.resolve() },
+      everyMs: 60_000,
+    });
+
+    expect(scheduler.find('usage-rollup')?.name).toBe('usage-rollup');
+    expect(scheduler.find('subscription-reconciliation')).toBeUndefined();
+  });
+
   it('runs a job that is due', async () => {
     const runner = executor();
     const scheduler = schedulerFor(runner);
