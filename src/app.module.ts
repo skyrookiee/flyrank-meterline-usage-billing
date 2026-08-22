@@ -10,12 +10,22 @@ import { CLOCK, SYSTEM_CLOCK } from './clock';
 import type { Clock } from './clock';
 import type { ServiceConfiguration } from './config/configuration';
 import { SERVICE_CONFIGURATION } from './config/configuration';
+import {
+  JOB_BACKOFF_BASE_MS,
+  JOB_BACKOFF_CEILING_MS,
+  JOB_MAX_ATTEMPTS,
+} from './config/configuration';
 import { PlanCatalogue } from './costing/plan-catalogue';
 import { PlansController } from './costing/plans.controller';
 import { DatabaseClient } from './database/database-client';
 import { ErrorContractFilter } from './errors/error-contract.filter';
 import { HealthModule } from './health/health.module';
 import { RequestIdMiddleware } from './http/request-id.middleware';
+import { JobRecords } from './jobs/job-records';
+import { JobRunner } from './jobs/job-runner';
+import { JobScheduler, DEFAULT_TICK_MS } from './jobs/job-scheduler';
+import { writeLog } from './logging/logger';
+import { PostgresJobLock } from './jobs/postgres-job-lock';
 import { ReadLayer } from './database/read-layer';
 import { AccessTokenService } from './identity/access-token';
 import { AuthenticationGuard } from './identity/authentication.guard';
@@ -294,6 +304,37 @@ export class AppModule implements NestModule {
           provide: SubscriptionRead,
           inject: [ReadLayer],
           useFactory: (reads: ReadLayer) => new SubscriptionRead(reads),
+        },
+        {
+          provide: JobRecords,
+          inject: [DatabaseClient],
+          useFactory: (database: DatabaseClient) => new JobRecords(database),
+        },
+        {
+          provide: PostgresJobLock,
+          inject: [DatabaseClient],
+          useFactory: (database: DatabaseClient) => new PostgresJobLock(database),
+        },
+        {
+          provide: JobRunner,
+          inject: [JobRecords, PostgresJobLock],
+          useFactory: (records: JobRecords, lock: PostgresJobLock) =>
+            new JobRunner(records, lock, {
+              maxAttempts: JOB_MAX_ATTEMPTS,
+              backoffBaseMs: JOB_BACKOFF_BASE_MS,
+              backoffCeilingMs: JOB_BACKOFF_CEILING_MS,
+              wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+            }),
+        },
+        {
+          provide: JobScheduler,
+          inject: [JobRunner],
+          useFactory: (runner: JobRunner) =>
+            new JobScheduler(runner, {
+              tickMs: DEFAULT_TICK_MS,
+              wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+              report: (event, detail) => writeLog('info', event, detail),
+            }),
         },
         {
           provide: APP_GUARD,
