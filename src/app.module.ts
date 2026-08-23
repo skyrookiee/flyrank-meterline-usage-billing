@@ -27,6 +27,8 @@ import { JobScheduler, DEFAULT_TICK_MS } from './jobs/job-scheduler';
 import { jobDefinitions } from './jobs/registry';
 import { RollupStore } from './jobs/rollup-store';
 import { ReconciliationStore } from './jobs/reconciliation-store';
+import { OperatorListing } from './operations/operator-listing';
+import { OperatorController } from './operations/operator.controller';
 import { writeLog } from './logging/logger';
 import { PostgresJobLock } from './jobs/postgres-job-lock';
 import { ReadLayer } from './database/read-layer';
@@ -90,6 +92,7 @@ export class AppModule implements NestModule {
         CheckoutController,
         SubscriptionController,
         WebhookController,
+        OperatorController,
       ],
       providers: [
         { provide: SERVICE_CONFIGURATION, useValue: config },
@@ -333,6 +336,11 @@ export class AppModule implements NestModule {
           provide: RollupStore,
           inject: [DatabaseClient],
           useFactory: (database: DatabaseClient) => new RollupStore(database),
+        },
+        {
+          provide: OperatorListing,
+          inject: [DatabaseClient],
+          useFactory: (database: DatabaseClient) => new OperatorListing(database),
         },
         {
           provide: ReconciliationStore,
