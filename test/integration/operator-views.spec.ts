@@ -47,6 +47,16 @@ interface ReconciliationIssueBody {
   readonly detectedAt: string;
 }
 
+interface AlertBody {
+  readonly id: string;
+  readonly tenantId?: string;
+  readonly type: string;
+  readonly severity: string;
+  readonly message: string;
+  readonly status: string;
+  readonly createdAt: string;
+}
+
 describe("the operator's view", () => {
   let service: RunningService;
   let server: Server;
@@ -166,6 +176,44 @@ describe("the operator's view", () => {
     expect(items).toEqual([]);
   });
 
+  it('IT-RPT-05 answers an owner with the tenant own alerts and the system ones', async () => {
+    const tenantId = await createTenant('Alert Co');
+    const other = await createTenant('Other Alert Co');
+    await recordAlert(tenantId, 'reconciliation_mismatch', 'warning');
+    await recordAlert(other, 'reconciliation_mismatch', 'warning');
+    await recordAlert(null, 'job_failure', 'critical');
+
+    const response = await request(server)
+      .get('/v1/alerts')
+      .set('Authorization', `Bearer ${tokenFor('owner', tenantId)}`);
+
+    expect(response.status).toBe(200);
+    const items = (response.body as { readonly items: readonly AlertBody[] }).items;
+
+    expect(items).toHaveLength(2);
+    expect(items.filter((item) => item.tenantId === tenantId)).toHaveLength(1);
+    expect(items.filter((item) => item.tenantId === undefined)).toHaveLength(1);
+    expect(items.every((item) => item.tenantId !== other)).toBe(true);
+  });
+
+  it('IT-RPT-05 carries the alert type, the severity, the message and the status', async () => {
+    const tenantId = await createTenant('Alert Co');
+
+    await recordAlert(tenantId, 'reconciliation_mismatch', 'warning', 'the plan drifted');
+
+    const response = await request(server)
+      .get('/v1/alerts')
+      .set('Authorization', `Bearer ${tokenFor('owner', tenantId)}`);
+
+    const items = (response.body as { readonly items: readonly AlertBody[] }).items;
+
+    expect(items[0]?.type).toBe('reconciliation_mismatch');
+    expect(items[0]?.severity).toBe('warning');
+    expect(items[0]?.message).toBe('the plan drifted');
+    expect(items[0]?.status).toBe('open');
+    expect(items[0]?.createdAt).toBeDefined();
+  });
+
   it('IT-RPT-05 refuses a member of the tenant', async () => {
     const response = await request(server)
       .get('/v1/jobs')
@@ -232,6 +280,19 @@ describe("the operator's view", () => {
   async function countRuns(): Promise<number> {
     const answer = await application.query('SELECT count(*)::int AS count FROM job_runs');
     return Number(answer.rows[0]?.['count']);
+  }
+
+  async function recordAlert(
+    tenantId: string | null,
+    alertType: string,
+    severity: string,
+    message = 'the provider and the mirror disagree',
+  ): Promise<void> {
+    await application.query(
+      `INSERT INTO alerts (tenant_id, alert_type, severity, message)
+       VALUES ($1, $2, $3, $4)`,
+      [tenantId, alertType, severity, message],
+    );
   }
 });
 

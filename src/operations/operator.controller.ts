@@ -4,7 +4,7 @@ import { OwnerRoleGuard } from '../identity/owner-role.guard';
 import { principalOf } from '../identity/principal';
 import { pageSizeOf } from '../http/page-size';
 import { OperatorListing } from './operator-listing';
-import type { JobRunItem, ReconciliationIssueItem } from './operator-listing';
+import type { AlertItem, JobRunItem, ReconciliationIssueItem } from './operator-listing';
 
    
                          
@@ -36,6 +36,17 @@ export class OperatorController {
   ): Promise<{ readonly items: readonly ReconciliationIssueItem[] }> {
     return {
       items: await this.listing.issues(principalOf(request).tenantId, pageSizeOf(query['limit'])),
+    };
+  }
+
+                                                                             
+  @Get('alerts')
+  async alerts(
+    @Req() request: Request,
+    @Query() query: Record<string, unknown>,
+  ): Promise<{ readonly items: readonly AlertItem[] }> {
+    return {
+      items: await this.listing.alerts(principalOf(request).tenantId, pageSizeOf(query['limit'])),
     };
   }
 }

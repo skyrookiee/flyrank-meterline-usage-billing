@@ -63,6 +63,27 @@ export interface ReconciliationIssueItem {
   readonly detectedAt: string;
 }
 
+export const ALERT_COLUMNS = [
+  { name: 'id', kind: 'uuid' },
+  { name: 'tenant_id', kind: 'optional_text' },
+  { name: 'alert_type', kind: 'text' },
+  { name: 'severity', kind: 'text' },
+  { name: 'message', kind: 'text' },
+  { name: 'status', kind: 'text' },
+  { name: 'created_at', kind: 'timestamp' },
+] as const satisfies readonly ReadColumn[];
+
+export interface AlertItem {
+  readonly id: string;
+                                                             
+  readonly tenantId?: string;
+  readonly type: string;
+  readonly severity: string;
+  readonly message: string;
+  readonly status: string;
+  readonly createdAt: string;
+}
+
    
                                      
   
@@ -122,6 +143,35 @@ export class OperatorListing {
       toIssue,
     );
   }
+
+     
+                                                                           
+    
+                                                                                                
+                                                                                               
+                                                                
+     
+  async alerts(tenantId: string, size: number): Promise<AlertItem[]> {
+    return this.reads.listPage(
+      tenantId,
+      'alerts',
+      ALERT_COLUMNS,
+      { orderColumn: 'created_at', tieColumn: 'id', limit: size, includeUnowned: true },
+      toAlert,
+    );
+  }
+}
+
+function toAlert(values: ReadValues<typeof ALERT_COLUMNS>): AlertItem {
+  return {
+    id: values.id,
+    ...(values.tenant_id === null ? {} : { tenantId: values.tenant_id }),
+    type: values.alert_type,
+    severity: values.severity,
+    message: values.message,
+    status: values.status,
+    createdAt: values.created_at.toISOString(),
+  };
 }
 
 function toIssue(values: ReadValues<typeof ISSUE_COLUMNS>): ReconciliationIssueItem {
