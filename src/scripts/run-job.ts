@@ -11,8 +11,10 @@ import { JobRecords } from '../jobs/job-records';
 import { JobRunner } from '../jobs/job-runner';
 import { jobDefinitions } from '../jobs/registry';
 import { PostgresJobLock } from '../jobs/postgres-job-lock';
+import { ReconciliationStore } from '../jobs/reconciliation-store';
 import { RollupStore } from '../jobs/rollup-store';
 import { UsageLedger } from '../metering/usage-ledger';
+import { PaymentAdapter } from '../payments/payment-adapter';
 
    
                                                     
@@ -51,6 +53,8 @@ async function main(): Promise<number> {
       reads,
       new UsageLedger(client, reads, SYSTEM_CLOCK),
       new RollupStore(client),
+      new ReconciliationStore(client, reads),
+      new PaymentAdapter(config),
     );
     const definition = definitions.find((candidate) => candidate.job.name === name);
     if (definition === undefined) {

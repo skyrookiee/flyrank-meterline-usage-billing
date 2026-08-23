@@ -1,4 +1,6 @@
 import { join } from 'node:path';
+import { validateConfiguration } from '../../src/config/validate';
+import type { ServiceConfiguration } from '../../src/config/configuration';
 import { DatabaseClient } from '../../src/database/database-client';
 import { MigrationRunner } from '../../src/database/migration-runner';
 import { readMigrations } from '../../src/database/migrations';
@@ -6,16 +8,19 @@ import { ReadLayer } from '../../src/database/read-layer';
 import { compareViews, viewOfLocal } from '../../src/jobs/reconciliation';
 import type { ReconciliationDrift, SubscriptionView } from '../../src/jobs/reconciliation';
 import { ReconciliationStore } from '../../src/jobs/reconciliation-store';
+import { SubscriptionReconciliationJob } from '../../src/jobs/subscription-reconciliation';
+import { PaymentAdapter } from '../../src/payments/payment-adapter';
+import { PaymentDouble } from '../helpers/payment-double';
 import { startTestDatabase } from '../helpers/postgres';
 import type { TestDatabase } from '../helpers/postgres';
 
    
-                                                               
+                                                                             
   
-                                                                                                
+                                                                                              
                                                                                                   
-                                                                                                   
-                                   
+                                                                                               
+                                                                
    
 
 const projectRoot = join(__dirname, '..', '..');
@@ -50,11 +55,13 @@ interface MirrorRow {
   readonly providerSubscriptionId: string;
 }
 
-describe('the reconciliation store', () => {
+describe('the reconciliation', () => {
   let database: TestDatabase;
   let application: DatabaseClient;
   let reads: ReadLayer;
   let store: ReconciliationStore;
+  let provider: PaymentDouble;
+  let job: SubscriptionReconciliationJob;
   let tenants = 0;
 
   beforeAll(async () => {
@@ -68,9 +75,13 @@ describe('the reconciliation store', () => {
 
     reads = new ReadLayer(application);
     store = new ReconciliationStore(application, reads);
+    provider = new PaymentDouble();
+    provider.install();
+    job = new SubscriptionReconciliationJob(new PaymentAdapter(configurationOf()), store);
   }, 600_000);
 
   afterAll(async () => {
+    provider?.restore();
     await application?.close().catch(() => undefined);
     database?.stop();
   });
@@ -170,6 +181,104 @@ describe('the reconciliation store', () => {
 
     expect(await store.hasOpenIssue(owner)).toBe(true);
   });
+
+  it('IT-JOB-04 writes neither an issue nor an alert when the two views agree', async () => {
+    const owner = await tenant('Reconciliation Agreement');
+    const row = await subscriptionRow(owner);
+    provider.answerSubscriptionsWith([providerView(row)]);
+
+    await job.body();
+
+    expect(await issuesFor(owner)).toEqual([]);
+    expect(await alertsFor(owner)).toEqual([]);
+  });
+
+  it('IT-JOB-04 records one issue and one alert for a drift, and asks the provider once', async () => {
+    const owner = await tenant('Reconciliation Job Drift');
+    const row = await subscriptionRow(owner);
+    provider.answerSubscriptionsWith([providerView(row, { status: 'past_due' })]);
+    const before = provider.calls;
+
+    await job.body();
+
+    const issues = await issuesFor(owner);
+    const alerts = await alertsFor(owner);
+
+    expect(issues).toHaveLength(1);
+    expect(issues[0]?.issueType).toBe('status_mismatch');
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0]?.message).toContain('the status');
+
+    expect(provider.calls - before).toBe(1);
+    expect(provider.lastRequest?.method).toBe('GET');
+    expect(provider.lastRequest?.url).toContain('/v1/subscriptions');
+  });
+
+  it('IT-JOB-04 records no second issue and no second alert while the drift is open', async () => {
+    const owner = await tenant('Reconciliation Job Persistent');
+    const row = await subscriptionRow(owner);
+    provider.answerSubscriptionsWith([providerView(row, { status: 'past_due' })]);
+
+    await job.body();
+    await job.body();
+
+    expect(await issuesFor(owner)).toHaveLength(1);
+    expect(await alertsFor(owner)).toHaveLength(1);
+  });
+
+  it('IT-JOB-04 records an alert with no tenant for a subscription it cannot place', async () => {
+    provider.answerSubscriptionsWith([
+      {
+        id: 'sub_provider_only_0002',
+        customer: 'cus_provider_only_0002',
+        status: 'active',
+        current_period_start: Math.floor(PERIOD_START.getTime() / 1000),
+        current_period_end: Math.floor(PERIOD_END.getTime() / 1000),
+        canceled_at: null,
+        metadata: { plan_code: 'pro' },
+      },
+    ]);
+
+    await job.body();
+
+    const answer = await application.query(
+      `SELECT tenant_id, alert_type, severity, message FROM alerts
+       WHERE message LIKE '%sub_provider_only_0002%'`,
+    );
+
+    expect(answer.rows).toHaveLength(1);
+    expect(answer.rows[0]?.['tenant_id']).toBeNull();
+    expect(String(answer.rows[0]?.['message'])).toContain('sub_provider_only_0002');
+  });
+
+  it('IT-JOB-04 leaves the subscription row exactly as it was', async () => {
+    const owner = await tenant('Reconciliation Job No Repair');
+    const row = await subscriptionRow(owner);
+    provider.answerSubscriptionsWith([
+      providerView(row, { status: 'past_due', metadata: { plan_code: 'free' } }),
+    ]);
+
+    await job.body();
+
+    expect(await subscriptionRow(owner)).toEqual(row);
+  });
+
+                                                                  
+  function providerView(
+    row: MirrorRow,
+    overrides: Record<string, unknown> = {},
+  ): Record<string, unknown> {
+    return {
+      id: row.providerSubscriptionId,
+      customer: row.providerCustomerId,
+      status: 'active',
+      current_period_start: Math.floor(PERIOD_START.getTime() / 1000),
+      current_period_end: Math.floor(PERIOD_END.getTime() / 1000),
+      canceled_at: null,
+      metadata: { plan_code: row.planCode },
+      ...overrides,
+    };
+  }
 
                                                                          
   async function driftFor(
@@ -294,3 +403,28 @@ describe('the reconciliation store', () => {
     return id;
   }
 });
+
+                                                                   
+function configurationOf(): ServiceConfiguration {
+  const environment: NodeJS.ProcessEnv = {
+    JWT_SECRET: 'meterline-test-signing-secret-value-0001',
+    DATABASE_URL: 'postgresql://meterline:a-password@127.0.0.1:5432/meterline',
+    DATABASE_STATEMENT_TIMEOUT_MS: '15000',
+    MIGRATIONS_DIR: MIGRATIONS,
+    STRIPE_PROTOCOL: 'http',
+    STRIPE_HOST: 'localhost',
+    STRIPE_PORT: '9100',
+    STRIPE_SECRET_KEY: 'meterline-test-payment-key-value-0001',
+    STRIPE_WEBHOOK_SECRET: 'meterline-test-webhook-secret-value-0001',
+    STRIPE_PLAN_PRICE_ID_PRO: 'price_local_plan_pro',
+    PUBLIC_BASE_URL: 'http://localhost:3200',
+  };
+
+  const result = validateConfiguration(environment);
+  if (!result.ok) {
+    throw new Error(
+      `the configuration was refused: ${result.problems.map((problem) => problem.variable).join(', ')}`,
+    );
+  }
+  return result.config;
+}

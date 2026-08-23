@@ -26,6 +26,7 @@ import { JobRunner } from './jobs/job-runner';
 import { JobScheduler, DEFAULT_TICK_MS } from './jobs/job-scheduler';
 import { jobDefinitions } from './jobs/registry';
 import { RollupStore } from './jobs/rollup-store';
+import { ReconciliationStore } from './jobs/reconciliation-store';
 import { writeLog } from './logging/logger';
 import { PostgresJobLock } from './jobs/postgres-job-lock';
 import { ReadLayer } from './database/read-layer';
@@ -334,20 +335,41 @@ export class AppModule implements NestModule {
           useFactory: (database: DatabaseClient) => new RollupStore(database),
         },
         {
+          provide: ReconciliationStore,
+          inject: [DatabaseClient, ReadLayer],
+          useFactory: (database: DatabaseClient, reads: ReadLayer) =>
+            new ReconciliationStore(database, reads),
+        },
+        {
           provide: JobScheduler,
-          inject: [JobRunner, ReadLayer, UsageLedger, RollupStore],
+          inject: [
+            JobRunner,
+            ReadLayer,
+            UsageLedger,
+            RollupStore,
+            ReconciliationStore,
+            PaymentAdapter,
+          ],
           useFactory: (
             runner: JobRunner,
             reads: ReadLayer,
             ledger: UsageLedger,
             store: RollupStore,
+            reconciliation: ReconciliationStore,
+            payments: PaymentAdapter,
           ) => {
             const scheduler = new JobScheduler(runner, {
               tickMs: DEFAULT_TICK_MS,
               wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
               report: (event, detail) => writeLog('info', event, detail),
             });
-            for (const definition of jobDefinitions(reads, ledger, store)) {
+            for (const definition of jobDefinitions(
+              reads,
+              ledger,
+              store,
+              reconciliation,
+              payments,
+            )) {
               scheduler.register(definition);
             }
             return scheduler;
