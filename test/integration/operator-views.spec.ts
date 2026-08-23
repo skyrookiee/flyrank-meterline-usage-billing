@@ -33,19 +33,18 @@ interface JobRunBody {
   readonly status: string;
   readonly attempt: number;
   readonly startedAt: string;
-  readonly finishedAt?: string;
-  readonly errorCode?: string;
-  readonly errorMessage?: string;
+  readonly finishedAt: string | null;
+  readonly errorCode: string | null;
 }
 
 interface ReconciliationIssueBody {
   readonly id: string;
+  readonly tenantId: string;
   readonly issueType: string;
   readonly expectedState: Record<string, unknown>;
   readonly actualState: Record<string, unknown>;
   readonly status: string;
   readonly detectedAt: string;
-  readonly resolvedAt?: string;
 }
 
 describe("the operator's view", () => {
@@ -114,7 +113,6 @@ describe("the operator's view", () => {
     expect(items[0]?.status).toBe('failed');
     expect(items[0]?.attempt).toBe(2);
     expect(items[0]?.errorCode).toBe('job_failed');
-    expect(items[0]?.errorMessage).toBe('the provider is down');
     expect(items[0]?.finishedAt).toBeDefined();
   });
 
@@ -149,7 +147,7 @@ describe("the operator's view", () => {
     expect(items).toHaveLength(1);
     expect(items[0]?.issueType).toBe('status_mismatch');
     expect(items[0]?.status).toBe('open');
-    expect(items[0]?.resolvedAt).toBeUndefined();
+    expect(items[0]?.tenantId).toBe(tenantId);
     expect(items[0]?.expectedState).toEqual({ status: 'active' });
     expect(items[0]?.actualState).toEqual({ status: 'past_due' });
   });

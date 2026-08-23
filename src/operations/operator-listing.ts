@@ -31,7 +31,6 @@ export const RUN_COLUMNS = [
   { name: 'started_at', kind: 'timestamp' },
   { name: 'finished_at', kind: 'optional_timestamp' },
   { name: 'error_code', kind: 'optional_text' },
-  { name: 'error_message', kind: 'optional_text' },
 ] as const satisfies readonly ReadColumn[];
 
 export interface JobRunItem {
@@ -40,29 +39,28 @@ export interface JobRunItem {
   readonly status: string;
   readonly attempt: number;
   readonly startedAt: string;
-  readonly finishedAt: string | undefined;
-  readonly errorCode: string | undefined;
-  readonly errorMessage: string | undefined;
+  readonly finishedAt: string | null;
+  readonly errorCode: string | null;
 }
 
 export const ISSUE_COLUMNS = [
   { name: 'id', kind: 'uuid' },
+  { name: 'tenant_id', kind: 'uuid' },
   { name: 'issue_type', kind: 'text' },
   { name: 'expected_state', kind: 'json' },
   { name: 'actual_state', kind: 'json' },
   { name: 'status', kind: 'text' },
   { name: 'detected_at', kind: 'timestamp' },
-  { name: 'resolved_at', kind: 'optional_timestamp' },
 ] as const satisfies readonly ReadColumn[];
 
 export interface ReconciliationIssueItem {
   readonly id: string;
+  readonly tenantId: string;
   readonly issueType: string;
   readonly expectedState: Record<string, unknown>;
   readonly actualState: Record<string, unknown>;
   readonly status: string;
   readonly detectedAt: string;
-  readonly resolvedAt: string | undefined;
 }
 
    
@@ -103,9 +101,8 @@ export class OperatorListing {
         status: values.status,
         attempt: values.attempt,
         startedAt: values.started_at.toISOString(),
-        finishedAt: values.finished_at?.toISOString(),
-        errorCode: values.error_code ?? undefined,
-        errorMessage: values.error_message ?? undefined,
+        finishedAt: values.finished_at?.toISOString() ?? null,
+        errorCode: values.error_code,
       })),
     );
   }
@@ -130,11 +127,11 @@ export class OperatorListing {
 function toIssue(values: ReadValues<typeof ISSUE_COLUMNS>): ReconciliationIssueItem {
   return {
     id: values.id,
+    tenantId: values.tenant_id,
     issueType: values.issue_type,
     expectedState: values.expected_state,
     actualState: values.actual_state,
     status: values.status,
     detectedAt: values.detected_at.toISOString(),
-    resolvedAt: values.resolved_at?.toISOString(),
   };
 }
