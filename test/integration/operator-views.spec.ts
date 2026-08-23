@@ -38,11 +38,22 @@ interface JobRunBody {
   readonly errorMessage?: string;
 }
 
+interface ReconciliationIssueBody {
+  readonly id: string;
+  readonly issueType: string;
+  readonly expectedState: Record<string, unknown>;
+  readonly actualState: Record<string, unknown>;
+  readonly status: string;
+  readonly detectedAt: string;
+  readonly resolvedAt?: string;
+}
+
 describe("the operator's view", () => {
   let service: RunningService;
   let server: Server;
   let database: TestDatabase;
   let application: DatabaseClient;
+  let tenants = 0;
 
   beforeAll(async () => {
     database = startTestDatabase();
@@ -124,6 +135,39 @@ describe("the operator's view", () => {
     expect(items.length).toBe(before + 2);
   });
 
+  it('IT-RPT-05 answers an owner with the tenant own discrepancies', async () => {
+    const tenantId = await createTenant('Drift Co');
+    await recordIssue(tenantId, 'status_mismatch', 'open');
+
+    const response = await request(server)
+      .get('/v1/reconciliation')
+      .set('Authorization', `Bearer ${tokenFor('owner', tenantId)}`);
+
+    expect(response.status).toBe(200);
+    const items = (response.body as { readonly items: readonly ReconciliationIssueBody[] }).items;
+
+    expect(items).toHaveLength(1);
+    expect(items[0]?.issueType).toBe('status_mismatch');
+    expect(items[0]?.status).toBe('open');
+    expect(items[0]?.resolvedAt).toBeUndefined();
+    expect(items[0]?.expectedState).toEqual({ status: 'active' });
+    expect(items[0]?.actualState).toEqual({ status: 'past_due' });
+  });
+
+  it('IT-RPT-05 returns no other tenant discrepancy', async () => {
+    const tenantId = await createTenant('Drift Co');
+    const other = await createTenant('Other Drift Co');
+    await recordIssue(other, 'plan_mismatch', 'open');
+
+    const response = await request(server)
+      .get('/v1/reconciliation')
+      .set('Authorization', `Bearer ${tokenFor('owner', tenantId)}`);
+
+    const items = (response.body as { readonly items: readonly ReconciliationIssueBody[] }).items;
+
+    expect(items).toEqual([]);
+  });
+
   it('IT-RPT-05 refuses a member of the tenant', async () => {
     const response = await request(server)
       .get('/v1/jobs')
@@ -169,6 +213,24 @@ describe("the operator's view", () => {
     );
   }
 
+                                                                     
+  async function createTenant(name: string): Promise<string> {
+    tenants += 1;
+    const created = await application.query(
+      "INSERT INTO tenants (name, slug, status) VALUES ($1, $2, 'active') RETURNING id",
+      [name, `operator-${tenants}`],
+    );
+    return String(created.rows[0]?.['id']);
+  }
+
+  async function recordIssue(tenantId: string, issueType: string, status: string): Promise<void> {
+    await application.query(
+      `INSERT INTO reconciliation_issues (tenant_id, issue_type, expected_state, actual_state, status)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [tenantId, issueType, { status: 'active' }, { status: 'past_due' }, status],
+    );
+  }
+
   async function countRuns(): Promise<number> {
     const answer = await application.query('SELECT count(*)::int AS count FROM job_runs');
     return Number(answer.rows[0]?.['count']);
@@ -176,10 +238,13 @@ describe("the operator's view", () => {
 });
 
                                                                         
-function tokenFor(role: 'owner' | 'member'): string {
+function tokenFor(
+  role: 'owner' | 'member',
+  tenantId = '22222222-2222-4222-8222-222222222222',
+): string {
   const issued = new AccessTokenService(SIGNING_SECRET, LIFETIME, { now: () => new Date() }).issue(
     '11111111-1111-4111-8111-111111111111',
-    '22222222-2222-4222-8222-222222222222',
+    tenantId,
     role,
   );
   return issued.token;

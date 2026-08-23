@@ -339,8 +339,9 @@ export class AppModule implements NestModule {
         },
         {
           provide: OperatorListing,
-          inject: [DatabaseClient],
-          useFactory: (database: DatabaseClient) => new OperatorListing(database),
+          inject: [DatabaseClient, ReadLayer],
+          useFactory: (database: DatabaseClient, reads: ReadLayer) =>
+            new OperatorListing(database, reads),
         },
         {
           provide: ReconciliationStore,

@@ -1,6 +1,7 @@
 import type { DatabaseClient } from '../database/database-client';
+import type { ReadLayer } from '../database/read-layer';
 import { mapRow } from '../database/row-mapper';
-import type { ReadColumn } from '../database/row-mapper';
+import type { ReadColumn, ReadValues } from '../database/row-mapper';
 import { JOB_NAMES } from '../jobs/job-runner';
 
    
@@ -44,6 +45,26 @@ export interface JobRunItem {
   readonly errorMessage: string | undefined;
 }
 
+export const ISSUE_COLUMNS = [
+  { name: 'id', kind: 'uuid' },
+  { name: 'issue_type', kind: 'text' },
+  { name: 'expected_state', kind: 'json' },
+  { name: 'actual_state', kind: 'json' },
+  { name: 'status', kind: 'text' },
+  { name: 'detected_at', kind: 'timestamp' },
+  { name: 'resolved_at', kind: 'optional_timestamp' },
+] as const satisfies readonly ReadColumn[];
+
+export interface ReconciliationIssueItem {
+  readonly id: string;
+  readonly issueType: string;
+  readonly expectedState: Record<string, unknown>;
+  readonly actualState: Record<string, unknown>;
+  readonly status: string;
+  readonly detectedAt: string;
+  readonly resolvedAt: string | undefined;
+}
+
    
                                      
   
@@ -60,7 +81,10 @@ const RUNS_STATEMENT = `
 `;
 
 export class OperatorListing {
-  constructor(private readonly database: DatabaseClient) {}
+  constructor(
+    private readonly database: DatabaseClient,
+    private readonly reads: ReadLayer,
+  ) {}
 
      
                                      
@@ -85,4 +109,32 @@ export class OperatorListing {
       })),
     );
   }
+
+     
+                                                  
+    
+                                                                                              
+                                                                                               
+     
+  async issues(tenantId: string, size: number): Promise<ReconciliationIssueItem[]> {
+    return this.reads.listPage(
+      tenantId,
+      'reconciliation_issues',
+      ISSUE_COLUMNS,
+      { orderColumn: 'detected_at', tieColumn: 'id', limit: size },
+      toIssue,
+    );
+  }
+}
+
+function toIssue(values: ReadValues<typeof ISSUE_COLUMNS>): ReconciliationIssueItem {
+  return {
+    id: values.id,
+    issueType: values.issue_type,
+    expectedState: values.expected_state,
+    actualState: values.actual_state,
+    status: values.status,
+    detectedAt: values.detected_at.toISOString(),
+    resolvedAt: values.resolved_at?.toISOString(),
+  };
 }

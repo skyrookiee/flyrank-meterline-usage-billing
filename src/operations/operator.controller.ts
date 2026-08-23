@@ -1,8 +1,10 @@
-import { Controller, Get, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Query, Req, UseGuards } from '@nestjs/common';
+import type { Request } from 'express';
 import { OwnerRoleGuard } from '../identity/owner-role.guard';
+import { principalOf } from '../identity/principal';
 import { pageSizeOf } from '../http/page-size';
 import { OperatorListing } from './operator-listing';
-import type { JobRunItem } from './operator-listing';
+import type { JobRunItem, ReconciliationIssueItem } from './operator-listing';
 
    
                          
@@ -24,5 +26,16 @@ export class OperatorController {
     @Query() query: Record<string, unknown>,
   ): Promise<{ readonly items: readonly JobRunItem[] }> {
     return { items: await this.listing.jobRuns(pageSizeOf(query['limit'])) };
+  }
+
+                                                              
+  @Get('reconciliation')
+  async reconciliation(
+    @Req() request: Request,
+    @Query() query: Record<string, unknown>,
+  ): Promise<{ readonly items: readonly ReconciliationIssueItem[] }> {
+    return {
+      items: await this.listing.issues(principalOf(request).tenantId, pageSizeOf(query['limit'])),
+    };
   }
 }
