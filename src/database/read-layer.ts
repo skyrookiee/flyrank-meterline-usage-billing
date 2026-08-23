@@ -64,6 +64,14 @@ export interface PageBoundary {
   readonly after?: { readonly order: unknown; readonly tie: unknown };
                                          
   readonly limit: number;
+     
+                                                           
+    
+                                                                                                  
+                                                                                                    
+                                                                                           
+     
+  readonly includeUnowned?: boolean;
 }
 
                                                           
@@ -147,10 +155,12 @@ export class ReadLayer {
     const order = plainName(page.orderColumn);
     const tie = plainName(page.tieColumn);
     const after = page.after;
+    const scope =
+      page.includeUnowned === true ? '(tenant_id = $1 OR tenant_id IS NULL)' : 'tenant_id = $1';
 
     return {
       text: [
-        `SELECT ${selectList(columns)} FROM ${table} WHERE tenant_id = $1`,
+        `SELECT ${selectList(columns)} FROM ${table} WHERE ${scope}`,
         ...(after === undefined ? [] : [`AND (${order}, ${tie}) < ($2, $3)`]),
         `ORDER BY ${order} DESC, ${tie} DESC`,
         `LIMIT $${after === undefined ? 2 : 4}`,

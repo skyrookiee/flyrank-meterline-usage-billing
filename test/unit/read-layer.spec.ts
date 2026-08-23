@@ -60,6 +60,33 @@ describe('the read layer', () => {
     expect(statement.values).toEqual([TENANT]);
   });
 
+  it('reads the rows that name no tenant when the page asks for them', () => {
+    const reads = layer();
+
+    const statement = reads.buildPageStatement(TENANT, 'alerts', COLUMNS, {
+      orderColumn: 'created_at',
+      tieColumn: 'id',
+      limit: 10,
+      includeUnowned: true,
+    });
+
+    expect(statement.text).toContain('WHERE (tenant_id = $1 OR tenant_id IS NULL)');
+    expect(statement.values).toEqual([TENANT, 10]);
+  });
+
+  it('reads only the tenant rows when the page does not ask for the unowned ones', () => {
+    const reads = layer();
+
+    const statement = reads.buildPageStatement(TENANT, 'alerts', COLUMNS, {
+      orderColumn: 'created_at',
+      tieColumn: 'id',
+      limit: 10,
+    });
+
+    expect(statement.text).toContain('WHERE tenant_id = $1');
+    expect(statement.text).not.toContain('IS NULL');
+  });
+
   it('carries no tenant on the catalogue read, and on no other read', () => {
     const reads = layer();
 
