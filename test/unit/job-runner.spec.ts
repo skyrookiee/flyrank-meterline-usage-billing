@@ -99,6 +99,11 @@ function failingJob(name: JobName, failures: number): Job & { attempts: number }
   };
 }
 
+                                                              
+function settle(): Promise<void> {
+  return new Promise((resolve) => setImmediate(resolve));
+}
+
 function runner(
   recorded: Recorded,
   lock: JobLock,
@@ -287,6 +292,53 @@ describe('the job runner', () => {
 
     expect(lock.released).toBe(1);
     expect(lock.held).toBe(false);
+  });
+
+  it('UT-JOB-05 opens one run record and answers its identifier', async () => {
+    const recorded = recorder();
+    const lock = new TestLock();
+    const job = failingJob(JOB_NAMES[0], 0);
+
+    const id = await runner(recorded, lock).start(job);
+    await settle();
+
+    expect(id).toBe('run-1');
+    expect(recorded.runs).toHaveLength(1);
+    expect(recorded.runs[0]?.attempt).toBe(1);
+    expect(recorded.runs[0]?.status).toBe('succeeded');
+    expect(job.attempts).toBe(1);
+  });
+
+  it('UT-JOB-05 does not wait for the job to finish before it answers', async () => {
+    const recorded = recorder();
+    const lock = new TestLock();
+    const job = failingJob(JOB_NAMES[0], 0);
+    let finished = false;
+
+    const id = await runner(recorded, lock).start(job);
+    const answeredBefore = !finished;
+
+    await settle();
+    finished = true;
+
+    expect(answeredBefore).toBe(true);
+    expect(id).toBe('run-1');
+  });
+
+  it('UT-JOB-05 closes the record it opened when the lock is already held', async () => {
+    const recorded = recorder();
+    const lock = new TestLock();
+    lock.held = true;
+    const job = failingJob(JOB_NAMES[0], 0);
+
+    const id = await runner(recorded, lock).start(job);
+    await settle();
+
+    expect(id).toBe('run-1');
+    expect(job.attempts).toBe(0);
+    expect(recorded.runs).toHaveLength(1);
+    expect(recorded.runs[0]?.status).toBe('failed');
+    expect(recorded.runs[0]?.errorCode).toBe('job_locked');
   });
 
   it('accepts only the two job names this sprint defines', async () => {

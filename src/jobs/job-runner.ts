@@ -135,14 +135,71 @@ export class JobRunner {
                                                                  
      
   async execute(job: Job): Promise<JobOutcome> {
+    this.assertKnown(job);
+
+    const outcome = await this.lock.withLock(job.name, () => this.attempt(job));
+    return outcome ?? 'skipped';
+  }
+
+     
+                                                                                          
+    
+                                                                                                 
+                                                                                           
+                                                         
+    
+                                                                                                
+                                                                                                
+                   
+     
+  async start(job: Job): Promise<string> {
+    this.assertKnown(job);
+
+    const recordId = await this.recorder.open({
+      jobName: job.name,
+      attempt: 1,
+      startedAt: new Date(),
+    });
+
+    void this.continue(job, recordId).catch(() => undefined);
+
+    return recordId;
+  }
+
+     
+                                                                                        
+    
+                                                                                           
+                                                    
+     
+  private async continue(job: Job, recordId: string): Promise<void> {
+    try {
+      const outcome = await this.lock.withLock(job.name, () => this.attempt(job, recordId));
+      if (outcome === undefined) {
+        await this.recorder.finish(recordId, {
+          status: 'failed',
+          finishedAt: new Date(),
+          errorCode: 'job_locked',
+          errorMessage: 'The job was already running.',
+        });
+      }
+    } catch {
+      await this.recorder.finish(recordId, {
+        status: 'failed',
+        finishedAt: new Date(),
+        errorCode: 'job_failed',
+        errorMessage: 'The job could not be run.',
+      });
+    }
+  }
+
+                                                            
+  private assertKnown(job: Job): void {
     if (!JOB_NAMES.includes(job.name)) {
       throw new Error(
         `The runner accepts only ${JOB_NAMES.join(' and ')}, and was asked for ${job.name}.`,
       );
     }
-
-    const outcome = await this.lock.withLock(job.name, () => this.attempt(job));
-    return outcome ?? 'skipped';
   }
 
      
@@ -152,16 +209,15 @@ export class JobRunner {
                                                                                              
                  
      
-  private async attempt(job: Job): Promise<JobOutcome> {
+  private async attempt(job: Job, opened?: string): Promise<JobOutcome> {
     let lastFailure: { code: string; message: string } | undefined;
+    let first = opened;
 
     for (let attempt = 1; attempt <= this.options.maxAttempts; attempt += 1) {
       const startedAt = new Date();
-      const recordId = await this.recorder.open({
-        jobName: job.name,
-        attempt,
-        startedAt,
-      });
+      const recordId =
+        first ?? (await this.recorder.open({ jobName: job.name, attempt, startedAt }));
+      first = undefined;
 
       try {
         await job.body();
