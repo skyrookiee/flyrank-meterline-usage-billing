@@ -131,7 +131,7 @@ describe('a failing job beside the running service', () => {
     });
 
     const alerts = await service.database.query(
-      "SELECT alert_type, severity, message FROM alerts WHERE alert_type = 'job_failure' ORDER BY created_at DESC LIMIT 1",
+      "SELECT alert_type, severity, message FROM alerts WHERE alert_type = 'job_failure' AND message LIKE '%usage-rollup%' ORDER BY created_at DESC LIMIT 1",
     );
 
     expect(alerts.rows).toHaveLength(1);
