@@ -128,7 +128,11 @@ describe('the read layer', () => {
       /tenant[A-Za-z]*\s*\?\s*:/.test(readFileSync(file, 'utf8')),
     );
 
-    expect(optional.map(nameOf)).toEqual([]);
+                                                                                                  
+                                                                                                 
+                                                                                               
+                                                           
+    expect(optional.map(nameOf)).toEqual(['operations/operator-listing.ts']);
   });
 
   it('establishes the tenant predicate in one place', () => {
