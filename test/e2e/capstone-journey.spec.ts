@@ -256,11 +256,11 @@ describe('the capstone journey, end to end', () => {
     database?.stop();
   });
 
-  it('E2E-RPT-05 shows the report as the sum of the events beside it', async () => {
+  it('E2E-RPT-05 shows the rollup and the report agree', async () => {
                                                                                  
     expect(await storeCounts(application)).toEqual(emptyStore());
 
-    const journey = await playJourney(server, payment);
+    const journey = await playJourney(server, application, payment);
 
     expect(journey.registration.status).toBe(201);
     expect(journey.registration.body.user.role).toBe('owner');
@@ -354,15 +354,42 @@ describe('the capstone journey, end to end', () => {
       PRO_BUDGET - journey.recomputedCost,
     );
 
-                                                                                         
+    expect(journey.trigger.status).toBe(202);
+    expect(journey.trigger.body.jobName).toBe('usage-rollup');
+    expect(journey.trigger.body.runId).toBeTruthy();
+
+    expect(journey.run.id).toBe(journey.trigger.body.runId);
+    expect(journey.run.jobName).toBe('usage-rollup');
+    expect(journey.run.status).toBe('succeeded');
+    expect(journey.run.finishedAt).not.toBeNull();
+    expect(journey.run.errorCode).toBeNull();
+
+                                                                                              
+                                    
+    expect(journey.reportAfterRollup.period).toEqual(journey.report.body.period);
+    expect(journey.reportAfterRollup.plan).toEqual(journey.report.body.plan);
+    expect(journey.reportAfterRollup.dimensions).toEqual(journey.report.body.dimensions);
+    expect(journey.reportAfterRollup.totalCostNano).toBe(journey.report.body.totalCostNano);
+    expect(journey.reportAfterRollup.aiCostBudget).toEqual(journey.report.body.aiCostBudget);
+
+    expect(journey.rollupRows).toHaveLength(2);
+    const apiRollup = journey.rollupRows.find((row) => row.usage_dimension === 'api_call');
+    const tokenRollup = journey.rollupRows.find((row) => row.usage_dimension === 'ai_token');
+    expect(apiRollup?.quantity).toBe(journey.report.body.dimensions.apiCall.used);
+    expect(apiRollup?.cost_nano).toBe(journey.report.body.dimensions.apiCall.costNano);
+    expect(tokenRollup?.quantity).toBe(journey.report.body.dimensions.aiToken.used);
+    expect(tokenRollup?.cost_nano).toBe(journey.report.body.dimensions.aiToken.costNano);
+
+                                                                                                 
+                                                                  
     expect(await storeCounts(application)).toEqual({
       tenants: 1,
       users: 1,
       subscriptions: 1,
       usage_events: 2,
-      usage_rollups: 0,
+      usage_rollups: 2,
       provider_events: 1,
-      job_runs: 0,
+      job_runs: 1,
       reconciliation_issues: 0,
       alerts: 0,
     });
@@ -399,6 +426,33 @@ interface Journey {
   readonly subscriptionId: string;
   readonly report: { readonly status: number; readonly body: ReportBody };
   readonly eventPage: { readonly status: number; readonly body: EventPage };
+                              
+  readonly trigger: { readonly status: number; readonly body: TriggerBody };
+  readonly run: JobRunItem;
+                                         
+  readonly reportAfterRollup: ReportBody;
+  readonly rollupRows: readonly RollupRow[];
+}
+
+interface TriggerBody {
+  readonly runId: string;
+  readonly jobName: string;
+}
+
+interface JobRunItem {
+  readonly id: string;
+  readonly jobName: string;
+  readonly status: string;
+  readonly attempt: number;
+  readonly startedAt: string;
+  readonly finishedAt: string | null;
+  readonly errorCode: string | null;
+}
+
+interface RollupRow {
+  readonly usage_dimension: string;
+  readonly quantity: number;
+  readonly cost_nano: number;
 }
 
 interface EventPage {
@@ -429,15 +483,19 @@ interface CheckoutBody {
                                                                                                  
             
    
-async function playJourney(server: Server, payment: PaymentDouble): Promise<Journey> {
-  const run = Math.random().toString(36).slice(2, 8);
-  const customer = `cus_capstone_${run}`;
-  const subscription = `sub_capstone_${run}`;
+async function playJourney(
+  server: Server,
+  store: DatabaseClient,
+  payment: PaymentDouble,
+): Promise<Journey> {
+  const suffix = Math.random().toString(36).slice(2, 8);
+  const customer = `cus_capstone_${suffix}`;
+  const subscription = `sub_capstone_${suffix}`;
 
   const registration = await request(server)
     .post('/v1/auth/register')
     .send({
-      email: `capstone-${run}-${Date.now()}@example.com`,
+      email: `capstone-${suffix}-${Date.now()}@example.com`,
       password: PASSWORD,
       tenantName: 'Capstone Co',
     });
@@ -477,8 +535,8 @@ async function playJourney(server: Server, payment: PaymentDouble): Promise<Jour
     OUTPUT_TOKENS * pricing.outputTokenNano;
 
   payment.answerSessionWith({
-    id: `cs_capstone_${run}`,
-    url: `https://checkout.meterline.local/session/cs_capstone_${run}`,
+    id: `cs_capstone_${suffix}`,
+    url: `https://checkout.meterline.local/session/cs_capstone_${suffix}`,
     customer,
   });
   const checkout = await request(server)
@@ -495,7 +553,7 @@ async function playJourney(server: Server, payment: PaymentDouble): Promise<Jour
     server,
     completionEvent(
       session.tenant.id,
-      `evt_capstone_${run}`,
+      `evt_capstone_${suffix}`,
       customer,
       subscription,
       beforeUpgrade.currentPeriodStart,
@@ -515,6 +573,20 @@ async function playJourney(server: Server, payment: PaymentDouble): Promise<Jour
     .get('/v1/usage/events?limit=100')
     .set('Authorization', `Bearer ${token}`);
 
+  const trigger = await request(server)
+    .post('/v1/jobs/usage-rollup/run')
+    .set('Authorization', `Bearer ${token}`);
+  const triggered = trigger.body as TriggerBody;
+  const finishedRun = await waitForRun(server, token, triggered.runId);
+
+  const reportAfterRollup = (
+    await request(server).get('/v1/usage').set('Authorization', `Bearer ${token}`)
+  ).body as ReportBody;
+  const rollups = await store.query(
+    'SELECT usage_dimension, quantity, cost_nano FROM usage_rollups WHERE tenant_id = $1 ORDER BY usage_dimension',
+    [session.tenant.id],
+  );
+
   return {
     registration: { status: registration.status, body: session },
     tenantId: session.tenant.id,
@@ -532,7 +604,30 @@ async function playJourney(server: Server, payment: PaymentDouble): Promise<Jour
     subscriptionId: subscription,
     report: { status: report.status, body: report.body as ReportBody },
     eventPage: { status: eventPage.status, body: eventPage.body as EventPage },
+    trigger: { status: trigger.status, body: triggered },
+    run: finishedRun,
+    reportAfterRollup,
+    rollupRows: rollups.rows as unknown as RollupRow[],
   };
+}
+
+   
+                                                          
+  
+                                                                                               
+                                                  
+   
+async function waitForRun(server: Server, token: string, runId: string): Promise<JobRunItem> {
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    const listing = await request(server).get('/v1/jobs').set('Authorization', `Bearer ${token}`);
+    const runs = (listing.body as { readonly items: readonly JobRunItem[] }).items;
+    const run = runs.find((item) => item.id === runId);
+    if (run !== undefined && run.finishedAt !== null) {
+      return run;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error(`the run ${runId} did not finish.`);
 }
 
                                                                           
