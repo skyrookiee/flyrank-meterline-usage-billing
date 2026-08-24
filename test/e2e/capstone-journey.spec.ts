@@ -256,7 +256,7 @@ describe('the capstone journey, end to end', () => {
     database?.stop();
   });
 
-  it('E2E-RPT-05 turns a drift into one issue and one alert', async () => {
+  it('E2E-RPT-05 shows a second reconciliation adds nothing', async () => {
                                                                                  
     expect(await storeCounts(application)).toEqual(emptyStore());
 
@@ -405,6 +405,17 @@ describe('the capstone journey, end to end', () => {
                                                                        
     expect(journey.subscriptionAfter).toBe(journey.subscriptionBefore);
 
+                                                                     
+    expect(journey.secondTrigger.status).toBe(202);
+    expect(journey.secondRun.id).toBe(journey.secondTrigger.body.runId);
+    expect(journey.secondRun.status).toBe('succeeded');
+
+    expect(journey.issuesAfterSecondRun.items).toHaveLength(1);
+    expect(journey.issuesAfterSecondRun.items[0]?.id).toBe(journey.issues.body.items[0]?.id);
+    expect(journey.issuesAfterSecondRun.items[0]?.status).toBe('open');
+    expect(journey.alertsAfterSecondRun.items).toHaveLength(1);
+    expect(journey.alertsAfterSecondRun.items[0]?.id).toBe(journey.alerts.body.items[0]?.id);
+
                                                                                                  
                                                                                               
                               
@@ -415,7 +426,7 @@ describe('the capstone journey, end to end', () => {
       usage_events: 2,
       usage_rollups: 2,
       provider_events: 1,
-      job_runs: 2,
+      job_runs: 3,
       reconciliation_issues: 1,
       alerts: 1,
     });
@@ -473,6 +484,14 @@ interface Journey {
                                                                      
   readonly subscriptionBefore: string;
   readonly subscriptionAfter: string;
+                                             
+  readonly secondTrigger: { readonly status: number; readonly body: TriggerBody };
+                                                           
+  readonly secondRun: JobRunItem;
+                                                                  
+  readonly issuesAfterSecondRun: { readonly items: readonly IssueItem[] };
+                                                           
+  readonly alertsAfterSecondRun: { readonly items: readonly AlertItem[] };
 }
 
 interface IssueItem {
@@ -677,6 +696,20 @@ async function playJourney(
   const alerts = await request(server).get('/v1/alerts').set('Authorization', `Bearer ${token}`);
   const subscriptionAfter = await subscriptionRow(store, session.tenant.id);
 
+                                                                                                 
+  const secondTrigger = await request(server)
+    .post('/v1/jobs/subscription-reconciliation/run')
+    .set('Authorization', `Bearer ${token}`);
+  const secondStarted = secondTrigger.body as TriggerBody;
+  const secondRun = await waitForRun(server, token, secondStarted.runId);
+
+  const issuesAfterSecondRun = await request(server)
+    .get('/v1/reconciliation')
+    .set('Authorization', `Bearer ${token}`);
+  const alertsAfterSecondRun = await request(server)
+    .get('/v1/alerts')
+    .set('Authorization', `Bearer ${token}`);
+
   return {
     registration: { status: registration.status, body: session },
     tenantId: session.tenant.id,
@@ -710,6 +743,14 @@ async function playJourney(
     },
     subscriptionBefore,
     subscriptionAfter,
+    secondTrigger: { status: secondTrigger.status, body: secondStarted },
+    secondRun,
+    issuesAfterSecondRun: {
+      items: (issuesAfterSecondRun.body as { readonly items: readonly IssueItem[] }).items,
+    },
+    alertsAfterSecondRun: {
+      items: (alertsAfterSecondRun.body as { readonly items: readonly AlertItem[] }).items,
+    },
   };
 }
 
