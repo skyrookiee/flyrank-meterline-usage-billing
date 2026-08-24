@@ -182,14 +182,18 @@ export class ProviderEventEffects implements ProviderEventEffect {
     }
 
     const completedAt = this.clock.now();
+    const held = periodHeld(row, period, {
+      start: completedAt,
+      end: oneMonthLater(completedAt),
+    });
     return {
       ...row,
       planCode,
       status: 'active',
       providerCustomerId: subject.providerCustomerId ?? row.providerCustomerId,
       providerSubscriptionId: subject.providerSubscriptionId ?? row.providerSubscriptionId,
-      periodStart: period.kind === 'bounds' ? period.start : completedAt,
-      periodEnd: period.kind === 'bounds' ? period.end : oneMonthLater(completedAt),
+      periodStart: held.start,
+      periodEnd: held.end,
     };
   }
 
@@ -214,14 +218,15 @@ export class ProviderEventEffects implements ProviderEventEffect {
       return null;
     }
 
+    const held = periodHeld(row, period, { start: row.periodStart, end: row.periodEnd });
     return {
       ...row,
       planCode,
       status: subject.status ?? row.status,
       providerCustomerId: subject.providerCustomerId ?? row.providerCustomerId,
       cancelAtPeriodEnd: subject.cancelAtPeriodEnd ?? row.cancelAtPeriodEnd,
-      periodStart: period.kind === 'bounds' ? period.start : row.periodStart,
-      periodEnd: period.kind === 'bounds' ? period.end : row.periodEnd,
+      periodStart: held.start,
+      periodEnd: held.end,
     };
   }
 
@@ -481,6 +486,36 @@ function periodOf(subject: Subject): Period {
     return { kind: 'invalid' };
   }
   return { kind: 'bounds', start: periodStart, end: periodEnd };
+}
+
+   
+                                            
+  
+                                                                                                 
+                                                                                                
+                                                                                                
+                                                                                           
+   
+function periodHeld(
+  row: SubscriptionRow,
+  period: Period,
+  fallback: { readonly start: Date; readonly end: Date },
+): { readonly start: Date; readonly end: Date } {
+  if (period.kind !== 'bounds') {
+    return fallback;
+  }
+  if (
+    sameToTheSecond(row.periodStart, period.start) &&
+    sameToTheSecond(row.periodEnd, period.end)
+  ) {
+    return { start: row.periodStart, end: row.periodEnd };
+  }
+  return { start: period.start, end: period.end };
+}
+
+                                                                                                    
+function sameToTheSecond(left: Date, right: Date): boolean {
+  return Math.floor(left.getTime() / 1000) === Math.floor(right.getTime() / 1000);
 }
 
 function namesPlan(subject: Subject): boolean {
