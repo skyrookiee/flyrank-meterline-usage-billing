@@ -44,6 +44,8 @@ const FREE_CALL_PRICE = 2_000_000;
 const PRO_CALLS = 50_000;
                                                         
 const PRO_TOKENS = 5_000_000;
+                                                         
+const PRO_BUDGET = 2_000_000_000;
 
 const INPUT_TOKENS = 1240;
 const CACHED_TOKENS = 640;
@@ -254,7 +256,7 @@ describe('the capstone journey, end to end', () => {
     database?.stop();
   });
 
-  it('E2E-RPT-05 upgrades the tenant through a verified provider event', async () => {
+  it('E2E-RPT-05 shows the report as the sum of the events beside it', async () => {
                                                                                  
     expect(await storeCounts(application)).toEqual(emptyStore());
 
@@ -321,6 +323,37 @@ describe('the capstone journey, end to end', () => {
     expect(journey.reportAfterUpgrade.dimensions.apiCall.limit).toBe(PRO_CALLS);
     expect(journey.reportAfterUpgrade.dimensions.aiToken.limit).toBe(PRO_TOKENS);
 
+    expect(journey.eventPage.status).toBe(200);
+    expect(journey.eventPage.body.items).toHaveLength(2);
+    expect(journey.eventPage.body.hasMore).toBe(false);
+    expect(journey.eventPage.body.items[0]?.dimension).toBe('ai_token');
+    expect(journey.eventPage.body.items[1]?.dimension).toBe('api_call');
+    expect(journey.eventPage.body.items[0]?.idempotencyKey).toBe('capstone-generate');
+    expect(journey.eventPage.body.items[1]?.idempotencyKey).toBe('capstone-meter');
+    expect(journey.eventPage.body.items[0]?.periodStart).toBe(
+      journey.eventPage.body.items[1]?.periodStart,
+    );
+
+    expect(journey.report.status).toBe(200);
+    expect(journey.report.body.period.start).toBe(journey.eventPage.body.items[0]?.periodStart);
+    expect(journey.report.body.dimensions.apiCall.used).toBe(1);
+    expect(journey.report.body.dimensions.apiCall.costNano).toBe(FREE_CALL_PRICE);
+    expect(journey.report.body.dimensions.aiToken.used).toBe(INPUT_TOKENS + OUTPUT_TOKENS);
+    expect(journey.report.body.dimensions.aiToken.costNano).toBe(journey.recomputedCost);
+
+                                                                               
+    const listedCost = journey.eventPage.body.items.reduce((sum, event) => sum + event.costNano, 0);
+    expect(listedCost).toBe(FREE_CALL_PRICE + journey.recomputedCost);
+    expect(journey.report.body.totalCostNano).toBe(listedCost);
+    expect(journey.report.body.totalCostUsd).toBe('0.002667');
+
+                                                                  
+    expect(journey.report.body.aiCostBudget.usedNano).toBe(journey.recomputedCost);
+    expect(journey.report.body.aiCostBudget.limitNano).toBe(PRO_BUDGET);
+    expect(journey.report.body.aiCostBudget.remainingNano).toBe(
+      PRO_BUDGET - journey.recomputedCost,
+    );
+
                                                                                          
     expect(await storeCounts(application)).toEqual({
       tenants: 1,
@@ -364,6 +397,24 @@ interface Journey {
   readonly customerId: string;
                                                                            
   readonly subscriptionId: string;
+  readonly report: { readonly status: number; readonly body: ReportBody };
+  readonly eventPage: { readonly status: number; readonly body: EventPage };
+}
+
+interface EventPage {
+  readonly items: readonly {
+    readonly id: string;
+    readonly dimension: string;
+    readonly quantity: number;
+    readonly costNano: number;
+    readonly costUsd: string;
+    readonly periodStart: string;
+    readonly periodEnd: string;
+    readonly idempotencyKey: string;
+    readonly createdAt: string;
+  }[];
+  readonly nextCursor?: string;
+  readonly hasMore: boolean;
 }
 
 interface CheckoutBody {
@@ -459,6 +510,11 @@ async function playJourney(server: Server, payment: PaymentDouble): Promise<Jour
     await request(server).get('/v1/usage').set('Authorization', `Bearer ${token}`)
   ).body as ReportBody;
 
+  const report = await request(server).get('/v1/usage').set('Authorization', `Bearer ${token}`);
+  const eventPage = await request(server)
+    .get('/v1/usage/events?limit=100')
+    .set('Authorization', `Bearer ${token}`);
+
   return {
     registration: { status: registration.status, body: session },
     tenantId: session.tenant.id,
@@ -474,6 +530,8 @@ async function playJourney(server: Server, payment: PaymentDouble): Promise<Jour
     reportAfterUpgrade,
     customerId: customer,
     subscriptionId: subscription,
+    report: { status: report.status, body: report.body as ReportBody },
+    eventPage: { status: eventPage.status, body: eventPage.body as EventPage },
   };
 }
 
