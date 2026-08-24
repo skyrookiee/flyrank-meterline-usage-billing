@@ -39,6 +39,11 @@ const FREE_CALLS = 1000;
                                                                      
 const FREE_CALL_PRICE = 2_000_000;
 
+const INPUT_TOKENS = 1240;
+const CACHED_TOKENS = 640;
+const OUTPUT_TOKENS = 312;
+const REASONING_TOKENS = 118;
+
    
                                 
   
@@ -119,6 +124,36 @@ interface MeterBody {
   };
 }
 
+interface GenerateBody {
+  readonly completion: {
+    readonly content: string;
+    readonly finishReason: string;
+    readonly model: string;
+    readonly providerRequestId: string;
+  };
+  readonly usage: {
+    readonly inputTokens: number;
+    readonly cachedInputTokens: number;
+    readonly outputTokens: number;
+    readonly reasoningTokens?: number;
+    readonly reasoningReported: boolean;
+  };
+  readonly cost: { readonly costNano: number; readonly costUsd: string };
+  readonly usageEvent: MeterEvent;
+}
+
+interface CatalogueBody {
+  readonly plans: readonly {
+    readonly code: string;
+    readonly pricing: {
+      readonly apiCallNano: number;
+      readonly freshInputTokenNano: number;
+      readonly cachedInputTokenNano: number;
+      readonly outputTokenNano: number;
+    };
+  }[];
+}
+
 describe('the capstone journey, end to end', () => {
   let service: RunningService;
   let server: Server;
@@ -172,7 +207,7 @@ describe('the capstone journey, end to end', () => {
     database?.stop();
   });
 
-  it('E2E-RPT-05 registers a customer and meters an action exactly once', async () => {
+  it('E2E-RPT-05 registers, meters, and asks the AI for a completion', async () => {
                                                                                  
     expect(await storeCounts(application)).toEqual(emptyStore());
 
@@ -200,12 +235,28 @@ describe('the capstone journey, end to end', () => {
     expect(journey.meterRepeat.status).toBe(201);
     expect(journey.meterRepeat.body).toEqual(journey.meter.body);
 
-                                                                          
+                                                                     
+    expect(journey.generation.status).toBe(201);
+    expect(journey.generation.body.usage.inputTokens).toBe(INPUT_TOKENS);
+    expect(journey.generation.body.usage.cachedInputTokens).toBe(CACHED_TOKENS);
+    expect(journey.generation.body.usage.outputTokens).toBe(OUTPUT_TOKENS);
+    expect(journey.generation.body.usage.reasoningTokens).toBe(REASONING_TOKENS);
+    expect(journey.generation.body.usage.reasoningReported).toBe(true);
+
+                                                                               
+    expect(journey.generation.body.cost.costNano).toBe(journey.recomputedCost);
+    expect(journey.recomputedCost).toBe(667_200);
+
+    expect(journey.generation.body.usageEvent.dimension).toBe('ai_token');
+    expect(journey.generation.body.usageEvent.quantity).toBe(INPUT_TOKENS + OUTPUT_TOKENS);
+    expect(journey.generation.body.usageEvent.costNano).toBe(journey.recomputedCost);
+
+                                                                                         
     expect(await storeCounts(application)).toEqual({
       tenants: 1,
       users: 1,
       subscriptions: 1,
-      usage_events: 1,
+      usage_events: 2,
       usage_rollups: 0,
       provider_events: 0,
       job_runs: 0,
@@ -226,6 +277,11 @@ interface Journey {
   readonly meter: { readonly status: number; readonly body: MeterBody };
                                                           
   readonly meterRepeat: { readonly status: number; readonly body: MeterBody };
+                                    
+  readonly generation: { readonly status: number; readonly body: GenerateBody };
+  readonly recomputedCost: number;
+                                          
+  readonly freePricing: CatalogueBody['plans'][number]['pricing'];
 }
 
    
@@ -258,12 +314,36 @@ async function playJourney(server: Server): Promise<Journey> {
     .set('Idempotency-Key', 'capstone-meter')
     .send({ metadata: { route: '/v1/answers' } });
 
+  const catalogue = await request(server).get('/v1/plans');
+  const plans = (catalogue.body as CatalogueBody).plans;
+  const free = plans.find((plan) => plan.code === 'free');
+  const pricing = free?.pricing ?? {
+    apiCallNano: 0,
+    freshInputTokenNano: 0,
+    cachedInputTokenNano: 0,
+    outputTokenNano: 0,
+  };
+
+  const generation = await request(server)
+    .post('/v1/generate')
+    .set('Authorization', `Bearer ${token}`)
+    .set('Idempotency-Key', 'capstone-generate')
+    .send({ prompt: 'How many API calls does the Pro plan allow?' });
+
+  const recomputedCost =
+    (INPUT_TOKENS - CACHED_TOKENS) * pricing.freshInputTokenNano +
+    CACHED_TOKENS * pricing.cachedInputTokenNano +
+    OUTPUT_TOKENS * pricing.outputTokenNano;
+
   return {
     registration: { status: registration.status, body: session },
     tenantId: session.tenant.id,
     token,
     meter: { status: metered.status, body: metered.body as MeterBody },
     meterRepeat: { status: meteredAgain.status, body: meteredAgain.body as MeterBody },
+    generation: { status: generation.status, body: generation.body as GenerateBody },
+    recomputedCost,
+    freePricing: pricing,
   };
 }
 
