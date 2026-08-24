@@ -214,6 +214,63 @@ describe("the operator's view", () => {
     expect(items[0]?.createdAt).toBeDefined();
   });
 
+  it('IT-RPT-05 starts a named job and answers with the run identifier', async () => {
+    const response = await request(server)
+      .post('/v1/jobs/usage-rollup/run')
+      .set('Authorization', `Bearer ${tokenFor('owner')}`);
+
+    expect(response.status).toBe(202);
+    const body = response.body as { readonly runId: string; readonly jobName: string };
+
+    expect(body.jobName).toBe('usage-rollup');
+    expect(typeof body.runId).toBe('string');
+    expect(body.runId).not.toBe('');
+  });
+
+  it('IT-RPT-05 writes the run record the answer names', async () => {
+    const response = await request(server)
+      .post('/v1/jobs/usage-rollup/run')
+      .set('Authorization', `Bearer ${tokenFor('owner')}`);
+
+    const body = response.body as { readonly runId: string };
+    const answer = await application.query('SELECT job_name, status FROM job_runs WHERE id = $1', [
+      body.runId,
+    ]);
+
+    expect(answer.rows).toHaveLength(1);
+    expect(answer.rows[0]?.['job_name']).toBe('usage-rollup');
+  });
+
+  it('IT-RPT-05 refuses a job name the service does not know', async () => {
+    const before = await countRuns();
+
+    const response = await request(server)
+      .post('/v1/jobs/no-such-job/run')
+      .set('Authorization', `Bearer ${tokenFor('owner')}`);
+
+    expect(response.status).toBe(400);
+    const body = response.body as {
+      readonly error: {
+        readonly code: string;
+        readonly details: { readonly fields: readonly { readonly field: string }[] };
+      };
+    };
+    expect(body.error.code).toBe('VALIDATION_ERROR');
+    expect(body.error.details.fields[0]?.field).toBe('name');
+    expect(await countRuns()).toBe(before);
+  });
+
+  it('IT-RPT-05 refuses a member of the tenant that triggers a job', async () => {
+    const response = await request(server)
+      .post('/v1/jobs/usage-rollup/run')
+      .set('Authorization', `Bearer ${tokenFor('member')}`);
+
+    expect(response.status).toBe(403);
+    expect((response.body as { readonly error: { readonly code: string } }).error.code).toBe(
+      'FORBIDDEN',
+    );
+  });
+
   it('IT-RPT-05 refuses a member of the tenant', async () => {
     const response = await request(server)
       .get('/v1/jobs')

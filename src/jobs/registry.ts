@@ -24,6 +24,8 @@ export interface JobDefinition {
   readonly everyMs: number;
 }
 
+export const JOB_DEFINITIONS = 'JOB_DEFINITIONS';
+
                                                        
 export function jobDefinitions(
   reads: ReadLayer,

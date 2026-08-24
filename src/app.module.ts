@@ -24,7 +24,8 @@ import { RequestIdMiddleware } from './http/request-id.middleware';
 import { JobRecords } from './jobs/job-records';
 import { JobRunner } from './jobs/job-runner';
 import { JobScheduler, DEFAULT_TICK_MS } from './jobs/job-scheduler';
-import { jobDefinitions } from './jobs/registry';
+import { jobDefinitions, JOB_DEFINITIONS } from './jobs/registry';
+import type { JobDefinition } from './jobs/registry';
 import { RollupStore } from './jobs/rollup-store';
 import { ReconciliationStore } from './jobs/reconciliation-store';
 import { OperatorListing } from './operations/operator-listing';
@@ -344,6 +345,17 @@ export class AppModule implements NestModule {
             new OperatorListing(database, reads),
         },
         {
+          provide: JOB_DEFINITIONS,
+          inject: [ReadLayer, UsageLedger, RollupStore, ReconciliationStore, PaymentAdapter],
+          useFactory: (
+            reads: ReadLayer,
+            ledger: UsageLedger,
+            store: RollupStore,
+            reconciliation: ReconciliationStore,
+            payments: PaymentAdapter,
+          ) => jobDefinitions(reads, ledger, store, reconciliation, payments),
+        },
+        {
           provide: ReconciliationStore,
           inject: [DatabaseClient, ReadLayer],
           useFactory: (database: DatabaseClient, reads: ReadLayer) =>
@@ -351,34 +363,14 @@ export class AppModule implements NestModule {
         },
         {
           provide: JobScheduler,
-          inject: [
-            JobRunner,
-            ReadLayer,
-            UsageLedger,
-            RollupStore,
-            ReconciliationStore,
-            PaymentAdapter,
-          ],
-          useFactory: (
-            runner: JobRunner,
-            reads: ReadLayer,
-            ledger: UsageLedger,
-            store: RollupStore,
-            reconciliation: ReconciliationStore,
-            payments: PaymentAdapter,
-          ) => {
+          inject: [JobRunner, JOB_DEFINITIONS],
+          useFactory: (runner: JobRunner, definitions: readonly JobDefinition[]) => {
             const scheduler = new JobScheduler(runner, {
               tickMs: DEFAULT_TICK_MS,
               wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
               report: (event, detail) => writeLog('info', event, detail),
             });
-            for (const definition of jobDefinitions(
-              reads,
-              ledger,
-              store,
-              reconciliation,
-              payments,
-            )) {
+            for (const definition of definitions) {
               scheduler.register(definition);
             }
             return scheduler;
