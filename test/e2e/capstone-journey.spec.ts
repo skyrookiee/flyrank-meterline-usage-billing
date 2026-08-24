@@ -1,0 +1,226 @@
+import type { Server } from 'node:http';
+import { join } from 'node:path';
+import request from 'supertest';
+import { startService } from '../../src/bootstrap';
+import type { RunningService } from '../../src/bootstrap';
+import { DatabaseClient } from '../../src/database/database-client';
+import { MigrationRunner } from '../../src/database/migration-runner';
+import { readMigrations } from '../../src/database/migrations';
+import { reserveFreePort } from '../helpers/app-process';
+import { PaymentDouble } from '../helpers/payment-double';
+import { ProviderDouble } from '../helpers/provider-double';
+import { startTestDatabase } from '../helpers/postgres';
+import type { TestDatabase } from '../helpers/postgres';
+
+   
+                                                    
+  
+                                                                                                 
+                                                                                                  
+                                                                                                 
+                                                                                                
+                                                                            
+  
+                                                                                                 
+                                                            
+   
+
+const SIGNING_SECRET = 'meterline-test-signing-secret-value-0001';
+const PRICE_ID = 'price_local_plan_pro';
+const PROVIDER_KEY = 'meterline-test-ai-provider-key-value-0001';
+
+const projectRoot = join(__dirname, '..', '..');
+const MIGRATIONS = join(projectRoot, 'db', 'migrations');
+
+const PASSWORD = 'correct horse battery staple';
+
+   
+                                
+  
+                                                                                            
+                                        
+   
+const JOURNEY_TABLES = [
+  'tenants',
+  'users',
+  'subscriptions',
+  'usage_events',
+  'usage_rollups',
+  'provider_events',
+  'job_runs',
+  'reconciliation_issues',
+  'alerts',
+] as const;
+
+let payment: PaymentDouble;
+                                                                             
+let ai: ProviderDouble;
+                                               
+let restoreNetwork: (() => void) | undefined;
+
+   
+                                                          
+  
+                                                                                                
+                                                                                         
+   
+function installDoubles(): () => void {
+  const original = globalThis.fetch;
+  const scope = globalThis as unknown as { fetch: typeof globalThis.fetch };
+
+  scope.fetch = (input, init) => {
+    const address = addressOf(input);
+    return address.includes('/v1/checkout/sessions') || address.includes('/v1/subscriptions')
+      ? payment.handle(input, init)
+      : ai.handle(input, init);
+  };
+
+  return () => {
+    scope.fetch = original;
+  };
+}
+
+function addressOf(input: unknown): string {
+  if (typeof input === 'string') {
+    return input;
+  }
+  if (input instanceof URL) {
+    return input.href;
+  }
+  return (input as { readonly url: string }).url;
+}
+
+interface SessionBody {
+  readonly accessToken: string;
+  readonly user: { readonly id: string; readonly role: string };
+  readonly tenant: { readonly id: string };
+  readonly subscription: { readonly planCode: string; readonly status: string };
+}
+
+describe('the capstone journey, end to end', () => {
+  let service: RunningService;
+  let server: Server;
+  let database: TestDatabase;
+  let application: DatabaseClient;
+
+  beforeAll(async () => {
+    database = startTestDatabase();
+    application = new DatabaseClient({
+      url: database.url,
+      maxConnections: 8,
+      statementTimeoutMs: 30_000,
+    });
+    await new MigrationRunner(application, readMigrations(MIGRATIONS)).apply();
+
+    const port = await reserveFreePort();
+    service = await startService({
+      env: {
+        JWT_SECRET: SIGNING_SECRET,
+        STRIPE_PROTOCOL: 'http',
+        STRIPE_HOST: 'localhost',
+        STRIPE_PORT: '9100',
+        STRIPE_SECRET_KEY: 'meterline-test-payment-key-value-0001',
+        STRIPE_WEBHOOK_SECRET: 'meterline-test-webhook-secret-value-0001',
+        STRIPE_PLAN_PRICE_ID_PRO: PRICE_ID,
+        PUBLIC_BASE_URL: 'http://localhost:3200',
+        PORT: String(port),
+        NODE_ENV: 'test',
+        DATABASE_URL: database.url,
+        DATABASE_STATEMENT_TIMEOUT_MS: '15000',
+        MIGRATIONS_DIR: MIGRATIONS,
+        OPENAI_BASE_URL: 'http://localhost:9101/v1',
+        OPENAI_API_KEY: PROVIDER_KEY,
+        OPENAI_MODEL: 'meterline-double-model',
+      },
+      exit: jest.fn(),
+    });
+    server = service.app.getHttpServer() as Server;
+
+    payment = new PaymentDouble();
+    ai = new ProviderDouble();
+    restoreNetwork = installDoubles();
+  }, 600_000);
+
+  afterAll(async () => {
+    restoreNetwork?.();
+    ai?.restore();
+    payment?.restore();
+    await service?.app.close().catch(() => undefined);
+    await application?.close().catch(() => undefined);
+    database?.stop();
+  });
+
+  it('E2E-RPT-05 starts from a store that holds nothing and registers one customer', async () => {
+                                                                                 
+    expect(await storeCounts(application)).toEqual(emptyStore());
+
+    const journey = await playJourney(server);
+
+    expect(journey.registration.status).toBe(201);
+    expect(journey.registration.body.user.role).toBe('owner');
+    expect(journey.registration.body.tenant.id).toBe(journey.tenantId);
+    expect(journey.registration.body.subscription.planCode).toBe('free');
+    expect(journey.registration.body.subscription.status).toBe('active');
+
+                                                                             
+    expect(await storeCounts(application)).toEqual({
+      tenants: 1,
+      users: 1,
+      subscriptions: 1,
+      usage_events: 0,
+      usage_rollups: 0,
+      provider_events: 0,
+      job_runs: 0,
+      reconciliation_issues: 0,
+      alerts: 0,
+    });
+  });
+});
+
+interface Journey {
+                                   
+  readonly registration: { readonly status: number; readonly body: SessionBody };
+                                                 
+  readonly tenantId: string;
+                                                
+  readonly token: string;
+}
+
+   
+                                                  
+  
+                                                                                                 
+            
+   
+async function playJourney(server: Server): Promise<Journey> {
+  const run = Math.random().toString(36).slice(2, 8);
+
+  const registration = await request(server)
+    .post('/v1/auth/register')
+    .send({
+      email: `capstone-${run}-${Date.now()}@example.com`,
+      password: PASSWORD,
+      tenantName: 'Capstone Co',
+    });
+  const session = registration.body as SessionBody;
+
+  return {
+    registration: { status: registration.status, body: session },
+    tenantId: session.tenant.id,
+    token: session.accessToken,
+  };
+}
+
+async function storeCounts(store: DatabaseClient): Promise<Record<string, number>> {
+  const counts: Record<string, number> = {};
+  for (const table of JOURNEY_TABLES) {
+    const answer = await store.query(`SELECT count(*) AS count FROM ${table}`);
+    counts[table] = Number(answer.rows[0]?.['count']);
+  }
+  return counts;
+}
+
+                                                           
+function emptyStore(): Record<string, number> {
+  return Object.fromEntries(JOURNEY_TABLES.map((table) => [table, 0]));
+}
