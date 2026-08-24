@@ -256,7 +256,7 @@ describe('the capstone journey, end to end', () => {
     database?.stop();
   });
 
-  it('E2E-RPT-05 shows the rollup and the report agree', async () => {
+  it('E2E-RPT-05 turns a drift into one issue and one alert', async () => {
                                                                                  
     expect(await storeCounts(application)).toEqual(emptyStore());
 
@@ -380,8 +380,34 @@ describe('the capstone journey, end to end', () => {
     expect(tokenRollup?.quantity).toBe(journey.report.body.dimensions.aiToken.used);
     expect(tokenRollup?.cost_nano).toBe(journey.report.body.dimensions.aiToken.costNano);
 
+    expect(journey.reconcileTrigger.status).toBe(202);
+    expect(journey.reconcileTrigger.body.jobName).toBe('subscription-reconciliation');
+    expect(journey.reconcileRun.id).toBe(journey.reconcileTrigger.body.runId);
+    expect(journey.reconcileRun.status).toBe('succeeded');
+
+                                                                         
+    expect(journey.issues.status).toBe(200);
+    expect(journey.issues.body.items).toHaveLength(1);
+    expect(journey.issues.body.items[0]?.tenantId).toBe(journey.tenantId);
+    expect(journey.issues.body.items[0]?.issueType).toBe('status_mismatch');
+    expect(journey.issues.body.items[0]?.status).toBe('open');
+    expect(journey.issues.body.items[0]?.expectedState['status']).toBe('active');
+    expect(journey.issues.body.items[0]?.actualState['status']).toBe('past_due');
+
+                                       
+    expect(journey.alerts.status).toBe(200);
+    expect(journey.alerts.body.items).toHaveLength(1);
+    expect(journey.alerts.body.items[0]?.tenantId).toBe(journey.tenantId);
+    expect(journey.alerts.body.items[0]?.type).toBe('reconciliation_mismatch');
+    expect(journey.alerts.body.items[0]?.severity).toBe('warning');
+    expect(journey.alerts.body.items[0]?.message).toContain('the status');
+
+                                                                       
+    expect(journey.subscriptionAfter).toBe(journey.subscriptionBefore);
+
                                                                                                  
-                                                                  
+                                                                                              
+                              
     expect(await storeCounts(application)).toEqual({
       tenants: 1,
       users: 1,
@@ -389,9 +415,9 @@ describe('the capstone journey, end to end', () => {
       usage_events: 2,
       usage_rollups: 2,
       provider_events: 1,
-      job_runs: 1,
-      reconciliation_issues: 0,
-      alerts: 0,
+      job_runs: 2,
+      reconciliation_issues: 1,
+      alerts: 1,
     });
   });
 });
@@ -432,6 +458,41 @@ interface Journey {
                                          
   readonly reportAfterRollup: ReportBody;
   readonly rollupRows: readonly RollupRow[];
+                                                     
+  readonly reconcileTrigger: { readonly status: number; readonly body: TriggerBody };
+                                                    
+  readonly reconcileRun: JobRunItem;
+  readonly issues: {
+    readonly status: number;
+    readonly body: { readonly items: readonly IssueItem[] };
+  };
+  readonly alerts: {
+    readonly status: number;
+    readonly body: { readonly items: readonly AlertItem[] };
+  };
+                                                                     
+  readonly subscriptionBefore: string;
+  readonly subscriptionAfter: string;
+}
+
+interface IssueItem {
+  readonly id: string;
+  readonly tenantId: string;
+  readonly issueType: string;
+  readonly expectedState: Record<string, unknown>;
+  readonly actualState: Record<string, unknown>;
+  readonly status: string;
+  readonly detectedAt: string;
+}
+
+interface AlertItem {
+  readonly id: string;
+  readonly tenantId?: string;
+  readonly type: string;
+  readonly severity: string;
+  readonly message: string;
+  readonly status: string;
+  readonly createdAt: string;
 }
 
 interface TriggerBody {
@@ -587,6 +648,35 @@ async function playJourney(
     [session.tenant.id],
   );
 
+                                                                                               
+                                                                                                
+  const subscriptionBefore = await subscriptionRow(store, session.tenant.id);
+  payment.answerSubscriptionsWith([
+    {
+      id: subscription,
+      customer,
+      status: 'past_due',
+      current_period_start: Math.floor(
+        Date.parse(subscriptionAfterUpgrade.currentPeriodStart) / 1000,
+      ),
+      current_period_end: Math.floor(Date.parse(subscriptionAfterUpgrade.currentPeriodEnd) / 1000),
+      canceled_at: null,
+      metadata: { plan_code: 'pro' },
+    },
+  ]);
+
+  const reconcileTrigger = await request(server)
+    .post('/v1/jobs/subscription-reconciliation/run')
+    .set('Authorization', `Bearer ${token}`);
+  const reconcileStarted = reconcileTrigger.body as TriggerBody;
+  const reconcileRun = await waitForRun(server, token, reconcileStarted.runId);
+
+  const issues = await request(server)
+    .get('/v1/reconciliation')
+    .set('Authorization', `Bearer ${token}`);
+  const alerts = await request(server).get('/v1/alerts').set('Authorization', `Bearer ${token}`);
+  const subscriptionAfter = await subscriptionRow(store, session.tenant.id);
+
   return {
     registration: { status: registration.status, body: session },
     tenantId: session.tenant.id,
@@ -608,7 +698,29 @@ async function playJourney(
     run: finishedRun,
     reportAfterRollup,
     rollupRows: rollups.rows as unknown as RollupRow[],
+    reconcileTrigger: { status: reconcileTrigger.status, body: reconcileStarted },
+    reconcileRun,
+    issues: {
+      status: issues.status,
+      body: issues.body as { readonly items: readonly IssueItem[] },
+    },
+    alerts: {
+      status: alerts.status,
+      body: alerts.body as { readonly items: readonly AlertItem[] },
+    },
+    subscriptionBefore,
+    subscriptionAfter,
   };
+}
+
+async function subscriptionRow(store: DatabaseClient, tenantId: string): Promise<string> {
+  const answer = await store.query(
+    `SELECT id, tenant_id, plan_code, status, provider_customer_id, provider_subscription_id,
+            current_period_start, current_period_end, cancel_at_period_end
+       FROM subscriptions WHERE tenant_id = $1`,
+    [tenantId],
+  );
+  return JSON.stringify(answer.rows[0] ?? null);
 }
 
    
