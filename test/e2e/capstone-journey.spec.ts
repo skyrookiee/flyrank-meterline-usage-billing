@@ -11,7 +11,7 @@ import { PaymentDouble } from '../helpers/payment-double';
 import { ProviderDouble } from '../helpers/provider-double';
 import { startTestDatabase } from '../helpers/postgres';
 import type { TestDatabase } from '../helpers/postgres';
-import { signEvent, WEBHOOK_SECRET } from '../helpers/signed-event';
+import { signEvent, WEBHOOK_SECRET, aWrongDigest } from '../helpers/signed-event';
 
    
                                                     
@@ -256,7 +256,7 @@ describe('the capstone journey, end to end', () => {
     database?.stop();
   });
 
-  it('E2E-RPT-05 shows a second reconciliation adds nothing', async () => {
+  it('E2E-RPT-05 shows a forged or replayed event changes nothing', async () => {
                                                                                  
     expect(await storeCounts(application)).toEqual(emptyStore());
 
@@ -416,6 +416,21 @@ describe('the capstone journey, end to end', () => {
     expect(journey.alertsAfterSecondRun.items).toHaveLength(1);
     expect(journey.alertsAfterSecondRun.items[0]?.id).toBe(journey.alerts.body.items[0]?.id);
 
+                                                                              
+    expect(journey.forged.status).toBe(400);
+    expect(journey.forged.body.error.code).toBe('INVALID_SIGNATURE');
+    expect(journey.forged.body.error.requestId).toBeTruthy();
+
+    expect(journey.replay.status).toBe(200);
+    expect(journey.replay.body.received).toBe(true);
+    expect(journey.replay.body.duplicate).toBe(true);
+    expect(journey.replay.body.outcome).toBe('duplicate');
+
+                                                    
+    expect(journey.subscriptionAfterReplay).toBe(journey.subscriptionBefore);
+    expect(journey.reportAfterReplay.totalCostNano).toBe(journey.report.body.totalCostNano);
+    expect(journey.reportAfterReplay.dimensions).toEqual(journey.report.body.dimensions);
+
                                                                                                  
                                                                                               
                               
@@ -492,6 +507,22 @@ interface Journey {
   readonly issuesAfterSecondRun: { readonly items: readonly IssueItem[] };
                                                            
   readonly alertsAfterSecondRun: { readonly items: readonly AlertItem[] };
+                                            
+  readonly forged: { readonly status: number; readonly body: FailureBody };
+  readonly replay: { readonly status: number; readonly body: EventBody };
+                                                              
+  readonly subscriptionAfterReplay: string;
+  readonly reportAfterReplay: ReportBody;
+}
+
+                                          
+interface FailureBody {
+  readonly error: {
+    readonly code: string;
+    readonly message: string;
+    readonly requestId: string;
+    readonly details?: Record<string, unknown>;
+  };
 }
 
 interface IssueItem {
@@ -629,17 +660,15 @@ async function playJourney(
     await request(server).get('/v1/billing/subscription').set('Authorization', `Bearer ${token}`)
   ).body as SubscriptionBody;
 
-  const completion = await deliver(
-    server,
-    completionEvent(
-      session.tenant.id,
-      `evt_capstone_${suffix}`,
-      customer,
-      subscription,
-      beforeUpgrade.currentPeriodStart,
-      beforeUpgrade.currentPeriodEnd,
-    ),
+  const completionBody = completionEvent(
+    session.tenant.id,
+    `evt_capstone_${suffix}`,
+    customer,
+    subscription,
+    beforeUpgrade.currentPeriodStart,
+    beforeUpgrade.currentPeriodEnd,
   );
+  const completion = await deliver(server, completionBody);
 
   const subscriptionAfterUpgrade = (
     await request(server).get('/v1/billing/subscription').set('Authorization', `Bearer ${token}`)
@@ -710,6 +739,15 @@ async function playJourney(
     .get('/v1/alerts')
     .set('Authorization', `Bearer ${token}`);
 
+                                                                                                
+                                                              
+  const forged = await deliver(server, completionBody, aWrongDigest());
+  const replay = await deliver(server, completionBody);
+  const subscriptionAfterReplay = await subscriptionRow(store, session.tenant.id);
+  const reportAfterReplay = (
+    await request(server).get('/v1/usage').set('Authorization', `Bearer ${token}`)
+  ).body as ReportBody;
+
   return {
     registration: { status: registration.status, body: session },
     tenantId: session.tenant.id,
@@ -751,6 +789,10 @@ async function playJourney(
     alertsAfterSecondRun: {
       items: (alertsAfterSecondRun.body as { readonly items: readonly AlertItem[] }).items,
     },
+    forged: { status: forged.status, body: forged.body as FailureBody },
+    replay: { status: replay.status, body: replay.body as EventBody },
+    subscriptionAfterReplay,
+    reportAfterReplay,
   };
 }
 
