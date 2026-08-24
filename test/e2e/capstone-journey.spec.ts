@@ -34,6 +34,11 @@ const MIGRATIONS = join(projectRoot, 'db', 'migrations');
 
 const PASSWORD = 'correct horse battery staple';
 
+                                                         
+const FREE_CALLS = 1000;
+                                                                     
+const FREE_CALL_PRICE = 2_000_000;
+
    
                                 
   
@@ -97,6 +102,23 @@ interface SessionBody {
   readonly subscription: { readonly planCode: string; readonly status: string };
 }
 
+interface MeterEvent {
+  readonly id: string;
+  readonly dimension: string;
+  readonly quantity: number;
+  readonly costNano: number;
+  readonly costUsd: string;
+  readonly idempotencyKey: string;
+}
+
+interface MeterBody {
+  readonly usageEvent: MeterEvent;
+  readonly usage: {
+    readonly apiCall: { readonly used: number; readonly limit: number; readonly remaining: number };
+    readonly aiToken: { readonly used: number; readonly limit: number; readonly remaining: number };
+  };
+}
+
 describe('the capstone journey, end to end', () => {
   let service: RunningService;
   let server: Server;
@@ -150,7 +172,7 @@ describe('the capstone journey, end to end', () => {
     database?.stop();
   });
 
-  it('E2E-RPT-05 starts from a store that holds nothing and registers one customer', async () => {
+  it('E2E-RPT-05 registers a customer and meters an action exactly once', async () => {
                                                                                  
     expect(await storeCounts(application)).toEqual(emptyStore());
 
@@ -162,12 +184,28 @@ describe('the capstone journey, end to end', () => {
     expect(journey.registration.body.subscription.planCode).toBe('free');
     expect(journey.registration.body.subscription.status).toBe('active');
 
-                                                                             
+    expect(journey.meter.status).toBe(201);
+    expect(journey.meter.body.usageEvent.dimension).toBe('api_call');
+    expect(journey.meter.body.usageEvent.quantity).toBe(1);
+    expect(journey.meter.body.usageEvent.costNano).toBe(FREE_CALL_PRICE);
+    expect(journey.meter.body.usageEvent.costUsd).toBe('0.002000');
+    expect(journey.meter.body.usageEvent.idempotencyKey).toBe('capstone-meter');
+
+                                                                     
+    expect(journey.meter.body.usage.apiCall.used).toBe(1);
+    expect(journey.meter.body.usage.apiCall.limit).toBe(FREE_CALLS);
+    expect(journey.meter.body.usage.apiCall.remaining).toBe(FREE_CALLS - 1);
+
+                                                                                             
+    expect(journey.meterRepeat.status).toBe(201);
+    expect(journey.meterRepeat.body).toEqual(journey.meter.body);
+
+                                                                          
     expect(await storeCounts(application)).toEqual({
       tenants: 1,
       users: 1,
       subscriptions: 1,
-      usage_events: 0,
+      usage_events: 1,
       usage_rollups: 0,
       provider_events: 0,
       job_runs: 0,
@@ -184,6 +222,10 @@ interface Journey {
   readonly tenantId: string;
                                                 
   readonly token: string;
+                                           
+  readonly meter: { readonly status: number; readonly body: MeterBody };
+                                                          
+  readonly meterRepeat: { readonly status: number; readonly body: MeterBody };
 }
 
    
@@ -203,11 +245,25 @@ async function playJourney(server: Server): Promise<Journey> {
       tenantName: 'Capstone Co',
     });
   const session = registration.body as SessionBody;
+  const token = session.accessToken;
+
+  const metered = await request(server)
+    .post('/v1/meter')
+    .set('Authorization', `Bearer ${token}`)
+    .set('Idempotency-Key', 'capstone-meter')
+    .send({ metadata: { route: '/v1/answers' } });
+  const meteredAgain = await request(server)
+    .post('/v1/meter')
+    .set('Authorization', `Bearer ${token}`)
+    .set('Idempotency-Key', 'capstone-meter')
+    .send({ metadata: { route: '/v1/answers' } });
 
   return {
     registration: { status: registration.status, body: session },
     tenantId: session.tenant.id,
-    token: session.accessToken,
+    token,
+    meter: { status: metered.status, body: metered.body as MeterBody },
+    meterRepeat: { status: meteredAgain.status, body: meteredAgain.body as MeterBody },
   };
 }
 
