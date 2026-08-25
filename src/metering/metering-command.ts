@@ -10,6 +10,8 @@ import { remainingAllowance } from '../quota/admission';
 import type { SubscriptionState } from '../quota/subscription';
 import { readSubscription } from '../quota/subscription';
 import { classifyDelivery } from './idempotency';
+import type { QuotaAlertWriter } from './quota-alert-store';
+import { crossedThresholds } from './quota-threshold';
 import type {
   DimensionUsage,
   EventIdentity,
@@ -119,6 +121,7 @@ export class MeteringCommand {
     private readonly catalogue: PlanReader,
     private readonly reads: Pick<ReadLayer, 'list'>,
     private readonly database: Pick<DatabaseClient, 'transaction'>,
+    private readonly alerts: QuotaAlertWriter,
   ) {}
 
      
@@ -180,8 +183,49 @@ export class MeteringCommand {
         return this.answerForStored(written.event, request.requestFingerprint);
       }
 
+      await this.raiseQuotaNotices(request.tenantId, usage, subscription);
+
       return { status: 201, body: written.event.responseSnapshot, replayed: false };
     });
+  }
+
+     
+                                                        
+    
+                                                                                              
+                                                                                                
+                                                                                             
+             
+     
+  private async raiseQuotaNotices(
+    tenantId: string,
+    usage: UsageBlock,
+    subscription: SubscriptionState,
+  ): Promise<void> {
+    const positions = [
+      { dimension: 'api_call' as const, position: usage.apiCall },
+      { dimension: 'ai_token' as const, position: usage.aiToken },
+    ];
+
+    for (const { dimension, position } of positions) {
+      const thresholds = crossedThresholds({
+        dimension,
+        used: position.used,
+        limit: position.limit,
+      });
+
+      for (const threshold of thresholds) {
+        await this.alerts.raise({
+          tenantId,
+          dimension,
+          threshold,
+          used: position.used,
+          limit: position.limit,
+          periodStart: subscription.periodStart,
+          periodEnd: subscription.periodEnd,
+        });
+      }
+    }
   }
 
      

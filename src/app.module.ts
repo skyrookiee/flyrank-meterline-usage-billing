@@ -46,6 +46,7 @@ import { TenantCreator } from './identity/tenant-creation';
 import { TenantStateReader } from './identity/tenant-state';
 import { MeterController } from './metering/meter.controller';
 import { MeteringCommand } from './metering/metering-command';
+import { QuotaAlertStore } from './metering/quota-alert-store';
 import { UsageLedger } from './metering/usage-ledger';
 import { UsageEventsController } from './metering/usage-events.controller';
 import { UsageListing } from './metering/usage-listing';
@@ -221,15 +222,28 @@ export class AppModule implements NestModule {
             ),
         },
         {
+          provide: QuotaAlertStore,
+          inject: [DatabaseClient],
+          useFactory: (database: DatabaseClient) => new QuotaAlertStore(database),
+        },
+        {
           provide: MeteringCommand,
-          inject: [UsageLedger, QuotaService, PlanCatalogue, ReadLayer, DatabaseClient],
+          inject: [
+            UsageLedger,
+            QuotaService,
+            PlanCatalogue,
+            ReadLayer,
+            DatabaseClient,
+            QuotaAlertStore,
+          ],
           useFactory: (
             ledger: UsageLedger,
             quota: QuotaService,
             catalogue: PlanCatalogue,
             reads: ReadLayer,
             database: DatabaseClient,
-          ) => new MeteringCommand(ledger, quota, catalogue, reads, database),
+            alerts: QuotaAlertStore,
+          ) => new MeteringCommand(ledger, quota, catalogue, reads, database, alerts),
         },
         {
           provide: AiConcurrency,

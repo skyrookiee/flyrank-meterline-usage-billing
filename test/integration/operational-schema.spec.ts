@@ -60,6 +60,12 @@ const ALERTS_COLUMNS = [
   { name: 'message', type: 'text', nullable: 'NO', default: null },
   { name: 'status', type: 'alert_status', nullable: 'NO', default: 'open' },
   { name: 'created_at', type: 'timestamptz', nullable: 'NO', default: 'now' },
+  { name: 'usage_dimension', type: 'usage_dimension', nullable: 'YES', default: null },
+  { name: 'threshold_percent', type: 'int4', nullable: 'YES', default: null },
+  { name: 'used_quantity', type: 'int8', nullable: 'YES', default: null },
+  { name: 'limit_quantity', type: 'int8', nullable: 'YES', default: null },
+  { name: 'period_start', type: 'timestamptz', nullable: 'YES', default: null },
+  { name: 'period_end', type: 'timestamptz', nullable: 'YES', default: null },
 ];
 
 interface Refusal {
@@ -200,7 +206,7 @@ describe('the provider event, job run, issue and alert schema', () => {
   }
 
   describe('the catalogue', () => {
-    it('has the four tables', async () => {
+    it('IT-SCH-03 has the four tables', async () => {
       const client = await migratedDatabase('meterline_it_sch_03_a');
 
       const tables = await client.query(

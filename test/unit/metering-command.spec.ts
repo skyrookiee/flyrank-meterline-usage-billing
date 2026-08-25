@@ -316,6 +316,13 @@ function build(
     }),
   };
 
+  const alerts = {
+    raise: jest.fn(() => {
+      steps.push('alert');
+      return Promise.resolve(true);
+    }),
+  };
+
   const client = new DatabaseClient({
     url: 'postgresql://meterline:a-password@127.0.0.1:5432/meterline',
     maxConnections: 1,
@@ -343,7 +350,7 @@ function build(
     transaction: <T>(work: (tx: Transaction) => Promise<T>): Promise<T> => work(TRANSACTION),
   };
 
-  return new MeteringCommand(ledger, quota, catalogue, new ReadLayer(client), database);
+  return new MeteringCommand(ledger, quota, catalogue, new ReadLayer(client), database, alerts);
 }
 
                                                                          
