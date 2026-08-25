@@ -8,7 +8,7 @@ import { MigrationRunner } from '../../src/database/migration-runner';
 import { readMigrations } from '../../src/database/migrations';
 import { AccessTokenService } from '../../src/identity/access-token';
 import { reserveFreePort } from '../helpers/app-process';
-import { captureLogLines } from '../helpers/log-capture';
+import { captureLogLines, parseLogLines } from '../helpers/log-capture';
 import { PaymentDouble } from '../helpers/payment-double';
 import { ProviderDouble } from '../helpers/provider-double';
 import { startTestDatabase } from '../helpers/postgres';
@@ -484,6 +484,19 @@ describe('the capstone journey, end to end', () => {
     expect(logText).not.toContain(PROVIDER_KEY);
     expect(logText.toLowerCase()).not.toContain('authorization');
     expect(logText.toLowerCase()).not.toContain('bearer ');
+
+                                                                                                 
+                                                                                            
+    const requestLines = parseLogLines(journey.logLines).filter(
+      (line) => line['event'] === 'http.request',
+    );
+    expect(requestLines.length).toBeGreaterThan(10);
+    for (const line of requestLines) {
+      expect(typeof line['requestId']).toBe('string');
+      expect(typeof line['route']).toBe('string');
+      expect(typeof line['method']).toBe('string');
+      expect(typeof line['status']).toBe('number');
+    }
 
                                                                                                  
                                                                                             
