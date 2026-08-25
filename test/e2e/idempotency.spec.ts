@@ -85,7 +85,7 @@ describe('the idempotency key and the request fingerprint', () => {
     database?.stop();
   });
 
-  it('refuses a key it cannot use, and names the field', async () => {
+  it('E2E-MTR-01 refuses a key it cannot use, and names the field', async () => {
     const unusable: readonly { readonly label: string; readonly key: string }[] = [
       { label: 'an empty key', key: '' },
       { label: 'a key of only whitespace', key: '   ' },

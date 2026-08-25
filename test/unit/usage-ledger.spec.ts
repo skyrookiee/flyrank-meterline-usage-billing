@@ -46,7 +46,7 @@ function requestOf(overrides: Partial<EventRequest> = {}): EventRequest {
 }
 
 describe('the event built for an API call', () => {
-  it('carries the API-call dimension, the API-call type, one call and the internal provider', () => {
+  it('UT-MTR-03 carries the API-call dimension, the API-call type, one call and the internal provider', () => {
     const event = buildEvent(requestOf(), PERIOD);
 
     expect(event.usageDimension).toBe('api_call');
@@ -56,13 +56,13 @@ describe('the event built for an API call', () => {
     expect(event.providerRequestId).toBeNull();
   });
 
-  it('carries the pricing version it was given', () => {
+  it('UT-MTR-03 carries the pricing version it was given', () => {
     const event = buildEvent(requestOf({ pricingVersion: 'v1' }), PERIOD);
 
     expect(event.pricingVersion).toBe('v1');
   });
 
-  it('carries the metadata when one was supplied and nothing when none was', () => {
+  it('UT-MTR-03 carries the metadata when one was supplied and nothing when none was', () => {
     const withMetadata = buildEvent(requestOf({ usageDetail: { source: 'batch' } }), PERIOD);
     const without = buildEvent(requestOf(), PERIOD);
 
@@ -70,7 +70,7 @@ describe('the event built for an API call', () => {
     expect(without.usageDetail).toBeNull();
   });
 
-  it('carries the period of the subscription rather than the calendar month', () => {
+  it('UT-MTR-03 carries the period of the subscription rather than the calendar month', () => {
     const event = buildEvent(requestOf(), PERIOD);
 
     expect(event.periodStart).toBe(PERIOD.start);
@@ -79,7 +79,7 @@ describe('the event built for an API call', () => {
     expect(event.periodStart.getUTCDate()).toBe(15);
   });
 
-  it('carries the AI-token dimension and the values an AI request produced', () => {
+  it('UT-MTR-03 carries the AI-token dimension and the values an AI request produced', () => {
     const event = buildEvent(
       requestOf({
         dimension: 'ai_token',
@@ -105,17 +105,17 @@ describe('the event built for an API call', () => {
 });
 
 describe('the response stored with an event', () => {
-  it('is the serialised response the first caller received', () => {
+  it('UT-MTR-03 is the serialised response the first caller received', () => {
     expect(snapshotOf(RESPONSE)).toBe(
       '{"usageEvent":{"id":"11111111-1111-4111-8111-111111111111","createdAt":"2026-10-27T09:00:00.000Z"},"usage":{"apiCall":{"used":1,"limit":1000,"remaining":999}}}',
     );
   });
 
-  it('round-trips exactly', () => {
+  it('UT-MTR-03 round-trips exactly', () => {
     expect(JSON.parse(snapshotOf(RESPONSE))).toEqual(RESPONSE);
   });
 
-  it('keeps the event identifier and the creation instant the response was built with', () => {
+  it('UT-MTR-03 keeps the event identifier and the creation instant the response was built with', () => {
     const identity = {
       id: '11111111-1111-4111-8111-111111111111',
       createdAt: new Date('2026-10-27T09:00:00.000Z'),
@@ -129,7 +129,7 @@ describe('the response stored with an event', () => {
     expect(stored.usageEvent.createdAt).toBe(identity.createdAt.toISOString());
   });
 
-  it('is different for two different callers', () => {
+  it('UT-MTR-03 is different for two different callers', () => {
     const first = snapshotOf({ usageEvent: { id: 'event-1' } });
     const second = snapshotOf({ usageEvent: { id: 'event-2' } });
 
@@ -167,12 +167,20 @@ describe('the committed usage of one dimension', () => {
 });
 
 describe('what the service offers for a recorded event', () => {
-  it('offers no path that changes one', () => {
+  it('UT-MTR-04 offers no path that changes one', () => {
     const changing = sourceFiles(SOURCE_ROOT).filter((file) =>
       /update\s+usage_events|delete\s+from\s+usage_events/i.test(readFileSync(file, 'utf8')),
     );
 
     expect(changing.map(nameOf)).toEqual([]);
+  });
+
+  it('UT-MTR-04 lets the database decide whether the row is new', () => {
+    const ledger = readFileSync(join(SOURCE_ROOT, 'metering', 'usage-ledger.ts'), 'utf8');
+
+    console.log('the insert the ledger writes', ledger.includes('ON CONFLICT'));
+
+    expect(ledger).toContain('ON CONFLICT (tenant_id, idempotency_key) DO NOTHING');
   });
 });
 

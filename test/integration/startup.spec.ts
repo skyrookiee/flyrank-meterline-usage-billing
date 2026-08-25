@@ -347,7 +347,7 @@ describe('the ordered startup', () => {
     docker('volume', 'rm', '-f', VOLUME);
   });
 
-  it('observes the database, then the schema, then the application', () => {
+  it('IT-CNT-02 observes the database, then the schema, then the application', () => {
     const database = observations.find((item) => item.fact === 'database');
     const schema = observations.find((item) => item.fact === 'schema');
     const application = observations.find((item) => item.fact === 'application');
@@ -526,7 +526,7 @@ describe('a startup step that fails', () => {
     docker('volume', 'rm', '-f', INCOMPATIBLE_VOLUME);
   });
 
-  it('stops the container with a non-zero exit and names the step', async () => {
+  it('IT-CNT-03 stops the container with a non-zero exit and names the step', async () => {
     docker('rm', '-f', FAILING_CONTAINER);
     docker('volume', 'rm', '-f', FAILING_VOLUME);
 

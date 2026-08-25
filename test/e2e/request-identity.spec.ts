@@ -51,7 +51,7 @@ describe('the running service', () => {
     await service.app.close().catch(() => undefined);
   });
 
-  it('answers a failing request with the identifier in the header, the log line and the body', async () => {
+  it('E2E-OPS-02 answers a failing request with the identifier in the header, the log line and the body', async () => {
     const capture = captureLogLines();
 
     const response = await request(server)
@@ -92,7 +92,7 @@ describe('the running service', () => {
     expect(written).not.toContain('not-safe!');
   });
 
-  it('keeps a credential out of the log line and out of the response', async () => {
+  it('E2E-OPS-05 keeps a credential out of the log line and out of the response', async () => {
     const capture = captureLogLines();
 
     const response = await request(server)

@@ -31,35 +31,35 @@ describe('the registration payload', () => {
     expect([...REGISTRATION_FIELDS]).toEqual(['email', 'password', 'tenantName']);
   });
 
-  it('accepts a conforming payload', () => {
+  it('UT-IDN-07 accepts a conforming payload', () => {
     const result = validateRegistrationPayload(CONFORMING);
 
     expect(result.ok).toBe(true);
   });
 
-  it('refuses a missing address and names the field', () => {
+  it('UT-IDN-07 refuses a missing address and names the field', () => {
     const result = validateRegistrationPayload({ ...CONFORMING, email: undefined });
 
     expect(result.ok).toBe(false);
     expect(fieldsOf({ ...CONFORMING, email: undefined })).toContain('email');
   });
 
-  it('refuses a malformed address and names the field', () => {
+  it('UT-IDN-07 refuses a malformed address and names the field', () => {
     expect(fieldsOf({ ...CONFORMING, email: 'not-an-address' })).toContain('email');
     expect(fieldsOf({ ...CONFORMING, email: 'ada@' })).toContain('email');
     expect(fieldsOf({ ...CONFORMING, email: '@example.com' })).toContain('email');
     expect(fieldsOf({ ...CONFORMING, email: 'ada example@test.com' })).toContain('email');
   });
 
-  it('refuses an address without a domain and names the field', () => {
+  it('UT-IDN-07 refuses an address without a domain and names the field', () => {
     expect(fieldsOf({ ...CONFORMING, email: 'ada@example' })).toContain('email');
   });
 
-  it('refuses a missing password and names the field', () => {
+  it('UT-IDN-07 refuses a missing password and names the field', () => {
     expect(fieldsOf({ ...CONFORMING, password: undefined })).toContain('password');
   });
 
-  it('refuses a password below the creation minimum and names the field', () => {
+  it('UT-IDN-07 refuses a password below the creation minimum and names the field', () => {
     const result = validateRegistrationPayload({
       ...CONFORMING,
       password: 'a'.repeat(PASSWORD_MIN_LENGTH - 1),
@@ -71,38 +71,38 @@ describe('the registration payload', () => {
     );
   });
 
-  it('refuses a password above the creation maximum and names the field', () => {
+  it('UT-IDN-07 refuses a password above the creation maximum and names the field', () => {
     expect(fieldsOf({ ...CONFORMING, password: 'a'.repeat(PASSWORD_MAX_LENGTH + 1) })).toContain(
       'password',
     );
   });
 
-  it('refuses a common password and names the field', () => {
+  it('UT-IDN-07 refuses a common password and names the field', () => {
     expect(fieldsOf({ ...CONFORMING, password: 'password1234' })).toContain('password');
   });
 
-  it('refuses a missing display name and names the field', () => {
+  it('UT-IDN-07 refuses a missing display name and names the field', () => {
     expect(fieldsOf({ ...CONFORMING, tenantName: undefined })).toContain('tenantName');
   });
 
-  it('refuses a display name below the minimum and names the field', () => {
+  it('UT-IDN-07 refuses a display name below the minimum and names the field', () => {
     expect(fieldsOf({ ...CONFORMING, tenantName: 'a' })).toContain('tenantName');
   });
 
-  it('refuses a display name above the maximum and names the field', () => {
+  it('UT-IDN-07 refuses a display name above the maximum and names the field', () => {
     expect(
       fieldsOf({ ...CONFORMING, tenantName: 'a'.repeat(TENANT_NAME_MAX_LENGTH + 1) }),
     ).toContain('tenantName');
   });
 
-  it('refuses an undeclared property and names it', () => {
+  it('UT-IDN-07 refuses an undeclared property and names it', () => {
     const result = validateRegistrationPayload({ ...CONFORMING, slug: 'chosen-by-the-caller' });
 
     expect(result.ok).toBe(false);
     expect(fieldsOf({ ...CONFORMING, slug: 'chosen-by-the-caller' })).toContain('slug');
   });
 
-  it('names every offending field in one answer', () => {
+  it('UT-IDN-07 names every offending field in one answer', () => {
     const fields = fieldsOf({
       email: 'not-an-address',
       password: 'short',
@@ -113,7 +113,7 @@ describe('the registration payload', () => {
     expect(fields).toEqual(['email', 'password', 'tenantName', 'slug']);
   });
 
-  it('accepts the two boundary lengths', () => {
+  it('UT-IDN-04 accepts the two boundary lengths', () => {
     expect(
       validateRegistrationPayload({
         ...CONFORMING,

@@ -157,7 +157,7 @@ describe('the container health and the restart policy', () => {
     expect(healthStatus()).toBe('unhealthy');
   }, 300_000);
 
-  it('restarts the container when the health is lost, and the data survives', async () => {
+  it('IT-CNT-06 restarts the container when the health is lost, and the data survives', async () => {
     const before = restartCount();
     expect(recordedBefore).toEqual(shippedMigrations());
 

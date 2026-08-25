@@ -168,14 +168,14 @@ describe('the compose stack', () => {
       expect(readEnvironment(environmentFile).DATABASE_URL).toContain('db.example.internal');
     });
 
-    it('answers the published port with the readiness endpoint', async () => {
+    it('IT-CNT-04 answers the published port with the readiness endpoint', async () => {
       const readiness = await get(`http://127.0.0.1:${publishedPort}/health/ready`);
 
       expect(readiness.status).toBe(200);
       expect(readiness.body).toContain('"status":"ok"');
     });
 
-    it('carries no environment file and no credential in the image', () => {
+    it('IT-CNT-05 carries no environment file and no credential in the image', () => {
       const entries = run('docker', ['exec', container, 'ls', '/app'])
         .output.split('\n')
         .map((line) => line.trim())
@@ -214,7 +214,7 @@ describe('the compose stack', () => {
   });
 
   describe('the persistence', () => {
-    it('keeps a row written before a restart, and does not apply the schema again', async () => {
+    it('IT-CNT-10 keeps a row written before a restart, and does not apply the schema again', async () => {
       const before = run('docker', [
         'exec',
         '-e',

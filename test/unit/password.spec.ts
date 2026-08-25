@@ -23,14 +23,14 @@ describe('the password hasher', () => {
   const hasher = new PasswordHasher(COST);
   const password = 'correct horse battery staple';
 
-  it('produces a PHC string that carries the configured cost', async () => {
+  it('UT-IDN-01 produces a PHC string that carries the configured cost', async () => {
     const stored = await hasher.hash(password);
 
     expect(stored).toMatch(/^\$argon2id\$v=19\$m=19456,p=1,t=2\$[A-Za-z0-9+/]+\$[A-Za-z0-9+/]+$/);
     expect(stored).not.toContain(password);
   });
 
-  it('produces a different stored credential every time, and both verify', async () => {
+  it('UT-IDN-01 produces a different stored credential every time, and both verify', async () => {
     const first = await hasher.hash(password);
     const second = await hasher.hash(password);
 
@@ -48,7 +48,7 @@ describe('the password hasher', () => {
     expect(costOf(first)).toBe('$argon2id$v=19$m=19456,p=1,t=2');
   });
 
-  it('verifies the right password and refuses a different one', async () => {
+  it('UT-IDN-02 verifies the right password and refuses a different one', async () => {
     const stored = await hasher.hash(password);
 
     await expect(hasher.verify(stored, password)).resolves.toBe(true);
@@ -56,13 +56,13 @@ describe('the password hasher', () => {
     await expect(hasher.verify(stored, 'Correct horse battery staple')).resolves.toBe(false);
   });
 
-  it('refuses an empty password', async () => {
+  it('UT-IDN-02 refuses an empty password', async () => {
     const stored = await hasher.hash(password);
 
     await expect(hasher.verify(stored, '')).resolves.toBe(false);
   });
 
-  it('treats a stored credential that is not a well-formed string as a mismatch', async () => {
+  it('UT-IDN-02 treats a stored credential that is not a well-formed string as a mismatch', async () => {
     await expect(hasher.verify('not-a-phc-string', password)).resolves.toBe(false);
     await expect(hasher.verify('', password)).resolves.toBe(false);
     await expect(hasher.verify('$argon2id$v=19$m=1,p=1,t=1$bad$bad', password)).resolves.toBe(
@@ -70,7 +70,7 @@ describe('the password hasher', () => {
     );
   });
 
-  it('leaves the stored credential unchanged when a comparison fails', async () => {
+  it('UT-IDN-02 leaves the stored credential unchanged when a comparison fails', async () => {
     const stored = await hasher.hash(password);
 
     await hasher.verify(stored, 'a-different-password');
@@ -105,39 +105,39 @@ describe('the password hasher', () => {
 });
 
 describe('the creation password policy', () => {
-  it('accepts a password that satisfies the policy', () => {
+  it('UT-IDN-03 accepts a password that satisfies the policy', () => {
     expect(checkPasswordForCreation('correct horse battery staple')).toBeUndefined();
   });
 
-  it('refuses a password below the minimum length', () => {
+  it('UT-IDN-03 refuses a password below the minimum length', () => {
     const problem = checkPasswordForCreation('a'.repeat(PASSWORD_MIN_LENGTH - 1));
 
     expect(problem?.field).toBe('password');
     expect(problem?.reason).toContain(String(PASSWORD_MIN_LENGTH));
   });
 
-  it('refuses a password above the maximum length', () => {
+  it('UT-IDN-03 refuses a password above the maximum length', () => {
     const problem = checkPasswordForCreation('a'.repeat(PASSWORD_MAX_LENGTH + 1));
 
     expect(problem?.field).toBe('password');
     expect(problem?.reason).toContain(String(PASSWORD_MAX_LENGTH));
   });
 
-  it('refuses a common password', () => {
+  it('UT-IDN-03 refuses a common password', () => {
     const problem = checkPasswordForCreation(COMMON_PASSWORDS[0] as string);
 
     expect(problem?.field).toBe('password');
     expect(problem?.reason).toMatch(/common/i);
   });
 
-  it('lists only passwords the length rule would have accepted', () => {
+  it('UT-IDN-03 lists only passwords the length rule would have accepted', () => {
     for (const listed of COMMON_PASSWORDS) {
       expect(listed.length).toBeGreaterThanOrEqual(PASSWORD_MIN_LENGTH);
       expect(listed.length).toBeLessThanOrEqual(PASSWORD_MAX_LENGTH);
     }
   });
 
-  it('refuses a common password whatever the case of one letter', () => {
+  it('UT-IDN-03 refuses a common password whatever the case of one letter', () => {
     const listed = COMMON_PASSWORDS[0] as string;
     const varied = listed[0]!.toUpperCase() + listed.slice(1);
 

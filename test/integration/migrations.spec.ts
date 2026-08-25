@@ -76,7 +76,7 @@ describe('the migration runner', () => {
     return client;
   }
 
-  it('applies every migration in order and records each one', async () => {
+  it('IT-CNT-07 applies every migration in order and records each one', async () => {
     const client = await freshDatabase('meterline_it_db_01');
     const store = storeOf({ '0001_first.sql': FIRST, '0002_second.sql': SECOND });
     const runner = new MigrationRunner(client, readMigrations(store));
@@ -145,7 +145,7 @@ describe('the migration runner', () => {
     await client.close();
   });
 
-  it('applies nothing on a second run and writes no row', async () => {
+  it('IT-CNT-08 applies nothing on a second run and writes no row', async () => {
     const client = await freshDatabase('meterline_it_db_02');
     const store = storeOf({ '0001_first.sql': FIRST, '0002_second.sql': SECOND });
     const runner = new MigrationRunner(client, readMigrations(store));
@@ -222,7 +222,7 @@ describe('the migration runner', () => {
     await client.close();
   });
 
-  it('leaves no trace of a migration that fails partway', async () => {
+  it('IT-CNT-09 leaves no trace of a migration that fails partway', async () => {
     const client = await freshDatabase('meterline_it_db_02_broken');
     const store = storeOf({
       '0001_first.sql': FIRST,

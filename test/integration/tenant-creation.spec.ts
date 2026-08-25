@@ -69,7 +69,7 @@ describe('the tenant creation', () => {
     return client;
   }
 
-  it('creates one tenant with the derived identifier, the trimmed name and the active status', async () => {
+  it('IT-IDN-02 creates one tenant with the derived identifier, the trimmed name and the active status', async () => {
     const client = await migratedDatabase('meterline_it_db_22_a');
     const creator = new TenantCreator(client);
 

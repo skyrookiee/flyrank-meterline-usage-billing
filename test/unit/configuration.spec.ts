@@ -34,7 +34,7 @@ function generateSecret(): string {
 }
 
 describe('the configuration contract', () => {
-  it('names every required variable that is missing, with its remedy', () => {
+  it('UT-OPS-05 names every required variable that is missing, with its remedy', () => {
     for (const rule of RULES.filter((candidate) => candidate.mandatory)) {
       const environment: NodeJS.ProcessEnv = { ...COMPLETE_ENVIRONMENT };
       delete environment[rule.name];
@@ -54,7 +54,7 @@ describe('the configuration contract', () => {
     }
   });
 
-  it('rejects a malformed value by name and without echoing the value', () => {
+  it('UT-OPS-06 rejects a malformed value by name and without echoing the value', () => {
     const cases: { variable: string; value: string }[] = [
       { variable: 'OPENAI_REASONING_EFFORT', value: 'none' },
       { variable: 'JWT_SECRET', value: 'too-short' },
@@ -80,7 +80,7 @@ describe('the configuration contract', () => {
     }
   });
 
-  it('reports every required variable exactly once for an empty environment', () => {
+  it('UT-OPS-07 reports every required variable exactly once for an empty environment', () => {
     const result = validateConfiguration({});
 
     expect(result.ok).toBe(false);
@@ -137,7 +137,7 @@ describe('the configuration contract', () => {
     }
   });
 
-  it('refuses an unknown log level and lists the permitted levels', () => {
+  it('UT-OPS-07 refuses an unknown log level and lists the permitted levels', () => {
     const result = validateConfiguration({ ...COMPLETE_ENVIRONMENT, LOG_LEVEL: 'verbose' });
 
     expect(result.ok).toBe(false);
@@ -151,7 +151,7 @@ describe('the configuration contract', () => {
     expect(result.problems[0]?.reason).toContain('error');
   });
 
-  it('keeps every secret out of the serialised configuration', () => {
+  it('UT-OPS-08 keeps every secret out of the serialised configuration', () => {
     const result = validateConfiguration({
       ...COMPLETE_ENVIRONMENT,
       DATABASE_URL: 'postgresql://user:password@localhost:5432/meterline',
@@ -204,7 +204,7 @@ describe('the configuration contract', () => {
     expect(publicView.logLevel).toBe('info');
   });
 
-  it('replaces a secret value with the placeholder and leaves every other value alone', () => {
+  it('UT-OPS-08 replaces a secret value with the placeholder and leaves every other value alone', () => {
     const redacted = redact({
       jwtSecret: SIGNING_SECRET,
       port: 3200,

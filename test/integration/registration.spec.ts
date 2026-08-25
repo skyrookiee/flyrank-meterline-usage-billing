@@ -125,7 +125,7 @@ describe('the registration route', () => {
     database?.stop();
   });
 
-  it('creates one tenant, one owner user, and one base subscription', async () => {
+  it('IT-IDN-03 creates one tenant, one owner user, and one base subscription', async () => {
     const response = await request(server)
       .post('/v1/auth/register')
       .send({ ...PAYLOAD, email: 'ada@example.com' });
@@ -237,7 +237,7 @@ describe('the registration route', () => {
     expect(rows.rows[0]?.['total']).toBe(0);
   });
 
-  it('refuses a duplicate address and discloses nothing about the existing user', async () => {
+  it('IT-IDN-04 refuses a duplicate address and discloses nothing about the existing user', async () => {
     const first = await request(server)
       .post('/v1/auth/register')
       .send({ ...PAYLOAD, email: 'duplicate@example.com' });

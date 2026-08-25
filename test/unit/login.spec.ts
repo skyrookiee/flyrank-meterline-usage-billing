@@ -121,7 +121,7 @@ async function failureOf(work: Promise<unknown>): Promise<ServiceError | undefin
 }
 
 describe('the login that finds no user', () => {
-  it('still performs exactly one comparison, against the dummy credential', async () => {
+  it('UT-IDN-08 still performs exactly one comparison, against the dummy credential', async () => {
     const store = new FakeStore();
     const hasher = new CountingHasher();
 
@@ -137,7 +137,7 @@ describe('the login that finds no user', () => {
     expect(hasher.compared).toEqual([]);
   });
 
-  it('refuses with the standard unauthorised failure', async () => {
+  it('UT-IDN-08 refuses with the standard unauthorised failure', async () => {
     const store = new FakeStore();
     const hasher = new CountingHasher();
 
@@ -167,7 +167,7 @@ describe('the login that finds no user', () => {
 });
 
 describe('the login that finds a user', () => {
-  it('refuses a wrong password with the same failure the unknown address gets', async () => {
+  it('UT-IDN-08 refuses a wrong password with the same failure the unknown address gets', async () => {
     const store = new FakeStore();
     store.user = {
       id: 'user-1',
@@ -224,7 +224,7 @@ describe('the login that finds a user', () => {
 });
 
 describe('the login-time password rule', () => {
-  it('lets a password shorter than the creation minimum reach the comparison', async () => {
+  it('UT-IDN-04 lets a password shorter than the creation minimum reach the comparison', async () => {
     const store = new FakeStore();
     const hasher = new CountingHasher();
 
@@ -236,7 +236,7 @@ describe('the login-time password rule', () => {
     expect(hasher.dummies).toEqual(['short']);
   });
 
-  it('refuses a password over the ceiling before anything is compared', async () => {
+  it('UT-IDN-04 refuses a password over the ceiling before anything is compared', async () => {
     const store = new FakeStore();
     const hasher = new CountingHasher();
 
@@ -254,7 +254,7 @@ describe('the login-time password rule', () => {
     expect(store.statements).toEqual([]);
   });
 
-  it('refuses an absent password before anything is compared', async () => {
+  it('UT-IDN-04 refuses an absent password before anything is compared', async () => {
     const store = new FakeStore();
     const hasher = new CountingHasher();
 

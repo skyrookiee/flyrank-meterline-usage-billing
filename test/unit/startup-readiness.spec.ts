@@ -15,7 +15,7 @@ function fakeClock(): { now: () => number; sleep: (ms: number) => Promise<void> 
 }
 
 describe('the readiness wait', () => {
-  it('retries until the database accepts connections', async () => {
+  it('UT-CNT-03 retries until the database accepts connections', async () => {
     const clock = fakeClock();
     const probe = jest
       .fn<Promise<boolean>, []>()
@@ -35,7 +35,7 @@ describe('the readiness wait', () => {
     expect(probe).toHaveBeenCalledTimes(3);
   });
 
-  it('gives up at its deadline and reports the failure', async () => {
+  it('UT-CNT-03 gives up at its deadline and reports the failure', async () => {
     const clock = fakeClock();
     const probe = jest.fn<Promise<boolean>, []>().mockResolvedValue(false);
 
@@ -50,7 +50,7 @@ describe('the readiness wait', () => {
     ).rejects.toThrow(ReadinessTimeout);
   });
 
-  it('never enters the schema phase when the database does not become ready', async () => {
+  it('UT-CNT-03 never enters the schema phase when the database does not become ready', async () => {
     const clock = fakeClock();
     const schema = jest.fn<Promise<PhaseOutcome>, []>().mockResolvedValue({ outcome: 'applied' });
 

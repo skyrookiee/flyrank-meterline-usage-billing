@@ -129,7 +129,7 @@ describe('the login journey', () => {
     database?.stop();
   });
 
-  it('exchanges a valid credential for a token and the current tenant and plan', async () => {
+  it('E2E-IDN-01 exchanges a valid credential for a token and the current tenant and plan', async () => {
     const response = await request(server)
       .post('/v1/auth/login')
       .send({ email: 'ada@example.com', password: PASSWORD });

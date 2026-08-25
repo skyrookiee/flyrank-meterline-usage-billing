@@ -56,11 +56,11 @@ afterEach(() => {
 });
 
 describe('the project skeleton and the build pipeline', () => {
-  it('names the service meterline in the package identity', () => {
+  it('UT-OPS-04 names the service meterline in the package identity', () => {
     expect(manifest.name).toBe('meterline');
   });
 
-  it('declares the compiler contract the programme depends on', () => {
+  it('UT-OPS-04 declares the compiler contract the programme depends on', () => {
     const options = tsconfig.compilerOptions;
 
     expect(options['strict']).toBe(true);
@@ -70,7 +70,7 @@ describe('the project skeleton and the build pipeline', () => {
     expect(options['exactOptionalPropertyTypes']).toBe(true);
   });
 
-  it('exposes exactly the unit, integration and end-to-end test projects', () => {
+  it('IT-OPS-02 UT-OPS-04 exposes exactly the unit, integration and end-to-end test projects', () => {
     expect(jestConfig.projects.map((project) => project.displayName)).toEqual([
       'unit',
       'integration',

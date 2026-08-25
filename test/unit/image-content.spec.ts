@@ -20,11 +20,11 @@ const declaredContent: ImageContent = {
 };
 
 describe('the content policy of the published image', () => {
-  it('accepts the content the runtime stage is declared to receive', () => {
+  it('UT-CNT-05 accepts the content the runtime stage is declared to receive', () => {
     expect(policyViolations(declaredContent, developmentDependencies)).toEqual([]);
   });
 
-  it('names a development dependency that reached the image', () => {
+  it('UT-CNT-05 names a development dependency that reached the image', () => {
     const violations = policyViolations(
       { ...declaredContent, installedPackages: [...declaredContent.installedPackages, 'jest'] },
       developmentDependencies,
@@ -33,7 +33,7 @@ describe('the content policy of the published image', () => {
     expect(violations).toEqual(['the image carries the development dependency jest']);
   });
 
-  it('names an environment file that reached the image', () => {
+  it('UT-CNT-05 names an environment file that reached the image', () => {
     const violations = policyViolations(
       { ...declaredContent, applicationEntries: [...declaredContent.applicationEntries, '.env'] },
       developmentDependencies,

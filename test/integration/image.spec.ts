@@ -167,7 +167,7 @@ describe('the published image', () => {
     expect(liveness.body).toContain('"service":"meterline"');
   });
 
-  it('carries the compiled output, the production dependencies and the schema assets, and nothing else', () => {
+  it('IT-CNT-01 carries the compiled output, the production dependencies and the schema assets, and nothing else', () => {
     const entries = dockerOrThrow('exec', CONTAINER, 'ls', '/app')
       .split('\n')
       .map((line) => line.trim())

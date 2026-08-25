@@ -299,7 +299,7 @@ describe('the plan, subscription, ledger and rollup schema', () => {
   }
 
   describe('the catalogue', () => {
-    it('has the four tables', async () => {
+    it('IT-SCH-02 has the four tables', async () => {
       const client = await migratedDatabase('meterline_it_sch_02_a');
 
       const tables = await client.query(

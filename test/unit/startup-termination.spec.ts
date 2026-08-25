@@ -31,7 +31,7 @@ function recordingPlan(drain: () => Promise<number | null>): {
 }
 
 describe('the termination sequence', () => {
-  it('stops the requests, drains, closes the pool and stops the database, in that order', async () => {
+  it('UT-CNT-02 stops the requests, drains, closes the pool and stops the database, in that order', async () => {
     const { plan, order } = recordingPlan(() => Promise.resolve(0));
 
     await terminate(plan);
@@ -45,7 +45,7 @@ describe('the termination sequence', () => {
     ]);
   });
 
-  it('stops the database even when the drain overruns its deadline', async () => {
+  it('UT-CNT-02 stops the database even when the drain overruns its deadline', async () => {
     const { plan, order } = recordingPlan(() => Promise.resolve(null));
 
     await terminate(plan);
@@ -59,7 +59,7 @@ describe('the termination sequence', () => {
     ]);
   });
 
-  it('exits with the status the application reported', async () => {
+  it('UT-CNT-02 exits with the status the application reported', async () => {
     const { plan, order } = recordingPlan(() => Promise.resolve(3));
 
     await terminate(plan);

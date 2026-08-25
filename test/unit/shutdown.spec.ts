@@ -23,7 +23,7 @@ class SlowController {
 class SlowModule {}
 
 describe('the termination of the service', () => {
-  it('closes the application and reports success when it is asked to stop', async () => {
+  it('UT-OPS-11 closes the application and reports success when it is asked to stop', async () => {
     const close = jest.fn(() => Promise.resolve());
     const exit = jest.fn();
 
@@ -34,7 +34,7 @@ describe('the termination of the service', () => {
     expect(exit).toHaveBeenCalledWith(0);
   });
 
-  it('completes the request in flight and releases the port', async () => {
+  it('UT-OPS-11 completes the request in flight and releases the port', async () => {
     const app = await NestFactory.create(SlowModule, { logger: false });
     await app.listen(0);
     const server = app.getHttpServer() as Server;
@@ -62,7 +62,7 @@ describe('the termination of the service', () => {
     expect(await isPortFree(port)).toBe(true);
   });
 
-  it('refuses a connection that arrives after the shutdown', async () => {
+  it('UT-OPS-11 refuses a connection that arrives after the shutdown', async () => {
     const app = await NestFactory.create(SlowModule, { logger: false });
     await app.listen(0);
     const port = Number(new URL(await app.getUrl()).port);

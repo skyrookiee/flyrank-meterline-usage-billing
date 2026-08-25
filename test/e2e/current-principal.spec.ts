@@ -158,7 +158,7 @@ describe('the current principal', () => {
     return answer.rows[0] as unknown as StoredRow;
   }
 
-  it('answers with the user, the tenant, the role and the current plan', async () => {
+  it('E2E-IDN-05 answers with the user, the tenant, the role and the current plan', async () => {
     const response = await request(server)
       .get('/v1/auth/me')
       .set('Authorization', `Bearer ${session.accessToken}`);
@@ -269,7 +269,7 @@ describe('the current principal', () => {
     ]);
   });
 
-  it('answers the same whether or not the query string names another tenant', async () => {
+  it('E2E-IDN-06 answers the same whether or not the query string names another tenant', async () => {
     const plain = await request(server)
       .get('/v1/auth/me')
       .set('Authorization', `Bearer ${session.accessToken}`);

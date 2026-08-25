@@ -13,7 +13,7 @@ function healthService(): HealthService {
 }
 
 describe('the health of the service', () => {
-  it('reports the liveness of the process and touches nothing', () => {
+  it('UT-OPS-09 reports the liveness of the process and touches nothing', () => {
     const health = healthService();
     const run = jest.fn();
     health.register({ name: 'database', run });
@@ -62,7 +62,7 @@ describe('the health of the service', () => {
     expect(run).toHaveBeenCalledTimes(1);
   });
 
-  it('reports a failing check as degraded and discloses nothing', async () => {
+  it('UT-OPS-09 reports a failing check as degraded and discloses nothing', async () => {
     const health = healthService();
     health.register({
       name: 'database',

@@ -79,7 +79,7 @@ describe('the stored credential', () => {
     return String(answer.rows[0]?.['id']);
   }
 
-  it('stores a PHC-formatted Argon2id credential and holds no plaintext in the row', async () => {
+  it('IT-IDN-01 stores a PHC-formatted Argon2id credential and holds no plaintext in the row', async () => {
     const client = await migratedDatabase('meterline_it_db_21_a');
     const hasher = new PasswordHasher(COST);
     const tenantId = await insertTenant(client);

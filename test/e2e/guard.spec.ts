@@ -193,7 +193,7 @@ describe('the protected route', () => {
     expect(body.subscription.cancelAtPeriodEnd).toBe(false);
   });
 
-  it('refuses every way of failing, with one answer', async () => {
+  it('E2E-IDN-03 refuses every way of failing, with one answer', async () => {
     const principal = service.app.get(CurrentPrincipalQuery);
     const spy = jest.spyOn(principal, 'read');
 
@@ -405,7 +405,7 @@ describe('the public route surface', () => {
     database?.stop();
   });
 
-  it('answers every public route with no token', async () => {
+  it('E2E-IDN-04 answers every public route with no token', async () => {
     const liveness = await request(server).get('/health');
     const readiness = await request(server).get('/health/ready');
     const registration = await request(server)

@@ -67,7 +67,7 @@ describe('the wired application', () => {
     expect(exit).not.toHaveBeenCalled();
   });
 
-  it('starts with a complete environment and contains every component', async () => {
+  it('UT-OPS-12 starts with a complete environment and contains every component', async () => {
     const port = await reserveFreePort();
 
     const service = await startService({

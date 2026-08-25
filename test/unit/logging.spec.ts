@@ -40,7 +40,7 @@ describe('the structured log', () => {
     expect(line?.['method']).toBe('GET');
   });
 
-  it('replaces every sensitive value with the placeholder at every level', () => {
+  it('UT-OPS-03 replaces every sensitive value with the placeholder at every level', () => {
     setLogLevel('debug');
     const capture = captureLogLines();
 
@@ -75,7 +75,7 @@ describe('the structured log', () => {
     expect(written).not.toContain('a-nested-password');
   });
 
-  it('keeps a request body out of the line at every level but debug', () => {
+  it('UT-OPS-03 keeps a request body out of the line at every level but debug', () => {
     setLogLevel('debug');
     const capture = captureLogLines();
 
@@ -101,7 +101,7 @@ describe('the structured log', () => {
     expect(body['name']).toBe('a-name');
   });
 
-  it('replaces the database password with the placeholder', () => {
+  it('UT-OPS-03 replaces the database password with the placeholder', () => {
     const capture = captureLogLines();
 
     try {

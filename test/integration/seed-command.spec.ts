@@ -38,7 +38,7 @@ describe('the seed command', () => {
     database?.stop();
   });
 
-  it('creates the demo tenant, its owner account and its subscription', async () => {
+  it('IT-OPS-01 creates the demo tenant, its owner account and its subscription', async () => {
     const outcome = await seedDemoData(configurationOf(), application);
 
     expect(outcome.created).toBe(true);

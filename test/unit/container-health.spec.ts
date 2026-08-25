@@ -9,11 +9,11 @@ import {
 } from '../../src/deployment/container-health';
 
 describe('the container health', () => {
-  it('calls a 200 readiness healthy', () => {
+  it('UT-CNT-04 calls a 200 readiness healthy', () => {
     expect(classifyHealth(200)).toBe('healthy');
   });
 
-  it('calls a failing readiness unhealthy', () => {
+  it('UT-CNT-04 calls a failing readiness unhealthy', () => {
     expect(classifyHealth(503)).toBe('unhealthy');
     expect(classifyHealth(500)).toBe('unhealthy');
     expect(classifyHealth(404)).toBe('unhealthy');
@@ -24,7 +24,7 @@ describe('the container health', () => {
     expect(HEALTH_SOURCE_PATH).not.toBe(LIVENESS_PATH);
   });
 
-  it('takes no liveness answer at all, so one can never make a container healthy', () => {
+  it('UT-CNT-04 takes no liveness answer at all, so one can never make a container healthy', () => {
     expect(classifyHealth).toHaveLength(1);
     expect(classifyHealth(503)).toBe('unhealthy');
   });

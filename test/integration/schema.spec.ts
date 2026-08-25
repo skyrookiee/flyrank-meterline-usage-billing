@@ -113,7 +113,7 @@ describe('the tenancy and identity schema', () => {
   }
 
   describe('the catalogue', () => {
-    it('has the extension, the domain and the two tables', async () => {
+    it('IT-SCH-01 has the extension, the domain and the two tables', async () => {
       const client = await migratedDatabase('meterline_it_sch_01_a');
 
       const extensions = await client.query(

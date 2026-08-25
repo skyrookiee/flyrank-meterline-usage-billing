@@ -59,7 +59,7 @@ describe('the error contract', () => {
     expect({ ...ERROR_CATALOGUE }).toEqual(DOCUMENTED_CATALOGUE);
   });
 
-  it('answers every catalogue code with its documented status', () => {
+  it('UT-OPS-01 answers every catalogue code with its documented status', () => {
     for (const [code, status] of Object.entries(DOCUMENTED_CATALOGUE)) {
       const rendered = render(new ServiceError(code as ErrorCode, 'a documented failure'));
 

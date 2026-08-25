@@ -62,7 +62,7 @@ describe('the health routes of the running service', () => {
     database?.stop();
   });
 
-  it('answers liveness without a credential', async () => {
+  it('E2E-OPS-01 answers liveness without a credential', async () => {
     const response = await request(server).get('/health');
     const body = response.body as LivenessAnswer;
 

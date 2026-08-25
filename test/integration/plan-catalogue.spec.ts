@@ -142,7 +142,7 @@ describe('the seeded plan catalogue', () => {
     return answer.rows as unknown as Plan[];
   }
 
-  it('holds exactly the two published plans, with every value as an integer', async () => {
+  it('IT-SCH-04 holds exactly the two published plans, with every value as an integer', async () => {
     const client = await migratedDatabase('meterline_it_sch_04_a');
 
     const catalogue = await readCatalogue(client);

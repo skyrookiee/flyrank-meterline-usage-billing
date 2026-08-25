@@ -58,30 +58,30 @@ class FakeStore {
 }
 
 describe('the tenant identifier derivation', () => {
-  it('turns a plain display name into the expected identifier', () => {
+  it('UT-IDN-05 turns a plain display name into the expected identifier', () => {
     expect(deriveTenantIdentifier('Ada Analytics')).toBe('ada-analytics');
   });
 
-  it('normalises punctuation, spacing and capitalisation', () => {
+  it('UT-IDN-05 normalises punctuation, spacing and capitalisation', () => {
     expect(deriveTenantIdentifier('  Ada   Analytics, Ltd.  ')).toBe('ada-analytics-ltd');
   });
 
-  it('collapses a run of separators into one hyphen', () => {
+  it('UT-IDN-05 collapses a run of separators into one hyphen', () => {
     expect(deriveTenantIdentifier('Ada___Analytics')).toBe('ada-analytics');
   });
 
-  it('drops a leading and a trailing separator', () => {
+  it('UT-IDN-05 drops a leading and a trailing separator', () => {
     expect(deriveTenantIdentifier('--Ada--')).toBe('ada');
   });
 
-  it('keeps a name of exactly the maximum base length whole', () => {
+  it('UT-IDN-05 keeps a name of exactly the maximum base length whole', () => {
     const candidate = deriveTenantIdentifier('a'.repeat(TENANT_IDENTIFIER_MAX_LENGTH));
 
     expect(candidate).toHaveLength(TENANT_IDENTIFIER_MAX_LENGTH);
     expect(candidate).toBe('a'.repeat(TENANT_IDENTIFIER_MAX_LENGTH));
   });
 
-  it('truncates a name one character longer than the base', () => {
+  it('UT-IDN-05 truncates a name one character longer than the base', () => {
     const candidate = deriveTenantIdentifier('a'.repeat(TENANT_IDENTIFIER_MAX_LENGTH + 1));
 
     expect(candidate).toHaveLength(TENANT_IDENTIFIER_MAX_LENGTH);
@@ -93,7 +93,7 @@ describe('the tenant identifier derivation', () => {
     expect(deriveTenantIdentifier('日本語')).toBeUndefined();
   });
 
-  it('produces an identifier the store would accept for every case', () => {
+  it('UT-IDN-05 produces an identifier the store would accept for every case', () => {
     const names = [
       'Ada Analytics',
       '  Ada   Analytics, Ltd.  ',
@@ -113,26 +113,26 @@ describe('the tenant identifier derivation', () => {
 });
 
 describe('the display name rule', () => {
-  it('accepts a name of the minimum length and of the maximum length', () => {
+  it('UT-IDN-06 accepts a name of the minimum length and of the maximum length', () => {
     expect(checkTenantName('a'.repeat(TENANT_NAME_MIN_LENGTH))).toBeUndefined();
     expect(checkTenantName('a'.repeat(TENANT_NAME_MAX_LENGTH))).toBeUndefined();
   });
 
-  it('refuses a name below the minimum length, counting the trimmed name', () => {
+  it('UT-IDN-06 refuses a name below the minimum length, counting the trimmed name', () => {
     const problem = checkTenantName('a'.repeat(TENANT_NAME_MIN_LENGTH - 1));
 
     expect(problem?.field).toBe('tenantName');
     expect(problem?.reason).toContain(String(TENANT_NAME_MIN_LENGTH));
   });
 
-  it('refuses a name above the maximum length', () => {
+  it('UT-IDN-06 refuses a name above the maximum length', () => {
     const problem = checkTenantName('a'.repeat(TENANT_NAME_MAX_LENGTH + 1));
 
     expect(problem?.field).toBe('tenantName');
     expect(problem?.reason).toContain(String(TENANT_NAME_MAX_LENGTH));
   });
 
-  it('refuses a name of only separators before anything is stored', async () => {
+  it('UT-IDN-06 refuses a name of only separators before anything is stored', async () => {
     const store = new FakeStore();
     const creator = new TenantCreator(store);
 
@@ -148,7 +148,7 @@ describe('the display name rule', () => {
     expect(store.statements).toEqual([]);
   });
 
-  it('distinguishes a name that is too short from a name with no usable character', async () => {
+  it('UT-IDN-06 distinguishes a name that is too short from a name with no usable character', async () => {
     const store = new FakeStore();
     const creator = new TenantCreator(store);
 
@@ -193,7 +193,7 @@ describe('the tenant creation', () => {
     expect(store.held.has('ada-analytics-ltd')).toBe(true);
   });
 
-  it('extends a taken identifier by a numeric suffix', async () => {
+  it('UT-IDN-06 extends a taken identifier by a numeric suffix', async () => {
     const store = new FakeStore();
     const creator = new TenantCreator(store);
 
@@ -207,7 +207,7 @@ describe('the tenant creation', () => {
     expect(store.held.size).toBe(3);
   });
 
-  it('retries when the identifier is taken between the check and the insert', async () => {
+  it('UT-IDN-06 retries when the identifier is taken between the check and the insert', async () => {
     const store = new FakeStore();
     const creator = new TenantCreator(store);
 

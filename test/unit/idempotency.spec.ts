@@ -22,32 +22,32 @@ const BODY = {
 };
 
 describe('the idempotency key', () => {
-  it('is absent when the header was not sent at all', () => {
+  it('UT-MTR-02 is absent when the header was not sent at all', () => {
     expect(inspectIdempotencyKey(undefined)).toEqual({ kind: 'absent' });
   });
 
-  it('is refused when it is empty', () => {
+  it('UT-MTR-02 is refused when it is empty', () => {
     expect(inspectIdempotencyKey('').kind).toBe('invalid');
   });
 
-  it('is refused when it holds nothing but whitespace', () => {
+  it('UT-MTR-02 is refused when it holds nothing but whitespace', () => {
     expect(inspectIdempotencyKey('   ').kind).toBe('invalid');
     expect(inspectIdempotencyKey('\t').kind).toBe('invalid');
     expect(inspectIdempotencyKey('\n').kind).toBe('invalid');
   });
 
-  it('is refused when it is longer than the bound', () => {
+  it('UT-MTR-02 is refused when it is longer than the bound', () => {
     expect(inspectIdempotencyKey('a'.repeat(IDEMPOTENCY_KEY_MAX_LENGTH)).kind).toBe('valid');
     expect(inspectIdempotencyKey('a'.repeat(IDEMPOTENCY_KEY_MAX_LENGTH + 1)).kind).toBe('invalid');
   });
 
-  it('is refused when it carries a control character', () => {
+  it('UT-MTR-02 is refused when it carries a control character', () => {
     expect(inspectIdempotencyKey('key\none').kind).toBe('invalid');
     expect(inspectIdempotencyKey('key\u0000one').kind).toBe('invalid');
     expect(inspectIdempotencyKey('key\u007fone').kind).toBe('invalid');
   });
 
-  it('is kept verbatim when it is within the bounds', () => {
+  it('UT-MTR-02 is kept verbatim when it is within the bounds', () => {
     const key = 'K-42_caller.chosen';
 
     expect(inspectIdempotencyKey(key)).toEqual({ kind: 'valid', key });
@@ -55,27 +55,27 @@ describe('the idempotency key', () => {
 });
 
 describe('the request fingerprint', () => {
-  it('is a lowercase hexadecimal digest of a fixed length', () => {
+  it('UT-MTR-01 is a lowercase hexadecimal digest of a fixed length', () => {
     expect(fingerprintOf('POST', '/v1/meter', BODY)).toMatch(/^[0-9a-f]{64}$/);
   });
 
-  it('is the same for the same request', () => {
+  it('UT-MTR-01 is the same for the same request', () => {
     expect(fingerprintOf('POST', '/v1/meter', BODY)).toBe(fingerprintOf('POST', '/v1/meter', BODY));
   });
 
-  it('changes when the method changes', () => {
+  it('UT-MTR-01 changes when the method changes', () => {
     expect(fingerprintOf('PUT', '/v1/meter', BODY)).not.toBe(
       fingerprintOf('POST', '/v1/meter', BODY),
     );
   });
 
-  it('changes when the path changes', () => {
+  it('UT-MTR-01 changes when the path changes', () => {
     expect(fingerprintOf('POST', '/v1/generate', BODY)).not.toBe(
       fingerprintOf('POST', '/v1/meter', BODY),
     );
   });
 
-  it('changes when a value in the body changes', () => {
+  it('UT-MTR-01 changes when a value in the body changes', () => {
     const changed = { ...BODY, prompt: 'count the meters again' };
 
     expect(fingerprintOf('POST', '/v1/meter', changed)).not.toBe(
@@ -83,7 +83,7 @@ describe('the request fingerprint', () => {
     );
   });
 
-  it('does not change when the body keys are written in another order', () => {
+  it('UT-MTR-01 does not change when the body keys are written in another order', () => {
     const reordered = {
       tags: ['north', 'south'],
       options: { precision: 3, unit: 'm3' },
@@ -95,7 +95,7 @@ describe('the request fingerprint', () => {
     );
   });
 
-  it('does not change when the body keys of a nested object are written in another order', () => {
+  it('UT-MTR-01 does not change when the body keys of a nested object are written in another order', () => {
     const first = { options: { unit: 'm3', precision: 3 } };
     const second = { options: { precision: 3, unit: 'm3' } };
 
@@ -104,7 +104,7 @@ describe('the request fingerprint', () => {
     );
   });
 
-  it('does not change when the body was written with insignificant whitespace', () => {
+  it('UT-MTR-01 does not change when the body was written with insignificant whitespace', () => {
     const compact = JSON.parse('{"a":1,"b":{"c":2}}') as unknown;
     const spaced = JSON.parse('{\n  "a": 1,\n  "b": { "c": 2 }\n}') as unknown;
 
@@ -113,13 +113,13 @@ describe('the request fingerprint', () => {
     );
   });
 
-  it('keeps the order of an array', () => {
+  it('UT-MTR-01 keeps the order of an array', () => {
     expect(fingerprintOf('POST', '/v1/meter', { tags: ['north', 'south'] })).not.toBe(
       fingerprintOf('POST', '/v1/meter', { tags: ['south', 'north'] }),
     );
   });
 
-  it('treats a request with no body as one with an empty body', () => {
+  it('UT-MTR-01 treats a request with no body as one with an empty body', () => {
     expect(fingerprintOf('POST', '/v1/meter', undefined)).toBe(
       fingerprintOf('POST', '/v1/meter', {}),
     );

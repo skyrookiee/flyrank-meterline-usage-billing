@@ -15,14 +15,14 @@ const workstation: NodeJS.ProcessEnv = {
 };
 
 describe('the container-scoped resolution', () => {
-  it('resolves the database address to the container own loopback', () => {
+  it('UT-CNT-01 resolves the database address to the container own loopback', () => {
     const resolved = resolveContainerEnvironment(workstation);
 
     expect(resolved.databaseUrl).toBe('postgresql://meterline:secret@127.0.0.1:5432/meterline');
     expect(resolved.databaseUrl).not.toContain('db.example.internal');
   });
 
-  it('leaves every other value unchanged', () => {
+  it('UT-CNT-01 leaves every other value unchanged', () => {
     const resolved = resolveContainerEnvironment(workstation);
 
     for (const [name, value] of Object.entries(workstation)) {

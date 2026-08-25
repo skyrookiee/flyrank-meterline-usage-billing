@@ -77,7 +77,7 @@ function sourceFiles(root: string): string[] {
 }
 
 describe('the issued token', () => {
-  it('carries exactly the five claims and nothing else', () => {
+  it('UT-IDN-09 carries exactly the five claims and nothing else', () => {
     const issued = service().issue('user-1', 'tenant-1', 'owner');
     const claims = payloadOf(issued.token);
 
@@ -87,7 +87,7 @@ describe('the issued token', () => {
     expect(claims['role']).toBe('owner');
   });
 
-  it('expires exactly the configured duration after it was issued', () => {
+  it('UT-IDN-09 expires exactly the configured duration after it was issued', () => {
     const issued = service().issue('user-1', 'tenant-1', 'owner');
     const claims = payloadOf(issued.token);
 
@@ -98,7 +98,7 @@ describe('the issued token', () => {
 });
 
 describe('the verified token', () => {
-  it('verifies with the configured secret and gives back the claims', () => {
+  it('UT-IDN-09 verifies with the configured secret and gives back the claims', () => {
     const issued = service().issue('user-1', 'tenant-1', 'owner');
 
     expect(service().verify(issued.token)).toEqual({
@@ -110,13 +110,13 @@ describe('the verified token', () => {
     });
   });
 
-  it('refuses a token signed with a different secret', () => {
+  it('UT-IDN-09 refuses a token signed with a different secret', () => {
     const issued = otherService().issue('user-1', 'tenant-1', 'owner');
 
     expect(refusalOf(() => service().verify(issued.token)).code).toBe('UNAUTHORIZED');
   });
 
-  it('refuses a payload that was altered after it was signed', () => {
+  it('UT-IDN-09 refuses a payload that was altered after it was signed', () => {
     const issued = service().issue('user-1', 'tenant-1', 'owner');
     const [head, body, signature] = issued.token.split('.') as [string, string, string];
     const altered = Buffer.from(

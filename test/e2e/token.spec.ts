@@ -86,7 +86,7 @@ describe('the token the service hands out', () => {
     database?.stop();
   });
 
-  it('carries exactly the five claims, and they agree with the body it came with', async () => {
+  it('E2E-IDN-02 carries exactly the five claims, and they agree with the body it came with', async () => {
     const response = await request(server)
       .post('/v1/auth/register')
       .send({ email: 'token-proof@example.com', password: PASSWORD, tenantName: 'Token Proof Co' });

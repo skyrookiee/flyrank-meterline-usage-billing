@@ -76,7 +76,7 @@ describe('the usage ledger', () => {
     database?.stop();
   });
 
-  it('records one event and reports that it inserted it', async () => {
+  it('IT-MTR-01 records one event and reports that it inserted it', async () => {
     const outcome = await record(tenantId, 'order-9f2c', FINGERPRINT, 2000000);
 
     expect(outcome.outcome).toBe('inserted');
@@ -124,7 +124,7 @@ describe('the usage ledger', () => {
     expect(snapshot.usageEvent.createdAt).toBe(outcome.event.createdAt.toISOString());
   });
 
-  it('writes no second event for the same key, and says the row was already present', async () => {
+  it('IT-MTR-02 writes no second event for the same key, and says the row was already present', async () => {
     const owner = await createTenant('Repeat Co', 'repeat-co');
     const first = await record(owner, 'repeat-1', 'fp-repeat', 2000000);
     const before = await rowOf(owner, 'repeat-1');

@@ -49,7 +49,7 @@ describe('the request identifier', () => {
     expect(first < second).toBe(true);
   });
 
-  it('accepts a safe identifier and holds it in its canonical form', () => {
+  it('UT-OPS-02 accepts a safe identifier and holds it in its canonical form', () => {
     expect(isSafeRequestId(SAFE_IDENTIFIER)).toBe(true);
     expect(acceptRequestId(SAFE_IDENTIFIER)).toBe(SAFE_IDENTIFIER);
     expect(acceptRequestId(SAFE_IDENTIFIER.toLowerCase())).toBe(SAFE_IDENTIFIER);
@@ -65,7 +65,7 @@ describe('the request identifier', () => {
     expect(acceptRequestId('line\nbreak')).toBeUndefined();
   });
 
-  it('puts the same identifier in the header, the log line and the error body', () => {
+  it('UT-OPS-10 puts the same identifier in the header, the log line and the error body', () => {
     const response = new FakeResponse();
     const capture = captureLogLines();
 

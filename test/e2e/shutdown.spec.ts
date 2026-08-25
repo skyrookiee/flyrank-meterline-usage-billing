@@ -11,7 +11,7 @@ describe('the termination of the running service', () => {
     stopRunningApps();
   });
 
-  it('stops when it is asked to and leaves the port free', async () => {
+  it('E2E-OPS-06 stops when it is asked to and leaves the port free', async () => {
     const port = await reserveFreePort();
     const app = startApp({ PORT: String(port) });
 

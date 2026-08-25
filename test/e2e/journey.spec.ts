@@ -367,7 +367,7 @@ describe('the identity journey', () => {
     database?.stop();
   });
 
-  it('registers, reads the protected route, logs in, and reads it again', () => {
+  it('E2E-IDN-07 registers, reads the protected route, logs in, and reads it again', () => {
     console.log('the journey', journey.steps);
 
     expect(journey.registration.user.email).toBe(ADDRESS);
@@ -410,7 +410,7 @@ describe('the identity journey', () => {
     expect(rows).toEqual({ tenants: 1, users: 1, subscriptions: 1 });
   });
 
-  it('refuses a duplicate without disclosing anything', () => {
+  it('E2E-IDN-08 refuses a duplicate without disclosing anything', () => {
     const duplicate = journey.duplicate;
 
     expect(duplicate.error.code).toBe('USER_EXISTS');
@@ -472,7 +472,7 @@ describe('the identity journey', () => {
     expect(rows.users).toBe(1);
   });
 
-  it('keeps every secret out of the bodies and the logs', () => {
+  it('E2E-IDN-09 keeps every secret out of the bodies and the logs', () => {
     const bodies = journey.steps.map((step) => JSON.stringify(step.body)).join('\n');
     const logs = journey.logLines.join('\n');
 
