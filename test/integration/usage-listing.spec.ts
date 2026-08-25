@@ -350,6 +350,56 @@ describe('the usage event listing', () => {
     expect(new Set(answers.map((answer) => answer.error.requestId)).size).toBe(4);
   });
 
+  it("IT-RPT-08 reads one of the tenant's own events by identifier", async () => {
+    const owner = await createTenant('Single Co');
+    const recorded = await recordEvents(owner, 'single', 2, BASE);
+    const token = tokenFor(owner);
+
+    const found = await one(token, recorded[0] ?? '');
+    const item = found.body as ListingItem;
+
+    console.log('the event read by identifier', item);
+
+    expect(found.status).toBe(200);
+    expect(item.id).toBe(recorded[0]);
+    expect(item.dimension).toBe('api_call');
+    expect(item.quantity).toBe(1);
+    expect(item.costNano).toBe(2000000);
+    expect(item.costUsd).toBe('0.002000');
+    expect(item.idempotencyKey).toBe('single-0');
+
+                                                                                       
+    const other = await createTenant('Single Other Co');
+    await recordEvents(other, 'single-other', 1, BASE);
+    const crossed = await one(tokenFor(other), recorded[0] ?? '');
+    const crossedBody = crossed.body as FailureBody;
+
+    console.log("the answer to another tenant's event identifier", crossedBody);
+
+    expect(crossed.status).toBe(404);
+    expect(crossedBody.error.code).toBe('NOT_FOUND');
+    expect(JSON.stringify(crossedBody)).not.toContain('single-0');
+
+                                                               
+    const absent = await one(token, '33333333-3333-4333-8333-333333333333');
+    expect(absent.status).toBe(404);
+    expect((absent.body as FailureBody).error.code).toBe('NOT_FOUND');
+
+                                                                   
+    const malformed = await one(token, 'not-an-identifier');
+    const malformedBody = malformed.body as FailureBody;
+
+    console.log('the answer to a value that is not an identifier', malformedBody);
+
+    expect(malformed.status).toBe(400);
+    expect(malformedBody.error.code).toBe('VALIDATION_ERROR');
+    expect(malformedBody.error.details?.fields?.map((field) => field.field)).toContain('eventId');
+
+    const before = await countEvents(owner);
+    await one(token, recorded[0] ?? '');
+    expect(await countEvents(owner)).toBe(before);
+  });
+
   it('takes the page with the index rather than with a sort', async () => {
     const owner = await createTenant('Plan Co');
     await application.query(
@@ -407,6 +457,22 @@ describe('the usage event listing', () => {
       call.query(Object.fromEntries(new URLSearchParams(query)));
     }
     return call;
+  }
+
+                                                                           
+  function one(token: string, eventId: string): request.Test {
+    return request(server)
+      .get(`/v1/usage/events/${eventId}`)
+      .set('Authorization', `Bearer ${token}`);
+  }
+
+                                                 
+  async function countEvents(owner: string): Promise<number> {
+    const answer = await application.query(
+      'SELECT count(*)::int AS total FROM usage_events WHERE tenant_id = $1',
+      [owner],
+    );
+    return Number(answer.rows[0]?.['total']);
   }
 
                                                                                 

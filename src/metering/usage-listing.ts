@@ -89,6 +89,32 @@ export class UsageListing {
       hasMore: rows.length > size,
     };
   }
+
+     
+                                                       
+    
+                                                                                             
+                                                                                               
+                                                                                              
+                                                                                            
+     
+  async one(tenantId: string, eventId: string): Promise<UsageEventItem> {
+    const identifier = requireEventIdentifier(eventId);
+
+    const found = await this.reads.listScoped(
+      tenantId,
+      'usage_events',
+      LISTING_COLUMNS,
+      { conditions: [{ column: 'id', value: identifier }] },
+      toItem,
+    );
+
+    const item = found[0];
+    if (item === undefined) {
+      throw new ServiceError('NOT_FOUND', 'The usage event was not found.');
+    }
+    return item;
+  }
 }
 
                                                                                               
@@ -159,4 +185,19 @@ function invalidCursor(reason: string): ServiceError {
   return new ServiceError('VALIDATION_ERROR', 'The request failed validation.', {
     fields: [{ field: 'cursor', reason }],
   });
+}
+
+   
+                                            
+  
+                                                                                               
+                                                                                           
+   
+function requireEventIdentifier(eventId: string): string {
+  if (!UUID.test(eventId)) {
+    throw new ServiceError('VALIDATION_ERROR', 'The request failed validation.', {
+      fields: [{ field: 'eventId', reason: 'The event identifier must be a UUID.' }],
+    });
+  }
+  return eventId;
 }

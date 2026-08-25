@@ -53,6 +53,17 @@ interface ListingBody {
   readonly hasMore: boolean;
 }
 
+interface FailureBody {
+  readonly error: {
+    readonly code: string;
+    readonly message: string;
+    readonly requestId: string;
+    readonly details?: {
+      readonly fields?: readonly { readonly field: string; readonly reason: string }[];
+    };
+  };
+}
+
 describe('the usage event listing', () => {
   let service: RunningService;
   let server: Server;
@@ -174,11 +185,65 @@ describe('the usage event listing', () => {
     expect(JSON.stringify(again)).not.toContain('other-order-1');
   });
 
+  it('E2E-RPT-08 reads one event by identifier and refuses what it must', async () => {
+    const metered = await request(server)
+      .post('/v1/meter')
+      .set('Authorization', `Bearer ${session.accessToken}`)
+      .set('Idempotency-Key', 'single-event-1')
+      .send({});
+    expect(metered.status).toBe(201);
+
+    const listed = (await list(session.accessToken, 'limit=100')).body as ListingBody;
+    const identifier = listed.items[0]?.id ?? '';
+
+    const found = await one(session.accessToken, identifier);
+    const item = found.body as ListingItem;
+
+    console.log('the event read by identifier', item);
+
+    expect(found.status).toBe(200);
+    expect(item.id).toBe(identifier);
+    expect(item.dimension).toBe('api_call');
+    expect(item.costNano).toBe(2000000);
+    expect(item.costUsd).toBe('0.002000');
+
+                                                        
+    const other = (await register('Single Other Co', 'single-other@example.com'))
+      .body as SessionBody;
+    const crossed = await one(other.accessToken, identifier);
+    const crossedBody = crossed.body as FailureBody;
+
+    console.log("the answer to another customer's event identifier", crossedBody);
+
+    expect(crossed.status).toBe(404);
+    expect(crossedBody.error.code).toBe('NOT_FOUND');
+
+                                                                         
+    const malformed = await one(session.accessToken, 'not-an-identifier');
+    const malformedBody = malformed.body as FailureBody;
+
+    console.log('the answer to a malformed identifier', malformedBody);
+
+    expect(malformed.status).toBe(400);
+    expect(malformedBody.error.code).toBe('VALIDATION_ERROR');
+    expect(malformedBody.error.details?.fields?.map((field) => field.field)).toContain('eventId');
+
+                                                                       
+    const anonymous = await request(server).get(`/v1/usage/events/${identifier}`);
+    expect(anonymous.status).toBe(401);
+  });
+
   function list(accessToken: string, query: string): request.Test {
     const call = request(server).get('/v1/usage/events');
     call.set('Authorization', `Bearer ${accessToken}`);
     call.query(Object.fromEntries(new URLSearchParams(query)));
     return call;
+  }
+
+  function one(accessToken: string, eventId: string): request.Test {
+    return request(server)
+      .get(`/v1/usage/events/${eventId}`)
+      .set('Authorization', `Bearer ${accessToken}`);
   }
 
   async function register(tenantName: string, email: string): Promise<request.Response> {

@@ -1,7 +1,7 @@
-import { Controller, Get, Query, Req } from '@nestjs/common';
+import { Controller, Get, Param, Query, Req } from '@nestjs/common';
 import type { Request } from 'express';
 import { principalOf } from '../identity/principal';
-import type { UsageEventPage } from './usage-listing';
+import type { UsageEventItem, UsageEventPage } from './usage-listing';
 import { UsageListing } from './usage-listing';
 
    
@@ -23,5 +23,17 @@ export class UsageEventsController {
       limit: query['limit'],
       cursor: query['cursor'],
     });
+  }
+
+     
+                                  
+    
+                                                                                             
+                                                                                               
+                                                           
+     
+  @Get('events/:eventId')
+  async event(@Req() request: Request, @Param('eventId') eventId: string): Promise<UsageEventItem> {
+    return this.listing.one(principalOf(request).tenantId, eventId);
   }
 }
