@@ -6,6 +6,7 @@ import type { RunningService } from '../../src/bootstrap';
 import { DatabaseClient } from '../../src/database/database-client';
 import { MigrationRunner } from '../../src/database/migration-runner';
 import { readMigrations } from '../../src/database/migrations';
+import { AccessTokenService } from '../../src/identity/access-token';
 import { reserveFreePort } from '../helpers/app-process';
 import { captureLogLines } from '../helpers/log-capture';
 import { PaymentDouble } from '../helpers/payment-double';
@@ -36,6 +37,8 @@ const projectRoot = join(__dirname, '..', '..');
 const MIGRATIONS = join(projectRoot, 'db', 'migrations');
 
 const PASSWORD = 'correct horse battery staple';
+                                                           
+const LIFETIME = 86_400;
 
                                                          
 const FREE_CALLS = 1000;
@@ -442,6 +445,21 @@ describe('the capstone journey, end to end', () => {
     expect(journey.overQuotaReport.body.dimensions.apiCall.remaining).toBe(FREE_CALLS - 2000);
     expect(journey.overQuotaReport.body.totalCostNano).toBe(4_000_000_000);
 
+                                                                          
+    expect(journey.login.status).toBe(200);
+    expect(journey.login.body.accessToken).toBeTruthy();
+    expect(journey.login.body.tenant.id).toBe(journey.tenantId);
+
+                                                                                   
+    expect(journey.duplicate.status).toBe(409);
+    expect(journey.duplicate.body.error.code).toBe('USER_EXISTS');
+    expect(journey.unauthenticated.status).toBe(401);
+    expect(journey.unauthenticated.body.error.code).toBe('UNAUTHORIZED');
+    expect(journey.member.status).toBe(403);
+    expect(journey.member.body.error.code).toBe('FORBIDDEN');
+    expect(journey.unknownPeriod.status).toBe(404);
+    expect(journey.unknownPeriod.body.error.code).toBe('NOT_FOUND');
+
     expect(journey.passwordHash).not.toBe(PASSWORD);
     expect(journey.passwordHash.startsWith('$argon2')).toBe(true);
     expect(journey.storeText).not.toContain(PASSWORD);
@@ -717,6 +735,17 @@ interface Journey {
   readonly reportAfterSecond: ReportBody;
                                                                                       
   readonly overQuotaReport: { readonly status: number; readonly body: ReportBody };
+                                                            
+  readonly email: string;
+  readonly login: { readonly status: number; readonly body: SessionBody };
+                                                                      
+  readonly duplicate: { readonly status: number; readonly body: FailureBody };
+                                                           
+  readonly unauthenticated: { readonly status: number; readonly body: FailureBody };
+                                                                             
+  readonly member: { readonly status: number; readonly body: FailureBody };
+                                                            
+  readonly unknownPeriod: { readonly status: number; readonly body: FailureBody };
   readonly storeText: string;
                                                           
   readonly passwordHash: string;
@@ -827,14 +856,13 @@ async function runJourney(
   const suffix = Math.random().toString(36).slice(2, 8);
   const customer = `cus_capstone_${suffix}`;
   const subscription = `sub_capstone_${suffix}`;
+  const email = `capstone-${suffix}-${Date.now()}@example.com`;
 
-  const registration = await request(server)
-    .post('/v1/auth/register')
-    .send({
-      email: `capstone-${suffix}-${Date.now()}@example.com`,
-      password: PASSWORD,
-      tenantName: 'Capstone Co',
-    });
+  const registration = await request(server).post('/v1/auth/register').send({
+    email,
+    password: PASSWORD,
+    tenantName: 'Capstone Co',
+  });
   const session = registration.body as SessionBody;
   const token = session.accessToken;
 
@@ -1019,6 +1047,21 @@ async function runJourney(
     .get('/v1/usage')
     .set('Authorization', `Bearer ${secondToken}`);
 
+                                                                                              
+  const login = await request(server).post('/v1/auth/login').send({ email, password: PASSWORD });
+  const duplicate = await request(server)
+    .post('/v1/auth/register')
+    .send({ email, password: PASSWORD, tenantName: 'Capstone Co' });
+  const unauthenticated = await request(server)
+    .get('/v1/usage')
+    .set('Authorization', 'Bearer not-a-token');
+  const member = await request(server)
+    .get('/v1/jobs')
+    .set('Authorization', `Bearer ${memberToken(session.user.id, session.tenant.id)}`);
+  const unknownPeriod = await request(server)
+    .get('/v1/usage?period=2020-01-01T00:00:00.000Z')
+    .set('Authorization', `Bearer ${token}`);
+
   return {
     registration: { status: registration.status, body: session },
     tenantId: session.tenant.id,
@@ -1077,6 +1120,15 @@ async function runJourney(
       status: overQuotaReport.status,
       body: overQuotaReport.body as ReportBody,
     },
+    email,
+    login: { status: login.status, body: login.body as SessionBody },
+    duplicate: { status: duplicate.status, body: duplicate.body as FailureBody },
+    unauthenticated: {
+      status: unauthenticated.status,
+      body: unauthenticated.body as FailureBody,
+    },
+    member: { status: member.status, body: member.body as FailureBody },
+    unknownPeriod: { status: unknownPeriod.status, body: unknownPeriod.body as FailureBody },
     storeText: await storeTextOf(store),
     passwordHash: await passwordHashOf(store, session.tenant.id),
   };
@@ -1098,6 +1150,21 @@ async function passwordHashOf(store: DatabaseClient, tenantId: string): Promise<
   ]);
   const hash = answer.rows[0]?.['password_hash'];
   return typeof hash === 'string' ? hash : '';
+}
+
+   
+                                      
+  
+                                                                                                    
+                                                 
+   
+function memberToken(userId: string, tenantId: string): string {
+  const issued = new AccessTokenService(SIGNING_SECRET, LIFETIME, { now: () => new Date() }).issue(
+    userId,
+    tenantId,
+    'member',
+  );
+  return issued.token;
 }
 
 async function subscriptionRow(store: DatabaseClient, tenantId: string): Promise<string> {
