@@ -256,7 +256,7 @@ describe('the capstone journey, end to end', () => {
     database?.stop();
   });
 
-  it('E2E-RPT-05 shows a refused request and a second customer change nothing', async () => {
+  it('E2E-RPT-05 answers a tenant that has used too much', async () => {
                                                                                  
     expect(await storeCounts(application)).toEqual(emptyStore());
 
@@ -449,6 +449,15 @@ describe('the capstone journey, end to end', () => {
     expect(journey.reportAfterSecond.totalCostNano).toBe(journey.report.body.totalCostNano);
     expect(journey.reportAfterSecond.dimensions).toEqual(journey.report.body.dimensions);
 
+                                                                                 
+    expect(journey.overQuotaReport.status).toBe(200);
+    expect(journey.overQuotaReport.status).not.toBe(402);
+    expect(journey.overQuotaReport.status).not.toBe(429);
+    expect(journey.overQuotaReport.body.dimensions.apiCall.used).toBe(2000);
+    expect(journey.overQuotaReport.body.dimensions.apiCall.limit).toBe(FREE_CALLS);
+    expect(journey.overQuotaReport.body.dimensions.apiCall.remaining).toBe(FREE_CALLS - 2000);
+    expect(journey.overQuotaReport.body.totalCostNano).toBe(4_000_000_000);
+
                                                                                                  
                                                                                             
                                                                                             
@@ -456,7 +465,7 @@ describe('the capstone journey, end to end', () => {
       tenants: 2,
       users: 2,
       subscriptions: 2,
-      usage_events: 2,
+      usage_events: 3,
       usage_rollups: 2,
       provider_events: 1,
       job_runs: 3,
@@ -543,6 +552,8 @@ interface Journey {
   readonly secondEventPage: { readonly status: number; readonly body: EventPage };
                                                                        
   readonly reportAfterSecond: ReportBody;
+                                                                                      
+  readonly overQuotaReport: { readonly status: number; readonly body: ReportBody };
 }
 
                                           
@@ -804,6 +815,26 @@ async function playJourney(
     await request(server).get('/v1/usage').set('Authorization', `Bearer ${token}`)
   ).body as ReportBody;
 
+                                                                                                 
+                                                                                                 
+                                 
+  await store.query(
+    `INSERT INTO usage_events (
+       tenant_id, idempotency_key, request_fingerprint, usage_dimension, usage_type,
+       quantity, cost_nano, period_start, period_end, usage_detail, response_snapshot,
+       provider, pricing_version, created_at
+     )
+     SELECT $1, 'capstone-over-quota', 'capstone-over-quota', 'api_call', 'api_call', 2000,
+            4000000000, s.current_period_start, s.current_period_end, null, '"{}"'::jsonb,
+            'internal', 'v1', now()
+       FROM subscriptions s
+      WHERE s.tenant_id = $1`,
+    [secondSession.tenant.id],
+  );
+  const overQuotaReport = await request(server)
+    .get('/v1/usage')
+    .set('Authorization', `Bearer ${secondToken}`);
+
   return {
     registration: { status: registration.status, body: session },
     tenantId: session.tenant.id,
@@ -858,6 +889,10 @@ async function playJourney(
       body: secondEventPage.body as EventPage,
     },
     reportAfterSecond,
+    overQuotaReport: {
+      status: overQuotaReport.status,
+      body: overQuotaReport.body as ReportBody,
+    },
   };
 }
 
