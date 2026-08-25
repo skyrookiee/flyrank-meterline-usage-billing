@@ -141,6 +141,11 @@ export interface ResultColumn {
   
                                                                                              
                            
+  
+                                                                                             
+                                                                                              
+                                                                                             
+                  
    
 export function convertWideIntegers(
   rows: readonly Record<string, unknown>[],
@@ -154,6 +159,9 @@ export function convertWideIntegers(
   return rows.map((row) => {
     const converted = { ...row };
     for (const column of wide) {
+      if (converted[column.name] === null) {
+        continue;
+      }
       converted[column.name] = readExactInteger(converted[column.name], column.name);
     }
     return converted;

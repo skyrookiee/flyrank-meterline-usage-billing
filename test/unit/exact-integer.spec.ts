@@ -6,6 +6,7 @@ import {
   NotAnInteger,
   WideIntegerOutOfRange,
   WrongColumnType,
+  convertWideIntegers,
   multiplyExact,
   readAmount,
   readExactInteger,
@@ -111,6 +112,21 @@ describe('the exact integer guard', () => {
       expect(raised?.message).toContain('cost');
       expect(raised?.message).not.toMatch(/postgres|password|127\.0\.0\.1|5432/);
     }
+  });
+
+  it('leaves a wide integer column that holds nothing as nothing', () => {
+    const converted = convertWideIntegers(
+      [{ id: 'a', used: '30', limit: null }],
+      [
+        { name: 'id', dataTypeID: 25 },
+        { name: 'used', dataTypeID: 20 },
+        { name: 'limit', dataTypeID: 20 },
+      ],
+    );
+
+    console.log('the row with a column that holds nothing', converted);
+
+    expect(converted[0]).toEqual({ id: 'a', used: 30, limit: null });
   });
 
   it('keeps the refused value out of the refusal', () => {
