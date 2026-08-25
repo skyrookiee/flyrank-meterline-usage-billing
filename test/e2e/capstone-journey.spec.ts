@@ -256,7 +256,7 @@ describe('the capstone journey, end to end', () => {
     database?.stop();
   });
 
-  it('E2E-RPT-05 shows a forged or replayed event changes nothing', async () => {
+  it('E2E-RPT-05 shows a refused request and a second customer change nothing', async () => {
                                                                                  
     expect(await storeCounts(application)).toEqual(emptyStore());
 
@@ -432,12 +432,30 @@ describe('the capstone journey, end to end', () => {
     expect(journey.reportAfterReplay.dimensions).toEqual(journey.report.body.dimensions);
 
                                                                                                  
-                                                                                              
-                              
+    expect(journey.refused.status).toBe(400);
+    expect(journey.refused.body.error.code).toBe('VALIDATION_ERROR');
+    expect(journey.refused.body.error.requestId).toBeTruthy();
+
+    expect(journey.secondRegistration.status).toBe(201);
+    expect(journey.secondRegistration.body.tenant.id).not.toBe(journey.tenantId);
+    expect(journey.secondReport.status).toBe(200);
+    expect(journey.secondReport.body.dimensions.apiCall.used).toBe(0);
+    expect(journey.secondReport.body.dimensions.aiToken.used).toBe(0);
+    expect(journey.secondReport.body.totalCostNano).toBe(0);
+    expect(journey.secondEventPage.status).toBe(200);
+    expect(journey.secondEventPage.body.items).toHaveLength(0);
+
+                                                          
+    expect(journey.reportAfterSecond.totalCostNano).toBe(journey.report.body.totalCostNano);
+    expect(journey.reportAfterSecond.dimensions).toEqual(journey.report.body.dimensions);
+
+                                                                                                 
+                                                                                            
+                                                                                            
     expect(await storeCounts(application)).toEqual({
-      tenants: 1,
-      users: 1,
-      subscriptions: 1,
+      tenants: 2,
+      users: 2,
+      subscriptions: 2,
       usage_events: 2,
       usage_rollups: 2,
       provider_events: 1,
@@ -513,6 +531,18 @@ interface Journey {
                                                               
   readonly subscriptionAfterReplay: string;
   readonly reportAfterReplay: ReportBody;
+                                                        
+  readonly refused: { readonly status: number; readonly body: FailureBody };
+                                            
+  readonly secondRegistration: { readonly status: number; readonly body: SessionBody };
+                                     
+  readonly secondToken: string;
+                                      
+  readonly secondReport: { readonly status: number; readonly body: ReportBody };
+                                      
+  readonly secondEventPage: { readonly status: number; readonly body: EventPage };
+                                                                       
+  readonly reportAfterSecond: ReportBody;
 }
 
                                           
@@ -748,6 +778,32 @@ async function playJourney(
     await request(server).get('/v1/usage').set('Authorization', `Bearer ${token}`)
   ).body as ReportBody;
 
+                                                  
+  const refused = await request(server)
+    .post('/v1/meter')
+    .set('Authorization', `Bearer ${token}`)
+    .set('Idempotency-Key', 'capstone-refused')
+    .send({ surprise: true });
+
+  const secondRegistration = await request(server)
+    .post('/v1/auth/register')
+    .send({
+      email: `capstone-second-${suffix}-${Date.now()}@example.com`,
+      password: PASSWORD,
+      tenantName: 'Second Co',
+    });
+  const secondSession = secondRegistration.body as SessionBody;
+  const secondToken = secondSession.accessToken;
+  const secondReport = await request(server)
+    .get('/v1/usage')
+    .set('Authorization', `Bearer ${secondToken}`);
+  const secondEventPage = await request(server)
+    .get('/v1/usage/events')
+    .set('Authorization', `Bearer ${secondToken}`);
+  const reportAfterSecond = (
+    await request(server).get('/v1/usage').set('Authorization', `Bearer ${token}`)
+  ).body as ReportBody;
+
   return {
     registration: { status: registration.status, body: session },
     tenantId: session.tenant.id,
@@ -793,6 +849,15 @@ async function playJourney(
     replay: { status: replay.status, body: replay.body as EventBody },
     subscriptionAfterReplay,
     reportAfterReplay,
+    refused: { status: refused.status, body: refused.body as FailureBody },
+    secondRegistration: { status: secondRegistration.status, body: secondSession },
+    secondToken,
+    secondReport: { status: secondReport.status, body: secondReport.body as ReportBody },
+    secondEventPage: {
+      status: secondEventPage.status,
+      body: secondEventPage.body as EventPage,
+    },
+    reportAfterSecond,
   };
 }
 
