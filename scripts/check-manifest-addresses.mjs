@@ -1,20 +1,30 @@
    
                                                  
   
-                                                                                        
                                                                                            
-                                                                                           
-                                                          
+                                                                                              
+                                                                                            
+                   
+  
+                                                                                               
+                                                                                             
+                                                                                            
+                           
+  
+                                                                                             
+         
   
                                                                                            
-                                                                    
+                                                                                             
+                                                                                             
+          
   
                                          
   
                                               
    
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -28,6 +38,9 @@ const ENVIRONMENT = join(applicationDirectory, '.env');
 
                                                                                       
 const PLACEHOLDER = join(applicationDirectory, '.env.example');
+
+                                                                                
+const SOURCE = join(applicationDirectory, 'src');
 
 const ADDRESSES = [
   { key: 'base_url', path: ['base_url'] },
@@ -68,7 +81,9 @@ function environmentValue(contents, key) {
    
 function manifestValue(contents, path) {
   const [key, section] = path;
-  const lines = contents.split('\n');
+                                                                                             
+                                                        
+  const lines = contents.split(/\r?\n/);
   let inside = section === undefined;
 
   for (const line of lines) {
@@ -125,6 +140,102 @@ function publishedPort() {
   throw new Error('Neither the environment file nor the placeholder holds API_HOST_PORT.');
 }
 
+   
+                                                                                 
+  
+                                                  
+                                                      
+   
+function filesUnder(directory) {
+  const found = [];
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) {
+      found.push(...filesUnder(path));
+      continue;
+    }
+    if (entry.name.endsWith('.ts')) {
+      found.push(path);
+    }
+  }
+  return found;
+}
+
+   
+                                                
+  
+                                                                                            
+                                                                                             
+  
+                                                                                       
+   
+function serviceRoutes() {
+  const routes = [];
+
+  for (const file of filesUnder(SOURCE)) {
+    const text = readFileSync(file, 'utf8');
+    const controller = text.match(/@Controller\(\s*'([^']*)'/);
+    const prefix = controller === null ? '' : controller[1];
+
+    for (const match of text.matchAll(/@(Get|Post|Put|Patch|Delete)\(\s*(?:'([^']*)')?\s*\)/g)) {
+      const path = `/${[prefix, match[2] ?? ''].filter((part) => part !== '').join('/')}`.replace(
+        /:([A-Za-z_]+)/g,
+        '{$1}',
+      );
+      routes.push({ method: match[1].toUpperCase(), path });
+    }
+  }
+
+  return routes;
+}
+
+   
+                                                                                  
+  
+                                               
+                                                                              
+   
+function manifestEndpoints(contents) {
+  const endpoints = [];
+  const lines = contents.split(/\r?\n/);
+  let inside = false;
+  let current = undefined;
+
+  for (const line of lines) {
+    if (/^endpoints:\s*$/.test(line)) {
+      inside = true;
+      continue;
+    }
+    if (inside && /^\S/.test(line) && line.trim() !== '') {
+      break;
+    }
+    if (!inside) {
+      continue;
+    }
+
+    const entry = line.match(/^\s*-\s+method:\s*(\S+)\s*$/);
+    if (entry !== null) {
+      current = { method: entry[1].toUpperCase(), path: '', delivery: 'planned' };
+      endpoints.push(current);
+      continue;
+    }
+    if (current === undefined) {
+      continue;
+    }
+    const path = line.match(/^\s+path:\s*(\S+)\s*$/);
+    if (path !== null) {
+      current.path = path[1];
+      continue;
+    }
+    const delivery = line.match(/^\s+delivery:\s*(\S+)\s*$/);
+    if (delivery !== null) {
+      current.delivery = delivery[1];
+    }
+  }
+
+  return endpoints;
+}
+
                               
 const failures = [];
 
@@ -143,6 +254,32 @@ for (const address of ADDRESSES) {
   }
 }
 
+const routes = serviceRoutes().filter((route) => route.path.startsWith('/v1'));
+const endpoints = manifestEndpoints(manifest);
+
+for (const route of routes) {
+  const named = endpoints.some(
+    (endpoint) => endpoint.method === route.method && endpoint.path === route.path,
+  );
+  if (!named) {
+    failures.push(`The manifest does not name ${route.method} ${route.path}.`);
+  }
+}
+
+for (const endpoint of endpoints) {
+  if (endpoint.delivery !== 'delivered') {
+    continue;
+  }
+  const served = routes.some(
+    (route) => route.method === endpoint.method && route.path === endpoint.path,
+  );
+  if (!served) {
+    failures.push(
+      `The manifest marks ${endpoint.method} ${endpoint.path} delivered and the service does not serve it.`,
+    );
+  }
+}
+
 if (failures.length > 0) {
   for (const failure of failures) {
     console.error(failure);
@@ -150,4 +287,6 @@ if (failures.length > 0) {
   process.exit(1);
 }
 
-console.log(`The manifest names the published port ${port} in every address.`);
+console.log(
+  `The manifest names the published port ${port} in every address and every route the service serves.`,
+);
