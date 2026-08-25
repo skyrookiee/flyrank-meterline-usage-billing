@@ -210,6 +210,7 @@ describe('the capstone journey, end to end', () => {
   let server: Server;
   let database: TestDatabase;
   let application: DatabaseClient;
+  let journey: Journey;
 
   beforeAll(async () => {
     database = startTestDatabase();
@@ -222,24 +223,7 @@ describe('the capstone journey, end to end', () => {
 
     const port = await reserveFreePort();
     service = await startService({
-      env: {
-        JWT_SECRET: SIGNING_SECRET,
-        STRIPE_PROTOCOL: 'http',
-        STRIPE_HOST: 'localhost',
-        STRIPE_PORT: '9100',
-        STRIPE_SECRET_KEY: PAYMENT_KEY,
-        STRIPE_WEBHOOK_SECRET: 'meterline-test-webhook-secret-value-0001',
-        STRIPE_PLAN_PRICE_ID_PRO: PRICE_ID,
-        PUBLIC_BASE_URL: 'http://localhost:3200',
-        PORT: String(port),
-        NODE_ENV: 'test',
-        DATABASE_URL: database.url,
-        DATABASE_STATEMENT_TIMEOUT_MS: '15000',
-        MIGRATIONS_DIR: MIGRATIONS,
-        OPENAI_BASE_URL: 'http://localhost:9101/v1',
-        OPENAI_API_KEY: PROVIDER_KEY,
-        OPENAI_MODEL: 'meterline-double-model',
-      },
+      env: serviceEnv(database.url, port),
       exit: jest.fn(),
     });
     server = service.app.getHttpServer() as Server;
@@ -247,6 +231,9 @@ describe('the capstone journey, end to end', () => {
     payment = new PaymentDouble();
     ai = new ProviderDouble();
     restoreNetwork = installDoubles();
+
+    expect(await storeCounts(application)).toEqual(emptyStore());
+    journey = await playJourney(server, application, payment);
   }, 600_000);
 
   afterAll(async () => {
@@ -259,11 +246,6 @@ describe('the capstone journey, end to end', () => {
   });
 
   it('E2E-RPT-05 shows the store and the log carry no secret', async () => {
-                                                                                 
-    expect(await storeCounts(application)).toEqual(emptyStore());
-
-    const journey = await playJourney(server, application, payment);
-
     expect(journey.registration.status).toBe(201);
     expect(journey.registration.body.user.role).toBe('owner');
     expect(journey.registration.body.tenant.id).toBe(journey.tenantId);
@@ -500,7 +482,161 @@ describe('the capstone journey, end to end', () => {
       alerts: 1,
     });
   });
+
+  it('E2E-RPT-05 repeats the journey against a fresh store with the same outcomes', async () => {
+    const secondDatabase = startTestDatabase();
+    const secondApplication = new DatabaseClient({
+      url: secondDatabase.url,
+      maxConnections: 8,
+      statementTimeoutMs: 30_000,
+    });
+    let secondService: RunningService | undefined;
+
+    try {
+      await new MigrationRunner(secondApplication, readMigrations(MIGRATIONS)).apply();
+      const port = await reserveFreePort();
+      secondService = await startService({
+        env: serviceEnv(secondDatabase.url, port),
+        exit: jest.fn(),
+      });
+
+      expect(await storeCounts(secondApplication)).toEqual(emptyStore());
+      const second = await playJourney(
+        secondService.app.getHttpServer() as Server,
+        secondApplication,
+        payment,
+      );
+
+      expect(summarise(second)).toEqual(summarise(journey));
+    } finally {
+      await secondService?.app.close().catch(() => undefined);
+      await secondApplication.close().catch(() => undefined);
+      secondDatabase.stop();
+    }
+  }, 600_000);
 });
+
+   
+                                                                       
+  
+                                                                                               
+                                           
+   
+function summarise(journey: Journey): Record<string, unknown> {
+  return {
+    registration: {
+      status: journey.registration.status,
+      role: journey.registration.body.user.role,
+      plan: journey.registration.body.subscription.planCode,
+      subscription: journey.registration.body.subscription.status,
+    },
+    meter: {
+      status: journey.meter.status,
+      dimension: journey.meter.body.usageEvent.dimension,
+      quantity: journey.meter.body.usageEvent.quantity,
+      costNano: journey.meter.body.usageEvent.costNano,
+      used: journey.meter.body.usage.apiCall.used,
+      limit: journey.meter.body.usage.apiCall.limit,
+      remaining: journey.meter.body.usage.apiCall.remaining,
+    },
+    meterRepeat: {
+      status: journey.meterRepeat.status,
+      sameEvent: journey.meterRepeat.body.usageEvent.id === journey.meter.body.usageEvent.id,
+    },
+    generation: {
+      status: journey.generation.status,
+      inputTokens: journey.generation.body.usage.inputTokens,
+      cachedInputTokens: journey.generation.body.usage.cachedInputTokens,
+      outputTokens: journey.generation.body.usage.outputTokens,
+      reasoningTokens: journey.generation.body.usage.reasoningTokens ?? null,
+      costNano: journey.generation.body.cost.costNano,
+    },
+    checkout: { status: journey.checkout.status, planCode: journey.checkout.body.planCode },
+    completion: {
+      status: journey.completion.status,
+      outcome: journey.completion.body.outcome,
+      duplicate: journey.completion.body.duplicate,
+    },
+    subscription: {
+      planCode: journey.subscriptionAfterUpgrade.planCode,
+      status: journey.subscriptionAfterUpgrade.status,
+    },
+    report: {
+      plan: journey.report.body.plan.code,
+      planName: journey.report.body.plan.name,
+      apiCall: journey.report.body.dimensions.apiCall,
+      aiToken: journey.report.body.dimensions.aiToken,
+      totalCostNano: journey.report.body.totalCostNano,
+      totalCostUsd: journey.report.body.totalCostUsd,
+      budget: journey.report.body.aiCostBudget,
+    },
+    events: {
+      count: journey.eventPage.body.items.length,
+      dimensions: journey.eventPage.body.items.map((event) => event.dimension),
+      keys: journey.eventPage.body.items.map((event) => event.idempotencyKey),
+      hasMore: journey.eventPage.body.hasMore,
+    },
+    rollup: {
+      jobName: journey.run.jobName,
+      status: journey.run.status,
+      rows: journey.rollupRows.map((row) => ({
+        dimension: row.usage_dimension,
+        quantity: row.quantity,
+        cost: row.cost_nano,
+      })),
+    },
+    drift: {
+      issueType: journey.issues.body.items[0]?.issueType,
+      issueStatus: journey.issues.body.items[0]?.status,
+      expected: journey.issues.body.items[0]?.expectedState['status'],
+      actual: journey.issues.body.items[0]?.actualState['status'],
+      alertType: journey.alerts.body.items[0]?.type,
+      severity: journey.alerts.body.items[0]?.severity,
+      mirrorUnchanged: journey.subscriptionAfter === journey.subscriptionBefore,
+    },
+    secondRun: {
+      status: journey.secondRun.status,
+      issues: journey.issuesAfterSecondRun.items.length,
+      alerts: journey.alertsAfterSecondRun.items.length,
+    },
+    forged: { status: journey.forged.status, code: journey.forged.body.error.code },
+    replay: { status: journey.replay.status, duplicate: journey.replay.body.duplicate },
+    refused: { status: journey.refused.status, code: journey.refused.body.error.code },
+    secondCustomer: {
+      status: journey.secondRegistration.status,
+      used: journey.secondReport.body.dimensions.apiCall.used,
+      totalCostNano: journey.secondReport.body.totalCostNano,
+      events: journey.secondEventPage.body.items.length,
+    },
+    overQuota: {
+      status: journey.overQuotaReport.status,
+      used: journey.overQuotaReport.body.dimensions.apiCall.used,
+      remaining: journey.overQuotaReport.body.dimensions.apiCall.remaining,
+      totalCostNano: journey.overQuotaReport.body.totalCostNano,
+    },
+  };
+}
+
+function serviceEnv(databaseUrl: string, port: number): Record<string, string> {
+  return {
+    JWT_SECRET: SIGNING_SECRET,
+    STRIPE_PROTOCOL: 'http',
+    STRIPE_HOST: 'localhost',
+    STRIPE_PORT: '9100',
+    STRIPE_SECRET_KEY: PAYMENT_KEY,
+    STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET,
+    STRIPE_PLAN_PRICE_ID_PRO: PRICE_ID,
+    PUBLIC_BASE_URL: 'http://localhost:3200',
+    PORT: String(port),
+    NODE_ENV: 'test',
+    DATABASE_URL: databaseUrl,
+    DATABASE_STATEMENT_TIMEOUT_MS: '15000',
+    MIGRATIONS_DIR: MIGRATIONS,
+    OPENAI_BASE_URL: 'http://localhost:9101/v1',
+    OPENAI_API_KEY: PROVIDER_KEY,
+    OPENAI_MODEL: 'meterline-double-model',
+  };
+}
 
 interface Journey {
                                    
