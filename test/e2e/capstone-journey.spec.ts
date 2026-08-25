@@ -7,6 +7,7 @@ import { DatabaseClient } from '../../src/database/database-client';
 import { MigrationRunner } from '../../src/database/migration-runner';
 import { readMigrations } from '../../src/database/migrations';
 import { reserveFreePort } from '../helpers/app-process';
+import { captureLogLines } from '../helpers/log-capture';
 import { PaymentDouble } from '../helpers/payment-double';
 import { ProviderDouble } from '../helpers/provider-double';
 import { startTestDatabase } from '../helpers/postgres';
@@ -29,6 +30,7 @@ import { signEvent, WEBHOOK_SECRET, aWrongDigest } from '../helpers/signed-event
 const SIGNING_SECRET = 'meterline-test-signing-secret-value-0001';
 const PRICE_ID = 'price_local_plan_pro';
 const PROVIDER_KEY = 'meterline-test-ai-provider-key-value-0001';
+const PAYMENT_KEY = 'meterline-test-payment-key-value-0001';
 
 const projectRoot = join(__dirname, '..', '..');
 const MIGRATIONS = join(projectRoot, 'db', 'migrations');
@@ -225,7 +227,7 @@ describe('the capstone journey, end to end', () => {
         STRIPE_PROTOCOL: 'http',
         STRIPE_HOST: 'localhost',
         STRIPE_PORT: '9100',
-        STRIPE_SECRET_KEY: 'meterline-test-payment-key-value-0001',
+        STRIPE_SECRET_KEY: PAYMENT_KEY,
         STRIPE_WEBHOOK_SECRET: 'meterline-test-webhook-secret-value-0001',
         STRIPE_PLAN_PRICE_ID_PRO: PRICE_ID,
         PUBLIC_BASE_URL: 'http://localhost:3200',
@@ -256,7 +258,7 @@ describe('the capstone journey, end to end', () => {
     database?.stop();
   });
 
-  it('E2E-RPT-05 answers a tenant that has used too much', async () => {
+  it('E2E-RPT-05 shows the store and the log carry no secret', async () => {
                                                                                  
     expect(await storeCounts(application)).toEqual(emptyStore());
 
@@ -458,6 +460,31 @@ describe('the capstone journey, end to end', () => {
     expect(journey.overQuotaReport.body.dimensions.apiCall.remaining).toBe(FREE_CALLS - 2000);
     expect(journey.overQuotaReport.body.totalCostNano).toBe(4_000_000_000);
 
+    expect(journey.passwordHash).not.toBe(PASSWORD);
+    expect(journey.passwordHash.startsWith('$argon2')).toBe(true);
+    expect(journey.storeText).not.toContain(PASSWORD);
+    expect(journey.storeText).not.toContain(journey.token);
+    expect(journey.storeText).not.toContain(journey.secondToken);
+    expect(journey.storeText).not.toContain(WEBHOOK_SECRET);
+    expect(journey.storeText).not.toContain(SIGNING_SECRET);
+    expect(journey.storeText).not.toContain(PAYMENT_KEY);
+    expect(journey.storeText).not.toContain(PROVIDER_KEY);
+
+                                                         
+    expect(journey.logLines.length).toBeGreaterThan(10);
+    const logText = journey.logLines.join('\n');
+    expect(logText).toContain('http.request');
+    expect(logText).not.toContain(PASSWORD);
+    expect(logText).not.toContain(journey.passwordHash);
+    expect(logText).not.toContain(journey.token);
+    expect(logText).not.toContain(journey.secondToken);
+    expect(logText).not.toContain(WEBHOOK_SECRET);
+    expect(logText).not.toContain(SIGNING_SECRET);
+    expect(logText).not.toContain(PAYMENT_KEY);
+    expect(logText).not.toContain(PROVIDER_KEY);
+    expect(logText.toLowerCase()).not.toContain('authorization');
+    expect(logText.toLowerCase()).not.toContain('bearer ');
+
                                                                                                  
                                                                                             
                                                                                             
@@ -554,6 +581,11 @@ interface Journey {
   readonly reportAfterSecond: ReportBody;
                                                                                       
   readonly overQuotaReport: { readonly status: number; readonly body: ReportBody };
+  readonly storeText: string;
+                                                          
+  readonly passwordHash: string;
+                                                                       
+  readonly logLines: readonly string[];
 }
 
                                           
@@ -633,13 +665,29 @@ interface CheckoutBody {
                                                   
   
                                                                                                  
-            
+                                                                                          
+              
    
 async function playJourney(
   server: Server,
   store: DatabaseClient,
   payment: PaymentDouble,
 ): Promise<Journey> {
+  const capture = captureLogLines();
+  try {
+    const journey = await runJourney(server, store, payment);
+    return { ...journey, logLines: capture.lines.slice() };
+  } finally {
+    capture.restore();
+  }
+}
+
+                                                         
+async function runJourney(
+  server: Server,
+  store: DatabaseClient,
+  payment: PaymentDouble,
+): Promise<Omit<Journey, 'logLines'>> {
   const suffix = Math.random().toString(36).slice(2, 8);
   const customer = `cus_capstone_${suffix}`;
   const subscription = `sub_capstone_${suffix}`;
@@ -893,7 +941,27 @@ async function playJourney(
       status: overQuotaReport.status,
       body: overQuotaReport.body as ReportBody,
     },
+    storeText: await storeTextOf(store),
+    passwordHash: await passwordHashOf(store, session.tenant.id),
   };
+}
+
+async function storeTextOf(store: DatabaseClient): Promise<string> {
+  const parts: string[] = [];
+  for (const table of JOURNEY_TABLES) {
+    const answer = await store.query(`SELECT * FROM ${table}`);
+    parts.push(JSON.stringify(answer.rows));
+  }
+  return parts.join('\n');
+}
+
+                                                       
+async function passwordHashOf(store: DatabaseClient, tenantId: string): Promise<string> {
+  const answer = await store.query('SELECT password_hash FROM users WHERE tenant_id = $1', [
+    tenantId,
+  ]);
+  const hash = answer.rows[0]?.['password_hash'];
+  return typeof hash === 'string' ? hash : '';
 }
 
 async function subscriptionRow(store: DatabaseClient, tenantId: string): Promise<string> {
