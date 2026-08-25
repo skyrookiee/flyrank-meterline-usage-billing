@@ -250,6 +250,8 @@ describe('the capstone journey, end to end', () => {
 
   it('E2E-RPT-05 shows the store and the log carry no secret', async () => {
     expect(journey.registration.status).toBe(201);
+    expect(journey.registration.body.accessToken).toBeTruthy();
+    expect(journey.registration.body.user.id).toBeTruthy();
     expect(journey.registration.body.user.role).toBe('owner');
     expect(journey.registration.body.tenant.id).toBe(journey.tenantId);
     expect(journey.registration.body.subscription.planCode).toBe('free');
