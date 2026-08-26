@@ -26,6 +26,7 @@
     "migrate:status": "node --env-file-if-exists=.env dist/scripts/migrate.js status",
     "seed": "node --env-file-if-exists=.env dist/scripts/seed.js",
     "jobs:run": "node --env-file-if-exists=.env dist/scripts/run-job.js",
+    "live:check": "node --env-file-if-exists=.env dist/scripts/live-provider-check.js",
     "secrets:generate": "ts-node src/scripts/generate-secret.ts"
   },
   "dependencies": {
