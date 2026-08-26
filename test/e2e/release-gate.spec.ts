@@ -74,10 +74,10 @@ describe('the release gate', () => {
   it('E2E-REL-04 names the requirement no identifier of which is in the suite', () => {
     const coverage = requirementCoverage(
       [
-        { id: 'REQ-ONE-001', identifiers: ['UT-ONE-01'] },
-        { id: 'REQ-ONE-002', identifiers: ['UT-ONE-02'] },
+        { id: 'REQ-ONE-001', identifiers: ['ONE-01'] },
+        { id: 'REQ-ONE-002', identifiers: ['ONE-02'] },
       ],
-      ['UT-ONE-01'],
+      ['ONE-01'],
     );
 
     console.log('the coverage', coverage);

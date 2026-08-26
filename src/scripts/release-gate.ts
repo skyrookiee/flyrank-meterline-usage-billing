@@ -87,8 +87,8 @@ function main(): number {
 }
 
 function requirementsFromStrategy(): { id: string; identifiers: string[] }[] {
-  const strategy = readFileSync(join(repositoryRoot, 'docs', '14-testing-strategy.md'), 'utf8');
-  const matrix = strategy.slice(strategy.indexOf('### 5.2'));
+  const catalogue = readFileSync(join(repositoryRoot, 'docs', '03-requirements.md'), 'utf8');
+  const matrix = catalogue.slice(catalogue.indexOf('### 5.2'));
   const rows: { id: string; identifiers: string[] }[] = [];
 
   for (const line of matrix.split('\n')) {
