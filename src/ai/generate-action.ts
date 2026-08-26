@@ -100,7 +100,7 @@ export class GenerateAction {
         reservedCostNano,
       },
       work: () => this.#call(request, prompt.messages),
-      price: (prices, outcome) => costAiTokens(tokensOf(outcome.report), prices),
+      price: (prices, outcome, overage) => costAiTokens(tokensOf(outcome.report), prices, overage),
       answer: (parts) => this.#body(parts),
     });
   }

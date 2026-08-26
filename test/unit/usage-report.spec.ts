@@ -2,6 +2,7 @@ import type { DimensionUsage } from '../../src/metering/usage-ledger';
 import {
   budgetReport,
   dimensionReport,
+  projectCost,
   resolvePeriod,
   summarise,
 } from '../../src/reporting/usage-report';
@@ -134,6 +135,28 @@ describe('the aggregate of the committed rows', () => {
     }
     expect(totals.totalCostNano).toBe(3_500_000);
   });
+});
+
+it('UT-CST-09 projects the cost of the period from the share that has passed', () => {
+  const month = 30 * 24 * 60 * 60 * 1000;
+  const half = month / 2;
+  const quarter = Math.floor(month / 4);
+
+  console.log('the projection', {
+    half: projectCost(82667200, month, half),
+    quarter: projectCost(82667200, month, quarter),
+    noTime: projectCost(82667200, month, 0),
+    noUsage: projectCost(0, month, half),
+  });
+
+                                                                                
+  expect(projectCost(82667200, month, half)).toBe(165334400);
+  expect(projectCost(82667200, month, quarter)).toBe(330668800);
+                                                   
+  expect(projectCost(82667200, month, 0)).toBe(0);
+                                               
+  expect(projectCost(0, month, half)).toBe(0);
+  expect(Number.isSafeInteger(projectCost(82667200, month, half))).toBe(true);
 });
 
 describe('the period a request names', () => {

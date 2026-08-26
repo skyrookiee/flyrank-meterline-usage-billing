@@ -163,6 +163,8 @@ describe('the billable AI action', () => {
       cachedInputNano: 19200,
       outputTokens: 312,
       outputNano: 468000,
+      overageTokens: 0,
+      overageNano: 0,
     });
     expect(body.usageEvent.dimension).toBe('ai_token');
     expect(body.usageEvent.quantity).toBe(1552);

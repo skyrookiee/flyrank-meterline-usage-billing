@@ -29,6 +29,7 @@ const PLANS_COLUMNS = [
   { name: 'pricing_version', type: 'text', nullable: 'NO', default: null },
   { name: 'is_active', type: 'bool', nullable: 'NO', default: 'true' },
   { name: 'created_at', type: 'timestamptz', nullable: 'NO', default: 'now' },
+  { name: 'overage_price_nano', type: 'int8', nullable: 'YES', default: null },
 ];
 
 const SUBSCRIPTIONS_COLUMNS = [

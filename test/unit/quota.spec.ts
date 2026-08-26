@@ -40,6 +40,7 @@ const FREE: PlanTerms = {
     outputToken: 1500,
     version: 'v1',
   },
+  overagePriceNano: null,
   isActive: true,
 };
 
@@ -56,6 +57,7 @@ const PRO: PlanTerms = {
     outputToken: 1500,
     version: 'v1',
   },
+  overagePriceNano: null,
   isActive: true,
 };
 
@@ -222,6 +224,51 @@ describe('the decision table', () => {
     const error = refusalOf(outcome);
     expect(error.code).toBe('PLAN_LIMIT_EXCEEDED');
     expect(error.details?.dimension).toBe('api_call');
+  });
+});
+
+describe('the plan that carries an overage price', () => {
+  const OVERAGE: PlanTerms = { ...FREE, code: 'metered', overagePriceNano: 5000000 };
+
+  it('UT-CST-09 admits the units beyond the allowance and names what they cost', () => {
+    const outcome = decideAdmission(
+      facts({
+        plan: OVERAGE,
+        catalogue: [OVERAGE, PRO],
+        committed: { apiCall: 1000, aiToken: 0, costNano: 0 },
+      }),
+    );
+
+    console.log('the decision on a plan that carries an overage price', outcome);
+
+    expect(outcome.admitted).toBe(true);
+    expect(outcome.admitted === true ? outcome.overage : undefined).toEqual({
+      price: 5000000,
+      covered: 0,
+    });
+  });
+
+  it('UT-CST-09 still refuses a request the cost budget does not cover', () => {
+    const outcome = decideAdmission(
+      facts({
+        plan: OVERAGE,
+        catalogue: [OVERAGE, PRO],
+        request: { kind: 'ai_token', estimatedInputTokens: 1000, reservedCostNano: 2000000 },
+        committed: { apiCall: 0, aiToken: 0, costNano: 499000000 },
+      }),
+    );
+
+    const error = refusalOf(outcome);
+    expect(error.code).toBe('BUDGET_EXCEEDED');
+  });
+
+  it('UT-CST-09 leaves a plan with no overage price refusing as it always did', () => {
+    const outcome = decideAdmission(
+      facts({ committed: { apiCall: 1000, aiToken: 0, costNano: 0 } }),
+    );
+
+    const error = refusalOf(outcome);
+    expect(error.code).toBe('PLAN_LIMIT_EXCEEDED');
   });
 });
 
@@ -436,6 +483,7 @@ function service(
           cached_input_token_price_nano: plan.prices.cachedInputToken,
           output_token_price_nano: plan.prices.outputToken,
           pricing_version: plan.prices.version,
+          overage_price_nano: null,
           is_active: plan.isActive,
         })),
         rowCount: CATALOGUE.length,

@@ -1,4 +1,5 @@
 import type { PlanTerms } from '../costing/plan-catalogue';
+import type { OverageTerms } from '../costing/cost-engine';
 import type { ErrorDetails, UsageDimension } from '../errors/catalogue';
 import { ServiceError } from '../errors/service-error';
 import type { SubscriptionState } from './subscription';
@@ -51,7 +52,8 @@ export interface AdmissionFacts {
 }
 
 export type AdmissionOutcome =
-  { readonly admitted: true } | { readonly admitted: false; readonly error: ServiceError };
+  | { readonly admitted: true; readonly overage: OverageTerms | undefined }
+  | { readonly admitted: false; readonly error: ServiceError };
 
                                                                               
 export interface DimensionAllowance {
@@ -119,6 +121,11 @@ export function decideAdmission(facts: AdmissionFacts): AdmissionOutcome {
     if (used + reserved <= limit) {
       continue;
     }
+                                                                                             
+                                                                                             
+    if (facts.plan.overagePriceNano !== null) {
+      continue;
+    }
     return allowanceRefusal(facts, dimension, used, limit, reserved);
   }
 
@@ -131,7 +138,25 @@ export function decideAdmission(facts: AdmissionFacts): AdmissionOutcome {
     }
   }
 
-  return { admitted: true };
+  return { admitted: true, overage: overageOf(facts) };
+}
+
+   
+                                               
+  
+                                                                                             
+                                                               
+   
+function overageOf(facts: AdmissionFacts): OverageTerms | undefined {
+  if (facts.plan.overagePriceNano === null) {
+    return undefined;
+  }
+
+  const dimension = facts.request.kind === 'api_call' ? 'api_call' : 'ai_token';
+  const used = usedOf(facts.committed, dimension);
+  const limit = limitOf(facts.plan, dimension);
+
+  return { price: facts.plan.overagePriceNano, covered: Math.max(0, limit - used) };
 }
 
    

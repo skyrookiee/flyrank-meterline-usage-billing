@@ -101,6 +101,8 @@ describe('the monthly statement', () => {
       cachedInputNano: 19_200,
       outputTokens: 312,
       outputNano: 468_000,
+      overageTokens: 0,
+      overageNano: 0,
     });
     expect(body.lines[0]?.breakdown).toBeUndefined();
 

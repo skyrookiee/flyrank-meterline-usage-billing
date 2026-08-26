@@ -48,6 +48,7 @@ const FREE: PlanTerms = {
   aiTokenLimit: 100000,
   costBudgetNano: 500000000,
   prices: FREE_PRICES,
+  overagePriceNano: null,
   isActive: true,
 };
 
@@ -59,6 +60,7 @@ const PRO: PlanTerms = {
   aiTokenLimit: 5000000,
   costBudgetNano: 2000000000,
   prices: PRO_PRICES,
+  overagePriceNano: null,
   isActive: true,
 };
 
@@ -69,6 +71,58 @@ const DETAIL: AiTokenDetail = {
   outputTokens: 312,
   reasoningTokens: 118,
 };
+
+describe('the overage price and the projection', () => {
+  it('UT-CST-09 charges the units beyond the allowance at the overage price', () => {
+    const inside = costApiCalls(1, FREE_PRICES);
+    const beyond = costApiCalls(1, FREE_PRICES, { price: 5000000, covered: 0 });
+    const straddling = costApiCalls(3, FREE_PRICES, { price: 5000000, covered: 1 });
+
+    console.log('a call inside, beyond and across the boundary', {
+      inside: inside.costNano,
+      beyond: beyond.costNano,
+      straddling: straddling.costNano,
+    });
+
+    expect(inside.costNano).toBe(2000000);
+    expect(beyond.costNano).toBe(5000000);
+                                                                
+    expect(straddling.costNano).toBe(2000000 + 2 * 5000000);
+  });
+
+  it('UT-CST-09 charges the tokens beyond the allowance at the overage price', () => {
+    const inside = costAiTokens(DETAIL, FREE_PRICES);
+    const beyond = costAiTokens(DETAIL, FREE_PRICES, { price: 1000, covered: 0 });
+
+    console.log('a completion inside and beyond the allowance', {
+      inside: inside.costNano,
+      beyond: beyond.costNano,
+      beyondTokens: beyond.breakdown.overageTokens,
+    });
+
+    expect(inside.costNano).toBe(667200);
+    expect(inside.breakdown.overageTokens).toBe(0);
+    expect(inside.breakdown.overageNano).toBe(0);
+
+    expect(beyond.breakdown.overageTokens).toBe(1552);
+    expect(beyond.breakdown.overageNano).toBe(1552000);
+    expect(beyond.costNano).toBe(1552000);
+  });
+
+  it('UT-CST-09 splits a completion across the boundary in the order the tokens were consumed', () => {
+                                                                       
+    const split = costAiTokens(DETAIL, FREE_PRICES, { price: 1000, covered: 600 });
+
+    console.log('a completion across the boundary', split);
+
+    expect(split.breakdown.freshInputNano).toBe(600 * 300);
+    expect(split.breakdown.cachedInputNano).toBe(0);
+    expect(split.breakdown.outputNano).toBe(0);
+    expect(split.breakdown.overageTokens).toBe(640 + 312);
+    expect(split.breakdown.overageNano).toBe(952 * 1000);
+    expect(split.costNano).toBe(180000 + 952000);
+  });
+});
 
 describe('the money unit', () => {
   it('UT-CST-01 is a whole number of nano-USD, and one US dollar is a thousand million of them', () => {
@@ -337,6 +391,7 @@ describe('the published catalogue', () => {
         cached_input_token_price_nano: 1,
         output_token_price_nano: 3,
         pricing_version: 'v1',
+        overage_price_nano: null,
         is_active: false,
       },
     ]);
@@ -357,6 +412,7 @@ describe('the published catalogue', () => {
         cached_input_token_price_nano: 1,
         output_token_price_nano: 3,
         pricing_version: 'v1',
+        overage_price_nano: null,
         is_active: true,
       },
     ]);
@@ -377,6 +433,7 @@ const SEEDED_ROWS: readonly Record<string, unknown>[] = [
     cached_input_token_price_nano: 30,
     output_token_price_nano: 1500,
     pricing_version: 'v1',
+    overage_price_nano: null,
     is_active: true,
   },
   {
@@ -390,6 +447,7 @@ const SEEDED_ROWS: readonly Record<string, unknown>[] = [
     cached_input_token_price_nano: 30,
     output_token_price_nano: 1500,
     pricing_version: 'v1',
+    overage_price_nano: null,
     is_active: true,
   },
 ];

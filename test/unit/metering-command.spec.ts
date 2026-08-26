@@ -47,6 +47,7 @@ const FREE: PlanTerms = {
   aiTokenLimit: 100000,
   costBudgetNano: 500000000,
   prices: FREE_PRICES,
+  overagePriceNano: null,
   isActive: true,
 };
 
@@ -305,7 +306,7 @@ function build(
   const quota = {
     admit: jest.fn((): Promise<AdmissionOutcome> => {
       steps.push('admit');
-      return Promise.resolve(options.decision ?? { admitted: true });
+      return Promise.resolve(options.decision ?? { admitted: true, overage: undefined });
     }),
   };
 

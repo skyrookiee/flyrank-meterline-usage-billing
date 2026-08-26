@@ -1,7 +1,8 @@
 import { renderUsd } from '../costing/cost-engine';
-import type { PlanCatalogue } from '../costing/plan-catalogue';
+import type { PlanCatalogue, PlanTerms } from '../costing/plan-catalogue';
 import { planOf } from '../costing/plan-catalogue';
 import type { ReadLayer } from '../database/read-layer';
+import { MAX_EXACT_INTEGER, multiplyExact } from '../database/exact-integer';
 import type { ReadColumn, ReadValues } from '../database/row-mapper';
 import { ServiceError } from '../errors/service-error';
 import type { DimensionUsage, UsageLedger } from '../metering/usage-ledger';
@@ -64,6 +65,12 @@ export interface UsageReportBody {
                                                         
   readonly totalCostNano: number;
   readonly totalCostUsd: string;
+                                                                    
+  readonly overageCostNano: number;
+  readonly overageCostUsd: string;
+                                                           
+  readonly projectedCostNano: number;
+  readonly projectedCostUsd: string;
   readonly aiCostBudget: BudgetReport;
 }
 
@@ -208,8 +215,15 @@ export class UsageReport {
     
                                                                                                 
                                                          
+    
+                                                                                          
+                                                                   
      
-  async report(tenantId: string, query: ReportQuery): Promise<UsageReportBody> {
+  async report(
+    tenantId: string,
+    query: ReportQuery,
+    now: Date = new Date(),
+  ): Promise<UsageReportBody> {
     const subscription = await findSubscription(this.reads, tenantId);
     const resolution = resolvePeriod(
       query.period,
@@ -228,6 +242,13 @@ export class UsageReport {
     const totals = summarise(await this.ledger.periodUsage(tenantId, period.start));
     const plan = planOf(await this.catalogue.all(), subscription.planCode);
 
+    const overageCostNano = additionalCharges(totals, plan);
+    const projectedCostNano = projectCost(
+      totals.totalCostNano,
+      period.end.getTime() - period.start.getTime(),
+      elapsedOf(period, now),
+    );
+
     return {
       period: { start: period.start.toISOString(), end: period.end.toISOString() },
       plan: { code: plan.code, name: plan.name },
@@ -237,6 +258,10 @@ export class UsageReport {
       },
       totalCostNano: totals.totalCostNano,
       totalCostUsd: renderUsd(totals.totalCostNano),
+      overageCostNano,
+      overageCostUsd: renderUsd(overageCostNano),
+      projectedCostNano,
+      projectedCostUsd: renderUsd(projectedCostNano),
       aiCostBudget: budgetReport(plan.costBudgetNano, totals.aiToken.costNano),
     };
   }
@@ -256,6 +281,61 @@ export class UsageReport {
       toPeriod,
     );
   }
+}
+
+   
+                                                 
+  
+                                                                                              
+                                                                                          
+   
+export function additionalCharges(totals: UsageAggregate, plan: PlanTerms): number {
+  if (plan.overagePriceNano === null) {
+    return 0;
+  }
+
+  const beyond =
+    Math.max(0, totals.apiCall.used - plan.apiCallLimit) +
+    Math.max(0, totals.aiToken.used - plan.aiTokenLimit);
+
+  return multiplyExact(beyond, plan.overagePriceNano, 'overage_cost_nano');
+}
+
+   
+                                        
+  
+                                                                                              
+                                                                                                
+                                                                               
+  
+                                                                                              
+                                                                                           
+                                                                                            
+         
+  
+                                                                                            
+                                                                                        
+  
+                                                                                                
+                                                                                               
+   
+export function projectCost(costNano: number, periodMs: number, elapsedMs: number): number {
+  if (costNano <= 0 || elapsedMs <= 0 || periodMs <= 0) {
+    return 0;
+  }
+
+  const projected = (BigInt(costNano) * BigInt(periodMs)) / BigInt(elapsedMs);
+  if (projected > BigInt(MAX_EXACT_INTEGER)) {
+    return MAX_EXACT_INTEGER;
+  }
+
+  return Number(projected);
+}
+
+                                                          
+function elapsedOf(period: PeriodBounds, now: Date): number {
+  const periodMs = period.end.getTime() - period.start.getTime();
+  return Math.min(periodMs, Math.max(0, now.getTime() - period.start.getTime()));
 }
 
                                      

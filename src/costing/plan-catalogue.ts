@@ -53,6 +53,13 @@ export interface PlanTerms {
                                                                    
   readonly costBudgetNano: number;
   readonly prices: PriceSet;
+     
+                                                             
+    
+                                                                                            
+                                                    
+     
+  readonly overagePriceNano: number | null;
   readonly isActive: boolean;
 }
 
@@ -96,6 +103,7 @@ const PLAN_COLUMNS = [
   { name: 'cached_input_token_price_nano', kind: 'integer' },
   { name: 'output_token_price_nano', kind: 'integer' },
   { name: 'pricing_version', kind: 'text' },
+  { name: 'overage_price_nano', kind: 'optional_amount' },
   { name: 'is_active', kind: 'boolean' },
 ] as const satisfies readonly ReadColumn[];
 
@@ -186,6 +194,7 @@ function toPlanTerms(values: ReadValues<typeof PLAN_COLUMNS>): PlanTerms {
       outputToken: values.output_token_price_nano,
       version: values.pricing_version,
     },
+    overagePriceNano: values.overage_price_nano,
     isActive: values.is_active,
   };
 }

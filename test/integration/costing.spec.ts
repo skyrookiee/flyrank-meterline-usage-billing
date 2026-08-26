@@ -37,6 +37,7 @@ const FREE: PlanTerms = {
     outputToken: 1500,
     version: 'v1',
   },
+  overagePriceNano: null,
   isActive: true,
 };
 
@@ -53,6 +54,7 @@ const PRO: PlanTerms = {
     outputToken: 1500,
     version: 'v1',
   },
+  overagePriceNano: null,
   isActive: true,
 };
 

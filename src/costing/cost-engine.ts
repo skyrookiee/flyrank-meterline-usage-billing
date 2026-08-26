@@ -44,6 +44,23 @@ export interface AiBreakdown {
   readonly outputTokens: number;
                                      
   readonly outputNano: number;
+                                                
+  readonly overageTokens: number;
+                                                                 
+  readonly overageNano: number;
+}
+
+   
+                                             
+  
+                                                                                         
+                                                                                            
+   
+export interface OverageTerms {
+                                                                 
+  readonly price: number;
+                                                                           
+  readonly covered: number;
 }
 
 export interface AiCost extends Cost {
@@ -74,14 +91,27 @@ export class InconsistentUsageDetail extends Error {
   
                                                                                            
                                                                   
+  
+                                                                                             
+                                                                    
    
-export function costApiCalls(calls: number, prices: PriceSet): Cost {
+export function costApiCalls(calls: number, prices: PriceSet, overage?: OverageTerms): Cost {
   if (!isWholeNumber(calls)) {
     throw new InconsistentUsageDetail('the number of calls is not a whole number of calls');
   }
 
+  const covered = overage === undefined ? calls : Math.min(calls, Math.max(0, overage.covered));
+  const beyond = calls - covered;
+  const costNano =
+    multiplyExact(covered, prices.apiCall, 'cost_nano') +
+    multiplyExact(beyond, overage?.price ?? 0, 'cost_nano');
+
+  if (!Number.isSafeInteger(costNano)) {
+    throw new WideIntegerOutOfRange('cost_nano', 'number');
+  }
+
   return {
-    costNano: multiplyExact(calls, prices.apiCall, 'cost_nano'),
+    costNano,
     pricingVersion: prices.version,
   };
 }
@@ -93,19 +123,35 @@ export function costApiCalls(calls: number, prices: PriceSet): Cost {
                                                                                               
                                                                                               
                                                                
+  
+                                                                                              
+                                                                                          
+                                                                                       
    
-export function costAiTokens(detail: AiTokenDetail, prices: PriceSet): AiCost {
+export function costAiTokens(
+  detail: AiTokenDetail,
+  prices: PriceSet,
+  overage?: OverageTerms,
+): AiCost {
   checkDetail(detail);
 
   const freshInputTokens = detail.inputTokens - detail.cachedInputTokens;
-  const freshInputNano = multiplyExact(freshInputTokens, prices.freshInputToken, 'cost_nano');
-  const cachedInputNano = multiplyExact(
-    detail.cachedInputTokens,
-    prices.cachedInputToken,
-    'cost_nano',
-  );
-  const outputNano = multiplyExact(detail.outputTokens, prices.outputToken, 'cost_nano');
-  const costNano = freshInputNano + cachedInputNano + outputNano;
+  const totalTokens = detail.inputTokens + detail.outputTokens;
+  const covered =
+    overage === undefined ? totalTokens : Math.max(0, Math.min(totalTokens, overage.covered));
+
+  const freshCovered = Math.min(freshInputTokens, covered);
+  const cachedCovered = Math.min(detail.cachedInputTokens, covered - freshCovered);
+  const outputCovered = Math.min(detail.outputTokens, covered - freshCovered - cachedCovered);
+
+  const freshInputNano = multiplyExact(freshCovered, prices.freshInputToken, 'cost_nano');
+  const cachedInputNano = multiplyExact(cachedCovered, prices.cachedInputToken, 'cost_nano');
+  const outputNano = multiplyExact(outputCovered, prices.outputToken, 'cost_nano');
+
+  const overageTokens = totalTokens - freshCovered - cachedCovered - outputCovered;
+  const overageNano = multiplyExact(overageTokens, overage?.price ?? 0, 'cost_nano');
+
+  const costNano = freshInputNano + cachedInputNano + outputNano + overageNano;
 
   if (!Number.isSafeInteger(costNano)) {
     throw new WideIntegerOutOfRange('cost_nano', 'number');
@@ -121,6 +167,8 @@ export function costAiTokens(detail: AiTokenDetail, prices: PriceSet): AiCost {
       cachedInputNano,
       outputTokens: detail.outputTokens,
       outputNano,
+      overageTokens,
+      overageNano,
     },
   };
 }

@@ -37,6 +37,7 @@ const PLAN_ROWS: readonly Record<string, unknown>[] = [
     cached_input_token_price_nano: 30,
     output_token_price_nano: 1500,
     pricing_version: 'v1',
+    overage_price_nano: null,
     is_active: true,
   },
   {
@@ -50,6 +51,7 @@ const PLAN_ROWS: readonly Record<string, unknown>[] = [
     cached_input_token_price_nano: 30,
     output_token_price_nano: 1500,
     pricing_version: 'v1',
+    overage_price_nano: null,
     is_active: true,
   },
   {
@@ -63,6 +65,7 @@ const PLAN_ROWS: readonly Record<string, unknown>[] = [
     cached_input_token_price_nano: 30,
     output_token_price_nano: 1500,
     pricing_version: 'v1',
+    overage_price_nano: null,
     is_active: false,
   },
 ];

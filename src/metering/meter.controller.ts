@@ -62,7 +62,7 @@ export class MeterController {
           provider: 'internal',
           providerRequestId: null,
         }),
-      price: (prices, outcome) => costApiCalls(outcome.quantity, prices),
+      price: (prices, outcome, overage) => costApiCalls(outcome.quantity, prices, overage),
       answer: (parts) => ({
         usageEvent: parts.usageEvent,
         usage: {

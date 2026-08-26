@@ -15,6 +15,7 @@ export type ColumnKind =
   | 'uuid'
   | 'integer'
   | 'amount'
+  | 'optional_amount'
   | 'timestamp'
   | 'boolean'
   | 'json'
@@ -35,6 +36,7 @@ interface ValueByKind {
   readonly uuid: string;
   readonly integer: number;
   readonly amount: number;
+  readonly optional_amount: number | null;
   readonly timestamp: Date;
   readonly boolean: boolean;
   readonly json: Record<string, unknown>;
@@ -109,6 +111,11 @@ function guard(row: Readonly<Record<string, unknown>>, column: ReadColumn): unkn
     case 'amount':
                                                                              
       return readAmount(row, column.name, 'may be negative');
+    case 'optional_amount':
+      if (value === null) {
+        return null;
+      }
+      return readAmount(row, column.name, 'may be negative');
     case 'timestamp':
       if (!(value instanceof Date)) {
         throw new RowShapeError(column.name, 'is not a timestamp');
@@ -137,7 +144,12 @@ function guard(row: Readonly<Record<string, unknown>>, column: ReadColumn): unkn
 }
 
 function isOptional(kind: ColumnKind): boolean {
-  return kind === 'optional_text' || kind === 'optional_json' || kind === 'optional_timestamp';
+  return (
+    kind === 'optional_text' ||
+    kind === 'optional_json' ||
+    kind === 'optional_timestamp' ||
+    kind === 'optional_amount'
+  );
 }
 
                                                                                      

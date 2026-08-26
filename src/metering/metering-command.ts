@@ -1,4 +1,4 @@
-import type { Cost } from '../costing/cost-engine';
+import type { Cost, OverageTerms } from '../costing/cost-engine';
 import { renderUsd } from '../costing/cost-engine';
 import type { PlanTerms, PriceSet } from '../costing/plan-catalogue';
 import { planOf } from '../costing/plan-catalogue';
@@ -58,7 +58,7 @@ export interface MeteringRequest<
                                                                           
   readonly work: () => Promise<Outcome>;
                                                                       
-  readonly price: (prices: PriceSet, outcome: Outcome) => Priced;
+  readonly price: (prices: PriceSet, outcome: Outcome, overage: OverageTerms | undefined) => Priced;
   readonly answer: (parts: AnswerParts<Outcome, Priced>) => Record<string, unknown>;
 }
 
@@ -155,7 +155,7 @@ export class MeteringCommand {
       const plan = planOf(await this.catalogue.all(), subscription.planCode);
 
       const outcome = await request.work();
-      const cost = request.price(plan.prices, outcome);
+      const cost = request.price(plan.prices, outcome, decision.overage);
       const usage = await this.usageBlock(request, subscription, plan, outcome, cost);
 
       const written = await this.ledger.record(
