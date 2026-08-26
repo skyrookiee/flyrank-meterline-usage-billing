@@ -57,7 +57,14 @@ function connect(port: number, host: string): Promise<boolean> {
   permitDestination(host, port);
 
   return new Promise<boolean>((resolve) => {
-    const socket = net.connect({ port, host });
+    let socket: net.Socket;
+    try {
+      socket = net.connect({ port, host });
+    } catch {
+                                                                                            
+      resolve(false);
+      return;
+    }
     socket.setTimeout(2_000);
     socket.on('connect', () => {
       socket.destroy();
