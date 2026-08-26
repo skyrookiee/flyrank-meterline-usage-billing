@@ -71,6 +71,21 @@ export const GATES: readonly Gate[] = [
     expected: 'The manifest names the published address and every route the service serves.',
   },
   {
+    name: 'The container lifecycle',
+    command: 'npm run test:integration -- --testPathPatterns "image"',
+    expected: 'The image builds, the container starts, and it answers.',
+  },
+  {
+    name: 'The security sweep',
+    command: 'npm run test:e2e -- --testPathPatterns "security"',
+    expected: 'The four security claims hold.',
+  },
+  {
+    name: 'The behavioural probes',
+    command: 'npm run test:e2e -- --testNamePattern=probe',
+    expected: 'Every named probe passes against the built system.',
+  },
+  {
     name: 'The live provider',
     command: 'npm run live:check',
     expected: 'The configured provider answers and reports its usage.',
