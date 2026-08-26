@@ -1,0 +1,137 @@
+import {
+  GATES,
+  SECRET_CATEGORIES,
+  deliveryHygiene,
+  outcomeOf,
+  requirementCoverage,
+  scanForSecrets,
+  verdict,
+} from '../../src/release/release-gate';
+import type { Gate } from '../../src/release/release-gate';
+
+   
+                                  
+  
+                                                                                              
+                                                                                             
+                                                                                                
+                                            
+   
+
+const GATE: Gate = {
+  name: 'A gate',
+  command: 'npm run nothing',
+  expected: 'Nothing happens.',
+};
+
+describe('the release gate', () => {
+  it('E2E-REL-04 tells a gate that ran, one that failed and one that never ran apart', () => {
+    const passed = outcomeOf(GATE, { status: 0 });
+    const failed = outcomeOf(GATE, { status: 1 });
+    const notStarted = outcomeOf(GATE, { status: null });
+    const broken = outcomeOf(GATE, { status: null, error: new Error('no such command') });
+
+    console.log('the three outcomes', {
+      passed: passed.outcome,
+      failed: failed.outcome,
+      unobserved: notStarted.outcome,
+      unobservedWithAReason: broken.reason,
+    });
+
+    expect(passed.outcome).toBe('passed');
+    expect(failed.outcome).toBe('failed');
+    expect(notStarted.outcome).toBe('unobserved');
+    expect(broken.outcome).toBe('unobserved');
+    expect(broken.reason).toEqual(expect.any(String));
+  });
+
+  it('E2E-REL-04 withholds the verdict for a gate that failed and for one that never ran', () => {
+    const all = GATES.map((gate) => outcomeOf(gate, { status: 0 }));
+
+    expect(verdict(all).releasable).toBe(true);
+    expect(verdict(all).withheld).toEqual([]);
+
+    const withAFailure = [
+      ...all.slice(0, -1),
+      outcomeOf(GATES[GATES.length - 1] as Gate, { status: 1 }),
+    ];
+    const withAnUnobserved = [
+      ...all.slice(0, -1),
+      outcomeOf(GATES[GATES.length - 1] as Gate, { status: null }),
+    ];
+
+    console.log('the gates that withheld the verdict', {
+      failed: verdict(withAFailure).withheld,
+      unobserved: verdict(withAnUnobserved).withheld,
+    });
+
+    expect(verdict(withAFailure).releasable).toBe(false);
+    expect(verdict(withAFailure).withheld).toHaveLength(1);
+    expect(verdict(withAnUnobserved).releasable).toBe(false);
+    expect(verdict(withAnUnobserved).withheld).toHaveLength(1);
+  });
+
+  it('E2E-REL-04 names the requirement no identifier of which is in the suite', () => {
+    const coverage = requirementCoverage(
+      [
+        { id: 'REQ-ONE-001', identifiers: ['UT-ONE-01'] },
+        { id: 'REQ-ONE-002', identifiers: ['UT-ONE-02'] },
+      ],
+      ['UT-ONE-01'],
+    );
+
+    console.log('the coverage', coverage);
+
+    expect(coverage.covered).toBe(1);
+    expect(coverage.uncovered).toEqual(['REQ-ONE-002']);
+  });
+
+  it('E2E-REL-04 reports the categories it searched and never a value', () => {
+    const findings = scanForSecrets(
+      [{ path: 'a.txt', text: 'nothing to see here' }],
+      SECRET_CATEGORIES,
+    );
+
+    console.log('the scan', findings);
+
+    expect(findings.map((secret) => secret.name)).toEqual(
+      SECRET_CATEGORIES.map((category) => category.name),
+    );
+    for (const secret of findings) {
+      expect(secret.findings).toBe(0);
+    }
+  });
+
+  it('E2E-REL-04 reports an increment with no commit and a commit with two increments', () => {
+    const hygiene = deliveryHygiene(
+      [
+        { increment: 'CAP-001', commit: 'abc1234' },
+        { increment: 'CAP-002', commit: undefined },
+      ],
+      [
+        { hash: 'abc1234', increments: ['CAP-001'] },
+        { hash: 'def5678', increments: ['CAP-002', 'CAP-003'] },
+      ],
+    );
+
+    console.log('the hygiene', hygiene);
+
+    expect(hygiene.withoutCommit).toEqual(['CAP-002']);
+    expect(hygiene.withTwoIncrements).toEqual(['def5678']);
+  });
+
+  it('E2E-REL-04 gives every gate one command and one expected outcome', () => {
+    console.log(
+      'the gates',
+      GATES.map((gate) => gate.name),
+    );
+
+    expect(GATES.length).toBeGreaterThan(0);
+    for (const gate of GATES) {
+      expect(gate.command).toEqual(expect.any(String));
+      expect(gate.expected).toEqual(expect.any(String));
+      expect(gate.name).toEqual(expect.any(String));
+    }
+    expect(new Set(GATES.map((gate) => gate.command)).size).toBe(GATES.length);
+  });
+});

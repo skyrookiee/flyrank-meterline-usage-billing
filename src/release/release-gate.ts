@@ -1,0 +1,236 @@
+import { spawnSync } from 'node:child_process';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
+
+   
+                    
+  
+                                                                                             
+                                                                                            
+                                                                                            
+                                        
+  
+                                                                                         
+                                                                                               
+                                                                                              
+                                                                                             
+  
+                                                                                                
+                                                      
+   
+
+                                    
+export type GateOutcome = 'passed' | 'failed' | 'unobserved';
+
+export interface Gate {
+                         
+  readonly name: string;
+  readonly command: string;
+  readonly expected: string;
+}
+
+export const GATES: readonly Gate[] = [
+  {
+    name: 'The build',
+    command: 'npm run build',
+    expected: 'The project builds with no error.',
+  },
+  {
+    name: 'Static checks',
+    command: 'npm run lint',
+    expected: 'No warning and no error.',
+  },
+  {
+    name: 'Formatting',
+    command: 'npm run format:check',
+    expected: 'Every file is formatted as the project formats them.',
+  },
+  {
+    name: 'The unit suite',
+    command: 'npm run test:unit',
+    expected: 'Every unit test passes.',
+  },
+  {
+    name: 'The integration suite',
+    command: 'npm run test:integration',
+    expected: 'Every integration test passes against a real PostgreSQL.',
+  },
+  {
+    name: 'The end-to-end suite',
+    command: 'npm run test:e2e',
+    expected: 'Every end-to-end test passes against a real PostgreSQL.',
+  },
+  {
+    name: 'Hermeticity',
+    command: 'npm run ids:check',
+    expected: 'The identifier inventory and the suite agree.',
+  },
+  {
+    name: 'The evaluation pack',
+    command: 'npm run pack:check',
+    expected: 'The manifest names the published address and every route the service serves.',
+  },
+  {
+    name: 'The live provider',
+    command: 'npm run live:check',
+    expected: 'The configured provider answers and reports its usage.',
+  },
+];
+
+                                     
+export interface GateResult {
+  readonly gate: Gate;
+  readonly outcome: GateOutcome;
+                                                
+  readonly reason: string | undefined;
+}
+
+   
+                                               
+  
+                                                                          
+   
+export function verdict(results: readonly GateResult[]): {
+  readonly releasable: boolean;
+  readonly withheld: readonly string[];
+} {
+  const withheld = results
+    .filter((result) => result.outcome !== 'passed')
+    .map((result) => result.gate.name);
+
+  return { releasable: withheld.length === 0, withheld };
+}
+
+                                                                            
+export function outcomeOf(
+  gate: Gate,
+  run: { readonly status: number | null; readonly error?: unknown },
+): GateResult {
+  if (run.error !== undefined) {
+    return { gate, outcome: 'unobserved', reason: 'the command could not be started' };
+  }
+  if (run.status === null) {
+    return { gate, outcome: 'unobserved', reason: 'the command was stopped before it answered' };
+  }
+  if (run.status === 0) {
+    return { gate, outcome: 'passed', reason: undefined };
+  }
+
+  return { gate, outcome: 'failed', reason: `the command exited with ${run.status}` };
+}
+
+   
+                            
+  
+                                                                                             
+                                                                                          
+                                                       
+   
+export function requirementCoverage(
+  requirements: readonly { readonly id: string; readonly identifiers: readonly string[] }[],
+  inSuite: readonly string[],
+): { readonly uncovered: readonly string[]; readonly covered: number } {
+  const present = new Set(inSuite);
+  const uncovered = requirements
+    .filter((requirement) => !requirement.identifiers.some((identifier) => present.has(identifier)))
+    .map((requirement) => requirement.id);
+
+  return { uncovered, covered: requirements.length - uncovered.length };
+}
+
+   
+                   
+  
+                                                                                              
+                                                                                               
+                                                           
+   
+export function scanForSecrets(
+  files: readonly { readonly path: string; readonly text: string }[],
+  categories: readonly { readonly name: string; readonly pattern: RegExp }[],
+): { readonly name: string; readonly findings: number }[] {
+  return categories.map((category) => ({
+    name: category.name,
+    findings: files.filter((file) => category.pattern.test(file.text)).length,
+  }));
+}
+
+export const SECRET_CATEGORIES: readonly { readonly name: string; readonly pattern: RegExp }[] = [
+  { name: 'a private key', pattern: /-----BEGIN [A-Z ]*PRIVATE KEY-----/ },
+  { name: 'an OpenAI key', pattern: /\bsk-[A-Za-z0-9]{16,}/ },
+  { name: 'a Stripe key', pattern: /\bsk_live_[A-Za-z0-9]{16,}|\brk_live_[A-Za-z0-9]{16,}/ },
+  { name: 'a webhook secret', pattern: /whsec_[A-Za-z0-9]{16,}/ },
+  { name: 'a database password in a connection string', pattern: /postgresql:\/\/[^:]+:[^@]{4,}@/ },
+];
+
+   
+                        
+  
+                                                                                          
+                                                                                         
+                                               
+   
+export function deliveryHygiene(
+  ledgerRows: readonly { readonly increment: string; readonly commit: string | undefined }[],
+  commits: readonly { readonly hash: string; readonly increments: readonly string[] }[],
+): { readonly withoutCommit: readonly string[]; readonly withTwoIncrements: readonly string[] } {
+  const withoutCommit = ledgerRows
+    .filter((row) => row.commit === undefined || row.commit === '')
+    .map((row) => row.increment);
+
+  const withTwoIncrements = commits
+    .filter((commit) => commit.increments.length > 1)
+    .map((commit) => commit.hash);
+
+  return { withoutCommit, withTwoIncrements };
+}
+
+export function readFiles(directory: string, extension = ''): { path: string; text: string }[] {
+  const found: { path: string; text: string }[] = [];
+
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) {
+      if (entry.name === 'node_modules' || entry.name === 'dist' || entry.name === '.git') {
+        continue;
+      }
+      found.push(...readFiles(path, extension));
+      continue;
+    }
+    if (extension !== '' && !entry.name.endsWith(extension)) {
+      continue;
+    }
+    found.push({
+      path: relative(directory, path).split(sep).join('/'),
+      text: readFileSync(path, 'utf8'),
+    });
+  }
+
+  return found;
+}
+
+export function isDirectory(path: string): boolean {
+  return statSync(path).isDirectory();
+}
+
+export function runCommand(
+  command: string,
+  cwd: string,
+): {
+  readonly status: number | null;
+  readonly output: string;
+  readonly error?: unknown;
+} {
+  const run = spawnSync(command, {
+    cwd,
+    shell: true,
+    encoding: 'utf8',
+    maxBuffer: 32 * 1024 * 1024,
+  });
+
+  if (run.error !== undefined) {
+    return { status: null, output: '', error: run.error };
+  }
+
+  return { status: run.status, output: `${run.stdout ?? ''}${run.stderr ?? ''}` };
+}
