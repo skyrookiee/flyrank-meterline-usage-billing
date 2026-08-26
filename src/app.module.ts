@@ -65,6 +65,8 @@ import { DEFAULT_OUTPUT_TOKEN_BUDGET } from './quota/admission';
 import { QuotaService } from './quota/quota-service';
 import { UsageReport } from './reporting/usage-report';
 import { UsageReportController } from './reporting/usage-report.controller';
+import { Statement } from './reporting/statement';
+import { StatementController } from './reporting/statement.controller';
 
    
                           
@@ -90,6 +92,7 @@ export class AppModule implements NestModule {
         GenerateController,
         UsageEventsController,
         UsageReportController,
+        StatementController,
         PlansController,
         CheckoutController,
         SubscriptionController,
@@ -193,6 +196,12 @@ export class AppModule implements NestModule {
           inject: [ReadLayer, UsageLedger, PlanCatalogue],
           useFactory: (reads: ReadLayer, ledger: UsageLedger, catalogue: PlanCatalogue) =>
             new UsageReport(reads, ledger, catalogue),
+        },
+        {
+          provide: Statement,
+          inject: [ReadLayer, PlanCatalogue],
+          useFactory: (reads: ReadLayer, catalogue: PlanCatalogue) =>
+            new Statement(reads, catalogue),
         },
         {
           provide: QuotaService,

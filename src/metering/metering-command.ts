@@ -1,6 +1,7 @@
 import type { Cost } from '../costing/cost-engine';
 import { renderUsd } from '../costing/cost-engine';
 import type { PlanTerms, PriceSet } from '../costing/plan-catalogue';
+import { planOf } from '../costing/plan-catalogue';
 import type { DatabaseClient } from '../database/database-client';
 import type { ReadLayer } from '../database/read-layer';
 import type { UsageDimension } from '../errors/catalogue';
@@ -151,7 +152,7 @@ export class MeteringCommand {
       }
 
       const subscription = await readSubscription(this.reads, request.tenantId);
-      const plan = this.planOf(await this.catalogue.all(), subscription);
+      const plan = planOf(await this.catalogue.all(), subscription.planCode);
 
       const outcome = await request.work();
       const cost = request.price(plan.prices, outcome);
@@ -255,7 +256,7 @@ export class MeteringCommand {
      
   async planFor(tenantId: string): Promise<PlanTerms> {
     const subscription = await readSubscription(this.reads, tenantId);
-    return this.planOf(await this.catalogue.all(), subscription);
+    return planOf(await this.catalogue.all(), subscription.planCode);
   }
 
      
@@ -330,14 +331,5 @@ export class MeteringCommand {
       idempotencyKey: request.idempotencyKey,
       createdAt: identity.createdAt.toISOString(),
     };
-  }
-
-                                                               
-  private planOf(catalogue: readonly PlanTerms[], subscription: SubscriptionState): PlanTerms {
-    const plan = catalogue.find((candidate) => candidate.code === subscription.planCode);
-    if (plan === undefined) {
-      throw new ServiceError('INTERNAL_ERROR', 'The plan could not be read.');
-    }
-    return plan;
   }
 }

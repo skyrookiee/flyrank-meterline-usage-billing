@@ -1,5 +1,6 @@
 import type { ReadColumn, ReadValues } from '../database/row-mapper';
 import type { ReadLayer } from '../database/read-layer';
+import { ServiceError } from '../errors/service-error';
 import { renderUsd } from './cost-engine';
 
    
@@ -136,14 +137,39 @@ function toPublishedPlan(plan: PlanTerms): PublishedPlan {
     monthlyAiTokenLimit: plan.aiTokenLimit,
     monthlyCostBudgetNano: plan.costBudgetNano,
     monthlyCostBudgetUsd: renderUsd(plan.costBudgetNano),
-    pricing: {
-      version: plan.prices.version,
-      apiCallNano: plan.prices.apiCall,
-      freshInputTokenNano: plan.prices.freshInputToken,
-      cachedInputTokenNano: plan.prices.cachedInputToken,
-      outputTokenNano: plan.prices.outputToken,
-    },
+    pricing: publishedPricing(plan.prices),
   };
+}
+
+   
+                                    
+  
+                                                                                               
+                                                             
+   
+export function publishedPricing(prices: PriceSet): PublishedPricing {
+  return {
+    version: prices.version,
+    apiCallNano: prices.apiCall,
+    freshInputTokenNano: prices.freshInputToken,
+    cachedInputTokenNano: prices.cachedInputToken,
+    outputTokenNano: prices.outputToken,
+  };
+}
+
+   
+                                              
+  
+                                                                                         
+                                                                                          
+                                                               
+   
+export function planOf(catalogue: readonly PlanTerms[], planCode: string): PlanTerms {
+  const plan = catalogue.find((candidate) => candidate.code === planCode);
+  if (plan === undefined) {
+    throw new ServiceError('INTERNAL_ERROR', 'The plan could not be read.');
+  }
+  return plan;
 }
 
 function toPlanTerms(values: ReadValues<typeof PLAN_COLUMNS>): PlanTerms {

@@ -1,5 +1,6 @@
 import { renderUsd } from '../costing/cost-engine';
-import type { PlanCatalogue, PlanTerms } from '../costing/plan-catalogue';
+import type { PlanCatalogue } from '../costing/plan-catalogue';
+import { planOf } from '../costing/plan-catalogue';
 import type { ReadLayer } from '../database/read-layer';
 import type { ReadColumn, ReadValues } from '../database/row-mapper';
 import { ServiceError } from '../errors/service-error';
@@ -225,7 +226,7 @@ export class UsageReport {
 
     const period = resolution.period;
     const totals = summarise(await this.ledger.periodUsage(tenantId, period.start));
-    const plan = planOf(await this.catalogue.all(), subscription);
+    const plan = planOf(await this.catalogue.all(), subscription.planCode);
 
     return {
       period: { start: period.start.toISOString(), end: period.end.toISOString() },
@@ -264,15 +265,6 @@ function boundsOf(subscription: SubscriptionState): PeriodBounds {
 
 function toPeriod(values: ReadValues<typeof PERIOD_COLUMNS>): PeriodBounds {
   return { start: values.period_start, end: values.period_end };
-}
-
-                                                             
-function planOf(catalogue: readonly PlanTerms[], subscription: SubscriptionState): PlanTerms {
-  const plan = catalogue.find((candidate) => candidate.code === subscription.planCode);
-  if (plan === undefined) {
-    throw new ServiceError('INTERNAL_ERROR', 'The plan could not be read.');
-  }
-  return plan;
 }
 
                                                           
