@@ -45,6 +45,10 @@ function main(): number {
         ? `--- ${gate.name}: passed\n`
         : `--- ${gate.name}: ${result.outcome}${result.reason === undefined ? '' : ` (${result.reason})`}\n`,
     );
+
+    if (result.outcome !== 'passed') {
+      process.stdout.write(`${run.output.slice(-4_000)}\n`);
+    }
   }
 
   const coverage = requirementCoverage(requirementsFromStrategy(), identifiersInSuite());
@@ -92,7 +96,7 @@ function requirementsFromStrategy(): { id: string; identifiers: string[] }[] {
   const rows: { id: string; identifiers: string[] }[] = [];
 
   for (const line of matrix.split('\n')) {
-    const match = line.match(/^\|\s*`(REQ-[A-Z]+-\d+)`\s*\|(.*)$/);
+    const match = line.match(/^\|\s*`?(REQ-[A-Z]+-\d+)`?\s*\|(.*)$/);
     if (match === null) {
       continue;
     }
