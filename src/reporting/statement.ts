@@ -5,6 +5,7 @@ import { planOf, publishedPricing } from '../costing/plan-catalogue';
 import type { ReadLayer } from '../database/read-layer';
 import type { ReadColumn, ReadValues } from '../database/row-mapper';
 import { ServiceError } from '../errors/service-error';
+import { periodLimits } from '../quota/plan-changes';
 import { findSubscription } from '../quota/subscription';
 
    
@@ -94,7 +95,9 @@ export class Statement {
       throw new ServiceError('NOT_FOUND', 'The subscription was not found.');
     }
 
-    const plan = planOf(await this.catalogue.all(), subscription.planCode);
+    const catalogue = await this.catalogue.all();
+    const plan = planOf(catalogue, subscription.planCode);
+    const limits = await periodLimits(this.reads, tenantId, subscription, plan, catalogue);
     const lines = (await this.events(tenantId, subscription.periodStart)).map((event) =>
       toLine(event, plan.prices),
     );
@@ -110,8 +113,8 @@ export class Statement {
       },
       plan: { code: plan.code, name: plan.name },
       dimensions: {
-        apiCall: dimensionTotals(apiCall, plan.apiCallLimit),
-        aiToken: dimensionTotals(aiToken, plan.aiTokenLimit),
+        apiCall: dimensionTotals(apiCall, limits.apiCall),
+        aiToken: dimensionTotals(aiToken, limits.aiToken),
       },
       lines,
       totalCostNano,

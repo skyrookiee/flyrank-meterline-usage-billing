@@ -107,7 +107,11 @@ describe('the subscription lifecycle effects', () => {
     database?.stop();
   });
 
-  async function createTenant(planCode = 'free'): Promise<string> {
+  async function createTenant(
+    planCode = 'free',
+    periodStart: Date = PERIOD_START,
+    periodEnd: Date = PERIOD_END,
+  ): Promise<string> {
     sequence += 1;
     const tenant = await application.query(
       "INSERT INTO tenants (name, slug, status) VALUES ($1, $2, 'active') RETURNING id",
@@ -117,9 +121,30 @@ describe('the subscription lifecycle effects', () => {
     await application.query(
       `INSERT INTO subscriptions (tenant_id, plan_code, status, current_period_start, current_period_end)
        VALUES ($1, $2, 'active', $3, $4)`,
-      [id, planCode, PERIOD_START, PERIOD_END],
+      [id, planCode, periodStart, periodEnd],
     );
     return id;
+  }
+
+                                                                           
+  async function usage(
+    tenantId: string,
+    count: number,
+    periodStart: Date,
+    periodEnd: Date,
+  ): Promise<void> {
+    await application.query(
+      `INSERT INTO usage_events (
+         tenant_id, idempotency_key, request_fingerprint, usage_dimension, usage_type,
+         quantity, cost_nano, period_start, period_end, usage_detail, response_snapshot,
+         provider, pricing_version, created_at
+       )
+       SELECT $1, 'split-' || series, 'split-fingerprint-' || series, 'api_call', 'api_call', 1,
+              2000000, $2, $3, null, '"{}"'::jsonb, 'internal', 'v1',
+              $2::timestamptz + series * interval '1 millisecond'
+       FROM generate_series(1, $4::int) AS series`,
+      [tenantId, periodStart, periodEnd, count],
+    );
   }
 
   async function subscriptionOf(tenantId: string): Promise<SubscriptionRow> {
@@ -315,6 +340,74 @@ describe('the subscription lifecycle effects', () => {
                                                                            
     expect(row.provider_subscription_id).toBe('sub_effect_0003');
     expect(row.provider_customer_id).toBe('cus_effect_0003');
+  });
+
+  it('IT-SUB-07 records the plan change and splits the period allowance', async () => {
+                                                                                              
+                                                              
+    const now = new Date();
+    const periodStart = new Date(now.getTime() - 10 * 24 * 60 * 60 * 1000);
+    const periodEnd = new Date(now.getTime() + 20 * 24 * 60 * 60 * 1000);
+    const tenantId = await createTenant('free', periodStart, periodEnd);
+    await application.query(
+      'UPDATE subscriptions SET provider_subscription_id = $2 WHERE tenant_id = $1',
+      [tenantId, 'sub_effect_0007'],
+    );
+
+    const response = await deliver(
+      subscriptionChanged('evt_it_sub_07_change', 'sub_effect_0007', 'cus_effect_0007', {
+        metadata: { plan_code: 'pro' },
+      }),
+    );
+
+    expect(response.status).toBe(200);
+    expect((response.body as AnswerBody).outcome).toBe('applied');
+
+    const changes = await application.query(
+      'SELECT * FROM plan_changes WHERE tenant_id = $1 ORDER BY recorded_at',
+      [tenantId],
+    );
+
+    console.log('the recorded plan change', changes.rows[0]);
+
+    expect(changes.rows).toHaveLength(1);
+    expect(changes.rows[0]?.['tenant_id']).toBe(tenantId);
+    expect(changes.rows[0]?.['plan_from']).toBe('free');
+    expect(changes.rows[0]?.['plan_to']).toBe('pro');
+    expect(changes.rows[0]?.['period_start']).toEqual(periodStart);
+    expect(changes.rows[0]?.['period_end']).toEqual(periodEnd);
+
+                                                                                      
+                                                                                             
+                       
+    const report = await request(server)
+      .get('/v1/usage')
+      .set('Authorization', `Bearer ${tokenFor(tenantId)}`);
+    const limit = (
+      report.body as { readonly dimensions: { readonly apiCall: { readonly limit: number } } }
+    ).dimensions.apiCall.limit;
+
+    console.log('the allowance of the period after the change', limit);
+
+    expect(report.status).toBe(200);
+    expect(limit).toBeGreaterThan(1000);
+    expect(limit).toBeLessThan(50000);
+
+                                                                                           
+                                                                                         
+    await usage(tenantId, 40000, periodStart, periodEnd);
+
+    const refused = await request(server)
+      .post('/v1/meter')
+      .set('Authorization', `Bearer ${tokenFor(tenantId)}`)
+      .set('Idempotency-Key', 'split-refused')
+      .send({});
+    const body = refused.body as { readonly error: { readonly code: string } };
+
+    console.log('the answer to the call beyond the split allowance', body);
+
+    expect(refused.status).toBe(402);
+    expect(body.error.code).toBe('PLAN_LIMIT_EXCEEDED');
   });
 
   it('IT-SUB-04 changes nothing when the event is of a type the service does not act on', async () => {

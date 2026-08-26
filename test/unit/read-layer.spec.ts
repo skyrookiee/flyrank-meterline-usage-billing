@@ -143,16 +143,16 @@ describe('the read layer', () => {
     expect(mentioning.map(nameOf)).toEqual(['database/read-layer.ts']);
   });
 
-  it('names the tenant reference in eight places only', () => {
+  it('names the tenant reference in nine places only', () => {
     const binding = sourceFiles(SOURCE_ROOT).filter((file) =>
       /tenant_id/.test(readFileSync(file, 'utf8')),
     );
 
                                                                                                
-                                                                                               
-                                                                                               
-                                                                                                 
-                                                          
+                                                                                             
+                                                                                                  
+                                                                                              
+                                                                                       
     expect(binding.map(nameOf).sort()).toEqual([
       'database/read-layer.ts',
       'identity/login.ts',
@@ -162,6 +162,7 @@ describe('the read layer', () => {
       'metering/quota-alert-store.ts',
       'metering/usage-ledger.ts',
       'operations/operator-listing.ts',
+      'payments/provider-event-effects.ts',
     ]);
   });
 });

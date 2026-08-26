@@ -16,6 +16,17 @@ import type { TestDatabase } from '../helpers/postgres';
 
 const MIGRATIONS = join(__dirname, '..', '..', 'db', 'migrations');
 
+const PLAN_CHANGES_COLUMNS = [
+  { name: 'id', type: 'uuid', nullable: 'NO', default: 'gen_random_uuid' },
+  { name: 'tenant_id', type: 'uuid', nullable: 'NO', default: null },
+  { name: 'plan_from', type: 'text', nullable: 'NO', default: null },
+  { name: 'plan_to', type: 'text', nullable: 'NO', default: null },
+  { name: 'effective_at', type: 'timestamptz', nullable: 'NO', default: null },
+  { name: 'period_start', type: 'timestamptz', nullable: 'NO', default: null },
+  { name: 'period_end', type: 'timestamptz', nullable: 'NO', default: null },
+  { name: 'recorded_at', type: 'timestamptz', nullable: 'NO', default: 'now' },
+];
+
 const PLANS_COLUMNS = [
   { name: 'code', type: 'text', nullable: 'NO', default: null },
   { name: 'name', type: 'text', nullable: 'NO', default: null },
@@ -324,6 +335,7 @@ describe('the plan, subscription, ledger and rollup schema', () => {
       for (const [table, expected] of [
         ['plans', PLANS_COLUMNS],
         ['subscriptions', SUBSCRIPTIONS_COLUMNS],
+        ['plan_changes', PLAN_CHANGES_COLUMNS],
         ['usage_events', USAGE_EVENTS_COLUMNS],
         ['usage_rollups', USAGE_ROLLUPS_COLUMNS],
       ] as const) {
@@ -362,12 +374,15 @@ describe('the plan, subscription, ledger and rollup schema', () => {
       const constraints = await client.query(
         `SELECT conname FROM pg_constraint
          WHERE conrelid IN ('plans'::regclass, 'subscriptions'::regclass,
-                            'usage_events'::regclass, 'usage_rollups'::regclass)
+                            'plan_changes'::regclass, 'usage_events'::regclass,
+                            'usage_rollups'::regclass)
          ORDER BY conname`,
       );
       const names = constraints.rows.map((row) => row['conname']);
 
       for (const name of [
+        'plan_changes_period_valid',
+        'plan_changes_plans_differ',
         'plans_api_limit_positive',
         'plans_token_limit_positive',
         'plans_budget_non_negative',

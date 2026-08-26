@@ -176,6 +176,66 @@ describe('the subscription lifecycle, end to end', () => {
     expect(after.aiCostBudget.limitNano).toBe(PRO_BUDGET);
   });
 
+  it('E2E-PAY-10 answers the next request against the allowance the plan change left', async () => {
+    const session = await register('Split Co');
+    const before = await reportOf(session.accessToken);
+
+    expect(before.plan.code).toBe('free');
+    expect(before.dimensions.apiCall.limit).toBe(FREE_CALLS);
+
+                                                                                         
+                                                                                           
+                     
+    const now = new Date();
+    await application.query(
+      `UPDATE subscriptions
+          SET provider_subscription_id = $2,
+              provider_customer_id = $3,
+              current_period_start = $4,
+              current_period_end = $5
+        WHERE tenant_id = $1`,
+      [
+        session.tenant.id,
+        'sub_e2e_0010',
+        'cus_e2e_0010',
+        new Date(now.getTime() - 10 * 24 * 60 * 60 * 1000),
+        new Date(now.getTime() + 20 * 24 * 60 * 60 * 1000),
+      ],
+    );
+
+    const response = await deliver(
+      JSON.stringify({
+        id: 'evt_e2e_pay_10',
+        type: 'subscription.updated',
+        data: {
+          object: {
+            id: 'sub_e2e_0010',
+            customer: 'cus_e2e_0010',
+            metadata: { plan_code: 'pro' },
+          },
+        },
+      }),
+    );
+
+    expect(response.status).toBe(200);
+    expect((response.body as { readonly outcome: string }).outcome).toBe('applied');
+
+    const subscription = await subscriptionOf(session.tenant.id);
+    expect(subscription.plan_code).toBe('pro');
+
+                                                                                            
+                                           
+    const after = await reportOf(session.accessToken);
+
+    console.log('the report after the plan change', after);
+
+    expect(after.plan.code).toBe('pro');
+    expect(after.dimensions.apiCall.limit).toBeGreaterThan(FREE_CALLS);
+    expect(after.dimensions.apiCall.limit).toBeLessThan(PRO_CALLS);
+    expect(after.dimensions.aiToken.limit).toBeGreaterThan(FREE_TOKENS);
+    expect(after.dimensions.aiToken.limit).toBeLessThan(PRO_TOKENS);
+  });
+
   it('E2E-PAY-07 returns the customer to the base plan when the subscription is deleted', async () => {
     const session = await register('Cancellation Co');
 

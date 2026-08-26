@@ -30,6 +30,7 @@ import type { ReadColumn, RowMapper } from './row-mapper';
 export const TENANT_SCOPED_TABLES = [
   'users',
   'subscriptions',
+  'plan_changes',
   'usage_events',
   'usage_rollups',
   'reconciliation_issues',

@@ -51,6 +51,7 @@ const STATUSES = ['active', 'past_due', 'canceled'] as const;
 
 const SUBSCRIPTION_COLUMNS = [
   { name: 'id', kind: 'uuid' },
+  { name: 'tenant_id', kind: 'uuid' },
   { name: 'plan_code', kind: 'text' },
   { name: 'status', kind: 'text' },
   { name: 'provider_customer_id', kind: 'optional_text' },
@@ -66,6 +67,7 @@ const SUBSCRIPTION_NAMES = SUBSCRIPTION_COLUMNS.map((column) => column.name).joi
 
 interface SubscriptionRow {
   readonly id: string;
+  readonly tenantId: string;
   readonly planCode: string;
   readonly status: string;
   readonly providerCustomerId: string | null;
@@ -135,6 +137,9 @@ export class ProviderEventEffects implements ProviderEventEffect {
     }
 
     await this.write(transaction, row.id, next);
+    if (next.planCode !== row.planCode) {
+      await this.recordPlanChange(transaction, row, next);
+    }
     return 'applied';
   }
 
@@ -357,6 +362,34 @@ export class ProviderEventEffects implements ProviderEventEffect {
       : { kind: 'one', row: mapRow(row, SUBSCRIPTION_COLUMNS, toSubscription) };
   }
 
+     
+                                            
+    
+                                                                                            
+                                                                                         
+                                                                                             
+                                                                                          
+     
+  private async recordPlanChange(
+    transaction: Transaction,
+    row: SubscriptionRow,
+    next: SubscriptionRow,
+  ): Promise<void> {
+                                                                                        
+                                                                                          
+                                                 
+    const effectiveAt =
+      next.periodStart.getTime() === row.periodStart.getTime()
+        ? this.clock.now()
+        : next.periodStart;
+
+    await transaction.query(
+      `INSERT INTO plan_changes (tenant_id, plan_from, plan_to, effective_at, period_start, period_end)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [row.tenantId, row.planCode, next.planCode, effectiveAt, next.periodStart, next.periodEnd],
+    );
+  }
+
   private async write(
     transaction: Transaction,
     subscriptionId: string,
@@ -537,6 +570,7 @@ function changed(row: SubscriptionRow, next: SubscriptionRow): boolean {
 function toSubscription(values: ReadValues<typeof SUBSCRIPTION_COLUMNS>): SubscriptionRow {
   return {
     id: values.id,
+    tenantId: values.tenant_id,
     planCode: values.plan_code,
     status: values.status,
     providerCustomerId: values.provider_customer_id,

@@ -7,6 +7,7 @@ import type { ReadColumn, ReadValues } from '../database/row-mapper';
 import { ServiceError } from '../errors/service-error';
 import type { DimensionUsage, UsageLedger } from '../metering/usage-ledger';
 import { remainingAllowance } from '../quota/admission';
+import { periodLimits } from '../quota/plan-changes';
 import type { SubscriptionState } from '../quota/subscription';
 import { findSubscription } from '../quota/subscription';
 
@@ -240,7 +241,9 @@ export class UsageReport {
 
     const period = resolution.period;
     const totals = summarise(await this.ledger.periodUsage(tenantId, period.start));
-    const plan = planOf(await this.catalogue.all(), subscription.planCode);
+    const catalogue = await this.catalogue.all();
+    const plan = planOf(catalogue, subscription.planCode);
+    const limits = await periodLimits(this.reads, tenantId, subscription, plan, catalogue);
 
     const overageCostNano = additionalCharges(totals, plan);
     const projectedCostNano = projectCost(
@@ -253,8 +256,8 @@ export class UsageReport {
       period: { start: period.start.toISOString(), end: period.end.toISOString() },
       plan: { code: plan.code, name: plan.name },
       dimensions: {
-        apiCall: dimensionReport(totals.apiCall.used, plan.apiCallLimit, totals.apiCall.costNano),
-        aiToken: dimensionReport(totals.aiToken.used, plan.aiTokenLimit, totals.aiToken.costNano),
+        apiCall: dimensionReport(totals.apiCall.used, limits.apiCall, totals.apiCall.costNano),
+        aiToken: dimensionReport(totals.aiToken.used, limits.aiToken, totals.aiToken.costNano),
       },
       totalCostNano: totals.totalCostNano,
       totalCostUsd: renderUsd(totals.totalCostNano),

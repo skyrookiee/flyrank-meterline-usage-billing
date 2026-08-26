@@ -2,6 +2,7 @@ import type { PlanTerms } from '../costing/plan-catalogue';
 import type { OverageTerms } from '../costing/cost-engine';
 import type { ErrorDetails, UsageDimension } from '../errors/catalogue';
 import { ServiceError } from '../errors/service-error';
+import type { DimensionLimits } from './plan-changes';
 import type { SubscriptionState } from './subscription';
 
    
@@ -44,6 +45,8 @@ export interface CommittedUsage {
 export interface AdmissionFacts {
   readonly subscription: SubscriptionState;
   readonly plan: PlanTerms;
+                                                                               
+  readonly limits: DimensionLimits;
   readonly catalogue: readonly PlanTerms[];
   readonly committed: CommittedUsage;
   readonly request: BillableRequest;
@@ -116,7 +119,7 @@ export function decideAdmission(facts: AdmissionFacts): AdmissionOutcome {
 
   for (const dimension of dimensionsOf(facts.request)) {
     const used = usedOf(facts.committed, dimension);
-    const limit = limitOf(facts.plan, dimension);
+    const limit = limitOf(facts, dimension);
     const reserved = reservedOf(reservation, dimension);
     if (used + reserved <= limit) {
       continue;
@@ -154,7 +157,7 @@ function overageOf(facts: AdmissionFacts): OverageTerms | undefined {
 
   const dimension = facts.request.kind === 'api_call' ? 'api_call' : 'ai_token';
   const used = usedOf(facts.committed, dimension);
-  const limit = limitOf(facts.plan, dimension);
+  const limit = limitOf(facts, dimension);
 
   return { price: facts.plan.overagePriceNano, covered: Math.max(0, limit - used) };
 }
@@ -172,8 +175,8 @@ export function planThatWouldCover(
   needed: number,
 ): PlanTerms | undefined {
   return lowest(
-    catalogue.filter((plan) => limitOf(plan, dimension) >= needed),
-    (plan) => limitOf(plan, dimension),
+    catalogue.filter((plan) => planLimitOf(plan, dimension) >= needed),
+    (plan) => planLimitOf(plan, dimension),
   );
 }
 
@@ -289,7 +292,12 @@ function usedOf(committed: CommittedUsage, dimension: UsageDimension): number {
   return dimension === 'api_call' ? committed.apiCall : committed.aiToken;
 }
 
-function limitOf(plan: PlanTerms, dimension: UsageDimension): number {
+function limitOf(facts: AdmissionFacts, dimension: UsageDimension): number {
+  return dimension === 'api_call' ? facts.limits.apiCall : facts.limits.aiToken;
+}
+
+                                                                         
+function planLimitOf(plan: PlanTerms, dimension: UsageDimension): number {
   return dimension === 'api_call' ? plan.apiCallLimit : plan.aiTokenLimit;
 }
 

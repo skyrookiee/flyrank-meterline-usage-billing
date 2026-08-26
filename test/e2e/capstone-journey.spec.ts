@@ -50,6 +50,8 @@ const PRO_CALLS = 50_000;
                                                         
 const PRO_TOKENS = 5_000_000;
                                                          
+const FREE_TOKENS = 100_000;
+                                                         
 const PRO_BUDGET = 2_000_000_000;
 
 const INPUT_TOKENS = 1240;
@@ -309,8 +311,12 @@ describe('the capstone journey, end to end', () => {
                                                                    
     expect(journey.reportAfterUpgrade.plan.code).toBe('pro');
     expect(journey.reportAfterUpgrade.plan.name).toBe('Pro');
-    expect(journey.reportAfterUpgrade.dimensions.apiCall.limit).toBe(PRO_CALLS);
-    expect(journey.reportAfterUpgrade.dimensions.aiToken.limit).toBe(PRO_TOKENS);
+                                                                                         
+                                                                                
+    expect(journey.reportAfterUpgrade.dimensions.apiCall.limit).toBeGreaterThan(FREE_CALLS);
+    expect(journey.reportAfterUpgrade.dimensions.apiCall.limit).toBeLessThanOrEqual(PRO_CALLS);
+    expect(journey.reportAfterUpgrade.dimensions.aiToken.limit).toBeGreaterThan(FREE_TOKENS);
+    expect(journey.reportAfterUpgrade.dimensions.aiToken.limit).toBeLessThanOrEqual(PRO_TOKENS);
 
     expect(journey.eventPage.status).toBe(200);
     expect(journey.eventPage.body.items).toHaveLength(2);

@@ -10,6 +10,7 @@ import type {
   DimensionAllowance,
 } from './admission';
 import { decideAdmission, remainingAllowance } from './admission';
+import { periodLimits } from './plan-changes';
 import type { SubscriptionState } from './subscription';
 import { readSubscription } from './subscription';
 
@@ -42,7 +43,7 @@ export interface TransactionRunner {
 export class QuotaService {
   constructor(
     private readonly usage: CommittedUsageReader,
-    private readonly reads: Pick<ReadLayer, 'list' | 'lockSubscription'>,
+    private readonly reads: Pick<ReadLayer, 'list' | 'listScoped' | 'lockSubscription'>,
     private readonly catalogue: PlanCatalogue,
     private readonly clock: Clock,
     private readonly outputTokenBudget: number,
@@ -68,10 +69,12 @@ export class QuotaService {
 
       const subscription = await this.subscriptionOf(tenantId);
       const catalogue = await this.catalogue.all();
+      const plan = planOf(catalogue, subscription);
 
       return decideAdmission({
         subscription,
-        plan: planOf(catalogue, subscription),
+        plan,
+        limits: await periodLimits(this.reads, tenantId, subscription, plan, catalogue),
         catalogue,
         committed: await this.committedOf(tenantId, request, subscription),
         request,

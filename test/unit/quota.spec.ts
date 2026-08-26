@@ -437,6 +437,7 @@ function facts(overrides: Partial<AdmissionFacts> = {}): AdmissionFacts {
       periodEnd: PERIOD_END,
     },
     plan: FREE,
+    limits: { apiCall: FREE.apiCallLimit, aiToken: FREE.aiTokenLimit },
     catalogue: CATALOGUE,
     committed: { apiCall: 0, aiToken: 0, costNano: 0 },
     request: { kind: 'api_call' },
@@ -470,6 +471,10 @@ function service(
   });
 
   jest.spyOn(client, 'query').mockImplementation((text: string) => {
+    if (text.includes('FROM plan_changes')) {
+      return Promise.resolve({ rows: [], rowCount: 0 });
+    }
+
     if (text.startsWith('SELECT code')) {
       return Promise.resolve({
         rows: CATALOGUE.map((plan) => ({
