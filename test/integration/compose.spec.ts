@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
+import { permitDestination } from '../helpers/network-guard';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { resolveContainerEnvironment } from '../../src/deployment/container-environment';
@@ -51,6 +52,10 @@ function get(url: string): Promise<{ status: number; body: string }> {
 
                                                                    
 function connect(port: number, host: string): Promise<boolean> {
+                                                                                               
+                                                                                             
+  permitDestination(host, port);
+
   return new Promise((resolve) => {
     const socket = net.connect({ port, host });
     socket.setTimeout(2_000);

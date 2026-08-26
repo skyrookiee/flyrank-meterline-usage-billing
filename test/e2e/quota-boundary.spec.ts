@@ -8,6 +8,7 @@ import { MigrationRunner } from '../../src/database/migration-runner';
 import { readMigrations } from '../../src/database/migrations';
 import { AccessTokenService } from '../../src/identity/access-token';
 import { reserveFreePort } from '../helpers/app-process';
+import { permitDestination } from '../helpers/network-guard';
 import { captureLogLines, parseLogLines, waitForEventLines } from '../helpers/log-capture';
 import type { LogCapture } from '../helpers/log-capture';
 import { startTestDatabase } from '../helpers/postgres';
@@ -143,6 +144,10 @@ describe('the quota boundary journey', () => {
     await new MigrationRunner(application, readMigrations(MIGRATIONS)).apply();
 
     const port = await reserveFreePort();
+                                                                                           
+                                                                                               
+    permitDestination('localhost', 9100);
+
     service = await startService({
       env: {
         JWT_SECRET: SIGNING_SECRET,

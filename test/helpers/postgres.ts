@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
+import { permitDestination } from './network-guard';
 
    
                                                     
@@ -171,6 +172,8 @@ export function startTestDatabase(): TestDatabase {
     );
     if (ready.status === 0) {
       const port = publishedPort(container);
+      permitDestination('127.0.0.1', port);
+
       return {
         url: `postgresql://${ROLE}:${PASSWORD}@127.0.0.1:${port}/${DATABASE}`,
         role: ROLE,

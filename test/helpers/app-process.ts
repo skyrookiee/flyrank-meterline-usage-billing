@@ -3,6 +3,7 @@ import type { ChildProcess } from 'node:child_process';
 import { createServer } from 'node:net';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
+import { permitDestination } from './network-guard';
 
    
                                                       
@@ -98,7 +99,10 @@ export function reserveFreePort(): Promise<number> {
     server.on('error', reject);
     server.listen({ port: 0, exclusive: true }, () => {
       const address = server.address() as AddressInfo;
-      server.close(() => resolve(address.port));
+      server.close(() => {
+        permitDestination('127.0.0.1', address.port);
+        resolve(address.port);
+      });
     });
   });
 }
