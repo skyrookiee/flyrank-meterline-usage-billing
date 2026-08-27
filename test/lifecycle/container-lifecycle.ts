@@ -378,7 +378,7 @@ async function startStub(delayMs: number | null): Promise<Stub> {
 }
 
                                                                            
-export interface OverrideVolumes {
+interface OverrideVolumes {
   readonly directory: string;
   readonly target: string;
 }
