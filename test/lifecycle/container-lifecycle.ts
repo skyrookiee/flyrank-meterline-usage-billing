@@ -1,5 +1,8 @@
-import { spawnSync } from 'node:child_process';
-import { join, resolve } from 'node:path';
+import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 
    
                                      
@@ -53,34 +56,50 @@ interface Run {
   readonly out: string;
 }
 
-function run(command: string, args: readonly string[], env: NodeJS.ProcessEnv = {}): Run {
-  const result = spawnSync(command, args, {
-    encoding: 'utf8',
-    env: { ...process.env, ...env },
-    maxBuffer: 32 * 1024 * 1024,
+   
+                                                    
+  
+                                                                                      
+                                                                                              
+                                                                          
+   
+function run(command: string, args: readonly string[], env: NodeJS.ProcessEnv = {}): Promise<Run> {
+  return new Promise<Run>((resolveRun) => {
+    const child = spawn(command, args, { env: { ...process.env, ...env } });
+    let out = '';
+    child.stdout.on('data', (chunk: Buffer) => {
+      out += String(chunk);
+    });
+    child.stderr.on('data', (chunk: Buffer) => {
+      out += String(chunk);
+    });
+    child.on('error', () => {
+      resolveRun({ status: null, out });
+    });
+    child.on('close', (code) => {
+      resolveRun({ status: code, out });
+    });
   });
-  return { status: result.status, out: `${result.stdout ?? ''}${result.stderr ?? ''}` };
 }
 
-function docker(args: readonly string[], env: NodeJS.ProcessEnv = {}): Run {
+function docker(args: readonly string[], env: NodeJS.ProcessEnv = {}): Promise<Run> {
   return run('docker', args, env);
 }
 
                                                                  
-function compose(args: readonly string[], env: NodeJS.ProcessEnv = {}): Run {
-  return docker(
-    [
-      'compose',
-      '-f',
-      join(ROOT, 'docker-compose.yml'),
-      '--project-directory',
-      ROOT,
-      '-p',
-      PROJECT,
-      ...args,
-    ],
-    { API_HOST_PORT: String(HOST_PORT), ...env },
-  );
+function compose(
+  args: readonly string[],
+  env: NodeJS.ProcessEnv = {},
+  override?: string,
+): Promise<Run> {
+  const files = ['-f', join(ROOT, 'docker-compose.yml')];
+  if (override !== undefined) {
+    files.push('-f', override);
+  }
+  return docker(['compose', ...files, '--project-directory', ROOT, '-p', PROJECT, ...args], {
+    API_HOST_PORT: String(HOST_PORT),
+    ...env,
+  });
 }
 
                                                   
@@ -95,18 +114,18 @@ function observe(name: string, expected: string, observed: string, passed: boole
 }
 
                                                                                       
-function containerId(): string {
-  return compose(['ps', '-q', 'app']).out.trim().split('\n')[0]?.trim() ?? '';
+async function containerId(): Promise<string> {
+  return (await compose(['ps', '-q', 'app'])).out.trim().split('\n')[0]?.trim() ?? '';
 }
 
                                                                    
-function stateOf(id: string, template: string): string {
-  return docker(['inspect', '--format', template, id]).out.trim();
+async function stateOf(id: string, template: string): Promise<string> {
+  return (await docker(['inspect', '--format', template, id])).out.trim();
 }
 
                                                                           
-function logsSince(seconds: number): string {
-  return compose(['logs', '--no-color', '--since', String(seconds), 'app']).out;
+async function logsSince(seconds: number): Promise<string> {
+  return (await compose(['logs', '--no-color', '--since', String(seconds), 'app'])).out;
 }
 
                                                                              
@@ -137,7 +156,7 @@ function phasesOf(logs: string): string[] {
 async function waitForHealth(id: string): Promise<string> {
   const deadline = Date.now() + START_DEADLINE_MS;
   for (;;) {
-    const status = stateOf(
+    const status = await stateOf(
       id,
       '{{.State.Status}}/{{if .State.Health}}{{.State.Health.Status}}{{end}}',
     );
@@ -154,8 +173,8 @@ async function waitForHealth(id: string): Promise<string> {
   }
 }
 
-function publishedBindings(id: string): string[] {
-  const inspected = docker(['inspect', id]).out;
+async function publishedBindings(id: string): Promise<string[]> {
+  const inspected = (await docker(['inspect', id])).out;
   try {
     const parsed = JSON.parse(inspected) as {
       readonly HostConfig?: {
@@ -208,8 +227,56 @@ async function ask(
   }
 }
 
-function recordedMigrations(): string[] {
-  const status = compose(['exec', '-T', 'app', 'node', 'dist/scripts/migrate.js', 'status']).out;
+function outcomeOf(logs: string, phase: string): string {
+  for (const line of logs.split('\n')) {
+    if (!line.includes('"event":"startup.phase"')) {
+      continue;
+    }
+    const parsed = jsonOf(line) as { phase?: unknown; outcome?: unknown };
+    if (parsed.phase === phase && typeof parsed.outcome === 'string') {
+      return parsed.outcome;
+    }
+  }
+  return 'not reported';
+}
+
+                                                        
+function serviceLinesOf(logs: string): number {
+  return logs.split('\n').filter((line) => line.includes('"event":"service.')).length;
+}
+
+                                                                 
+function totalOf(text: string): number | null {
+  try {
+    const parsed = JSON.parse(text) as { readonly totalCostNano?: unknown };
+    return typeof parsed.totalCostNano === 'number' ? parsed.totalCostNano : null;
+  } catch {
+    return null;
+  }
+}
+
+                                                                           
+function costOf(text: string): number | null {
+  try {
+    const parsed = JSON.parse(text) as { readonly cost?: { readonly costNano?: unknown } };
+    const value = parsed.cost?.costNano;
+    return typeof value === 'number' ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+async function portOpen(): Promise<boolean> {
+  try {
+    await fetch(`http://127.0.0.1:${HOST_PORT}/health`, { signal: AbortSignal.timeout(2000) });
+    return true;
+  } catch {
+    return false;
+  }
+}
+async function recordedMigrations(): Promise<string[]> {
+  const status = (await compose(['exec', '-T', 'app', 'node', 'dist/scripts/migrate.js', 'status']))
+    .out;
   const line =
     status.split('\n').find((candidate) => candidate.startsWith('recorded:')) ?? 'recorded:';
   return line
@@ -246,6 +313,89 @@ async function registerCustomer(
   return { token: body.accessToken, tenant: body.tenant.id };
 }
 
+const STUB_RESPONSES = {
+  id: 'resp-meterline-lifecycle-0001',
+  model: 'meterline-lifecycle-stub',
+  output: [
+    { type: 'message', content: [{ type: 'output_text', text: 'The lifecycle stub answers.' }] },
+  ],
+  usage: { input_tokens: 120, output_tokens: 20, total_tokens: 140 },
+  status: 'completed',
+};
+
+const STUB_CHAT = {
+  id: 'chatcmpl-meterline-lifecycle-0001',
+  model: 'meterline-lifecycle-stub',
+  choices: [
+    {
+      message: { role: 'assistant', content: 'The lifecycle stub answers.' },
+      finish_reason: 'stop',
+    },
+  ],
+  usage: { prompt_tokens: 120, completion_tokens: 20, total_tokens: 140 },
+};
+
+                                                                        
+interface Stub {
+  readonly port: number;
+  stop(): void;
+}
+
+   
+                   
+  
+                                                                                            
+                                                                                             
+                                                                                          
+                                               
+   
+async function startStub(delayMs: number | null): Promise<Stub> {
+  const server = createServer((request, response) => {
+    const answer = (): void => {
+      const body = request.url?.includes('/chat/completions') === true ? STUB_CHAT : STUB_RESPONSES;
+      response.writeHead(200, { 'Content-Type': 'application/json' });
+      response.end(JSON.stringify(body));
+    };
+    if (delayMs === null) {
+      return;
+    }
+    setTimeout(answer, delayMs).unref();
+  });
+
+  await new Promise<void>((resolveListen) => {
+    server.listen(0, '0.0.0.0', resolveListen);
+  });
+  const address = server.address();
+  const port = typeof address === 'object' && address !== null ? address.port : 0;
+
+  return {
+    port,
+    stop: () => {
+      server.closeAllConnections();
+      server.close();
+    },
+  };
+}
+
+   
+                                                              
+  
+                                                                                              
+                                                                   
+   
+function writeOverride(variables: Record<string, string>): string {
+  const directory = mkdtempSync(join(tmpdir(), 'meterline-lifecycle-'));
+  const file = join(directory, 'override.yml');
+  const lines = Object.entries(variables).map(([name, value]) => `      ${name}: '${value}'`);
+  writeFileSync(file, ['services:', '  app:', '    environment:', ...lines, ''].join('\n'), 'utf8');
+  return file;
+}
+
+                                                          
+function removeOverride(file: string): void {
+  rmSync(dirname(file), { recursive: true, force: true });
+}
+
 function report(observations: readonly Observation[]): number {
   process.stdout.write('\nThe container lifecycle, recorded\n\n');
   for (const observation of observations) {
@@ -271,9 +421,9 @@ async function main(): Promise<number> {
 
                                                                                         
                                                                               
-  compose(['down', '-v', '--remove-orphans']);
+  await compose(['down', '-v', '--remove-orphans']);
 
-  const build = compose(['build']);
+  const build = await compose(['build']);
   observations.push(
     observe(
       'The image builds',
@@ -283,8 +433,15 @@ async function main(): Promise<number> {
     ),
   );
 
+                                                                                            
+                                                                  
+  const stub = await startStub(3000);
+  const provider = { OPENAI_BASE_URL: `http://host.docker.internal:${stub.port}/v1` };
+
   const startedAt = Math.floor(Date.now() / 1000);
-  const up = compose(['up', '-d']);
+  const override = writeOverride(provider);
+  const up = await compose(['up', '-d'], {}, override);
+  removeOverride(override);
   observations.push(
     observe(
       'The container starts',
@@ -294,7 +451,7 @@ async function main(): Promise<number> {
     ),
   );
 
-  const id = containerId();
+  const id = await containerId();
   const health = await waitForHealth(id);
   observations.push(
     observe(
@@ -305,7 +462,7 @@ async function main(): Promise<number> {
     ),
   );
 
-  const logs = logsSince(startedAt);
+  const logs = await logsSince(startedAt);
   const phases = phasesOf(logs);
   observations.push(
     observe(
@@ -316,7 +473,7 @@ async function main(): Promise<number> {
     ),
   );
 
-  const bindings = publishedBindings(id);
+  const bindings = await publishedBindings(id);
   observations.push(
     observe(
       'Exactly one port is published',
@@ -363,7 +520,7 @@ async function main(): Promise<number> {
     ),
   );
 
-  const migrations = recordedMigrations();
+  const migrations = await recordedMigrations();
   observations.push(
     observe(
       'The migrations are applied in order',
@@ -373,7 +530,155 @@ async function main(): Promise<number> {
     ),
   );
 
-  compose(['down', '-v', '--remove-orphans']);
+  const before = await ask('/v1/usage', { token: customer.token });
+  const total = totalOf(before.text);
+
+                                                                                            
+                                 
+  const pending = ask('/v1/generate', {
+    method: 'POST',
+    token: customer.token,
+    key: 'lifecycle-in-flight',
+    body: { prompt: 'a question the stub answers' },
+  });
+  await sleep(500);
+  await compose(['stop', '-t', '60', 'app']);
+  const answered = await pending;
+  const exitCode = await stateOf(id, '{{.State.ExitCode}}');
+
+  observations.push(
+    observe(
+      'The work in flight is finished, not cut',
+      'the request that was open when the signal arrived is answered',
+      `the request was answered ${answered.status}`,
+      answered.status === 201,
+    ),
+  );
+  observations.push(
+    observe(
+      'The container stops cleanly',
+      'the exit status is zero',
+      `the exit status was ${exitCode}`,
+      exitCode === '0',
+    ),
+  );
+
+  const open = await portOpen();
+  observations.push(
+    observe(
+      'No published port is left',
+      'the published port refuses a connection',
+      open ? 'the port still answered' : 'the port refused the connection',
+      !open,
+    ),
+  );
+
+                                                                                          
+                                                                                         
+                                                       
+  const restartAt = Math.floor(Date.now() / 1000);
+  const restartOverride = writeOverride({ ...provider, LOG_LEVEL: 'warn' });
+  await compose(['up', '-d'], {}, restartOverride);
+  removeOverride(restartOverride);
+  const restartHealth = await waitForHealth(await containerId());
+  const restartLogs = await logsSince(restartAt);
+
+  observations.push(
+    observe(
+      'The container starts again',
+      'the container reports itself healthy',
+      `the container reported ${restartHealth}`,
+      restartHealth.startsWith('running/healthy'),
+    ),
+  );
+  observations.push(
+    observe(
+      'The migrations are not applied a second time',
+      "the schema phase reports 'unchanged'",
+      `the schema phase reported '${outcomeOf(restartLogs, 'schema')}'`,
+      outcomeOf(restartLogs, 'schema') === 'unchanged',
+    ),
+  );
+
+  const afterRestart = await recordedMigrations();
+  observations.push(
+    observe(
+      'The applied set is unchanged',
+      'the same migrations are recorded, once each',
+      `${afterRestart.length} recorded`,
+      afterRestart.join(',') === migrations.join(','),
+    ),
+  );
+
+  const afterStop = await ask('/v1/usage', { token: customer.token });
+  const completion = costOf(answered.text);
+  const expected = total === null || completion === null ? total : total + completion;
+  observations.push(
+    observe(
+      'The data is intact',
+      "the tenant's report holds the event and the completion that was in flight",
+      `the report answered ${afterStop.status} with ${totalOf(afterStop.text)}, and the expected total was ${expected}`,
+      afterStop.status === 200 && totalOf(afterStop.text) === expected,
+    ),
+  );
+
+  const serviceLines = serviceLinesOf(restartLogs);
+  observations.push(
+    observe(
+      'An environment override takes effect',
+      "the service's own lines are absent at the level the environment names",
+      `${serviceLines} service lines were written`,
+      serviceLines === 0,
+    ),
+  );
+
+  await compose(['down', '-v', '--remove-orphans']);
+  const freshAt = Math.floor(Date.now() / 1000);
+  const freshOverride = writeOverride(provider);
+  await compose(['up', '-d'], {}, freshOverride);
+  removeOverride(freshOverride);
+  const freshHealth = await waitForHealth(await containerId());
+  const freshLogs = await logsSince(freshAt);
+
+  observations.push(
+    observe(
+      'The container comes up on a fresh volume',
+      'the container reports itself healthy',
+      `the container reported ${freshHealth}`,
+      freshHealth.startsWith('running/healthy'),
+    ),
+  );
+  observations.push(
+    observe(
+      'The cluster and the schema are built again',
+      'the cluster is created and the schema is applied',
+      `the cluster was '${outcomeOf(freshLogs, 'cluster')}' and the schema was '${outcomeOf(freshLogs, 'schema')}'`,
+      outcomeOf(freshLogs, 'cluster') === 'created' && outcomeOf(freshLogs, 'schema') === 'applied',
+    ),
+  );
+
+  const freshPlans = await publishedPlans();
+  observations.push(
+    observe(
+      'The fresh volume holds the same catalogue',
+      'the plans are published exactly as they were',
+      freshPlans === plans ? 'the catalogue is identical' : 'the catalogue differs',
+      freshPlans === plans,
+    ),
+  );
+
+  const gone = await ask('/v1/usage', { token: customer.token });
+  observations.push(
+    observe(
+      "The earlier volume's usage is absent",
+      'the tenant that was there is not there any more',
+      `the report answered ${gone.status}`,
+      gone.status === 404,
+    ),
+  );
+
+  await compose(['down', '-v', '--remove-orphans']);
+  stub.stop();
 
   return report(observations);
 }
