@@ -100,8 +100,8 @@ function requirementsFromStrategy(): { id: string; identifiers: string[] }[] {
     if (match === null) {
       continue;
     }
-    const identifiers = [...(match[2] ?? '').matchAll(/`((?:UT|IT|E2E)-[A-Z]{3}-\d{2})`/g)].map(
-      (found) => found[1] ?? '',
+    const identifiers = [...(match[2] ?? '').matchAll(/(?:UT|IT|E2E)-[A-Z]{3}-\d{2}/g)].map(
+      (found) => found[0],
     );
     rows.push({ id: match[1] ?? '', identifiers });
   }
