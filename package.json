@@ -27,6 +27,7 @@
     "seed": "node --env-file-if-exists=.env dist/scripts/seed.js",
     "jobs:run": "node --env-file-if-exists=.env dist/scripts/run-job.js",
     "live:check": "node --env-file-if-exists=.env dist/scripts/live-provider-check.js",
+    "lifecycle:check": "node --env-file-if-exists=.env --require ts-node/register/transpile-only test/lifecycle/container-lifecycle.ts",
     "release:gate": "node dist/scripts/release-gate.js",
     "secrets:generate": "ts-node src/scripts/generate-secret.ts"
   },
