@@ -10,3 +10,4 @@ dist/
 *.log
 coverage/
 .probe-output.txt
+RELEASE-REPORT.md
