@@ -95,7 +95,7 @@ function requirementsFromStrategy(): { id: string; identifiers: string[] }[] {
   const matrix = catalogue.slice(catalogue.indexOf('### 5.2'));
   const rows: { id: string; identifiers: string[] }[] = [];
 
-  for (const line of matrix.split('\n')) {
+  for (const line of matrix.split(/\r?\n/)) {
     const match = line.match(/^\|\s*`?(REQ-[A-Z]+-\d+)`?\s*\|(.*)$/);
     if (match === null) {
       continue;
@@ -125,7 +125,7 @@ function ledgerRows(): { increment: string; commit: string | undefined }[] {
   const ledger = readFileSync(join(repositoryRoot, 'docs', 'delivery-ledger.md'), 'utf8');
   const rows: { increment: string; commit: string | undefined }[] = [];
 
-  for (const line of ledger.split('\n')) {
+  for (const line of ledger.split(/\r?\n/)) {
     const match = line.match(/^\|\s*(CAP-\d{3})\s*\|[^|]*\|\s*\d+\s*\|[^|]*\|[^|]*\|\s*([^|]*)\|/);
     if (match === null) {
       continue;
@@ -143,7 +143,7 @@ function commits(): { hash: string; increments: string[] }[] {
   const run = runCommand('git log --format=%h%x09%s', applicationDirectory);
   const found: { hash: string; increments: string[] }[] = [];
 
-  for (const line of run.output.split('\n')) {
+  for (const line of run.output.split(/\r?\n/)) {
     const [hash, subject] = line.split('\t');
     if (hash === undefined || subject === undefined) {
       continue;
