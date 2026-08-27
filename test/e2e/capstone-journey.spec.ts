@@ -603,8 +603,18 @@ function summarise(journey: Journey): Record<string, unknown> {
     report: {
       plan: journey.report.body.plan.code,
       planName: journey.report.body.plan.name,
-      apiCall: journey.report.body.dimensions.apiCall,
-      aiToken: journey.report.body.dimensions.aiToken,
+                                                                                            
+                                                                                              
+                                                                                            
+                                                               
+      apiCall: {
+        used: journey.report.body.dimensions.apiCall.used,
+        costNano: journey.report.body.dimensions.apiCall.costNano,
+      },
+      aiToken: {
+        used: journey.report.body.dimensions.aiToken.used,
+        costNano: journey.report.body.dimensions.aiToken.costNano,
+      },
       totalCostNano: journey.report.body.totalCostNano,
       totalCostUsd: journey.report.body.totalCostUsd,
       budget: journey.report.body.aiCostBudget,
