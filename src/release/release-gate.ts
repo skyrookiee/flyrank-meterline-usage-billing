@@ -52,7 +52,10 @@ export const GATES: readonly Gate[] = [
   },
   {
     name: 'The integration suite',
-    command: 'npm run test:integration',
+                                                                                             
+                                                                                            
+                                                                
+    command: 'npm run test:integration -- --runInBand',
     expected: 'Every integration test passes against a real PostgreSQL.',
   },
   {
