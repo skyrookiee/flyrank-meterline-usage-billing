@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -377,23 +377,69 @@ async function startStub(delayMs: number | null): Promise<Stub> {
   };
 }
 
+                                                                           
+export interface OverrideVolumes {
+  readonly directory: string;
+  readonly target: string;
+}
+
    
-                                                              
+                                                                          
   
                                                                                               
                                                                    
    
-function writeOverride(variables: Record<string, string>): string {
+function writeOverride(
+  variables: Record<string, string>,
+  volumes: readonly OverrideVolumes[] = [],
+): string {
   const directory = mkdtempSync(join(tmpdir(), 'meterline-lifecycle-'));
   const file = join(directory, 'override.yml');
   const lines = Object.entries(variables).map(([name, value]) => `      ${name}: '${value}'`);
-  writeFileSync(file, ['services:', '  app:', '    environment:', ...lines, ''].join('\n'), 'utf8');
+  const mounts = volumes.map(
+    (volume) => `      - '${volume.directory.replaceAll('\\', '/')}:${volume.target}:ro'`,
+  );
+  const body = ['services:', '  app:'];
+  if (lines.length > 0) {
+    body.push('    environment:', ...lines);
+  }
+  if (mounts.length > 0) {
+    body.push('    volumes:', ...mounts);
+  }
+  writeFileSync(file, [...body, ''].join('\n'), 'utf8');
   return file;
 }
 
                                                           
 function removeOverride(file: string): void {
   rmSync(dirname(file), { recursive: true, force: true });
+}
+
+   
+                                                      
+  
+                                                                                            
+                                                                      
+   
+function brokenMigrations(): string {
+  const directory = mkdtempSync(join(tmpdir(), 'meterline-lifecycle-'));
+  const source = join(ROOT, 'db', 'migrations');
+  for (const file of readdirSync(source)) {
+    if (file.endsWith('.sql')) {
+      copyFileSync(join(source, file), join(directory, file));
+    }
+  }
+  writeFileSync(
+    join(directory, '0009_broken.sql'),
+    '-- A migration that cannot be applied.\nTHIS IS NOT SQL;\n',
+    'utf8',
+  );
+  return directory;
+}
+
+async function imageOf(): Promise<string> {
+  const listed = await compose(['images', '-q', 'app']);
+  return listed.out.trim().split('\n')[0]?.trim() ?? '';
 }
 
 function report(observations: readonly Observation[]): number {
@@ -674,6 +720,112 @@ async function main(): Promise<number> {
       'the tenant that was there is not there any more',
       `the report answered ${gone.status}`,
       gone.status === 404,
+    ),
+  );
+
+                                                                                           
+                                                         
+  const silent = await startStub(null);
+  await compose(['down', '-v', '--remove-orphans']);
+  const overrunOverride = writeOverride({
+    OPENAI_BASE_URL: `http://host.docker.internal:${silent.port}/v1`,
+    SHUTDOWN_TIMEOUT_MS: '2000',
+  });
+  await compose(['up', '-d'], {}, overrunOverride);
+  removeOverride(overrunOverride);
+  const overrunId = await containerId();
+  await waitForHealth(overrunId);
+
+                                                                                  
+  const waiting = await registerCustomer('Overrun Co');
+  const abandoned = ask('/v1/generate', {
+    method: 'POST',
+    token: waiting.token,
+    key: 'lifecycle-abandoned',
+    body: { prompt: 'a question the stub never answers' },
+  });
+  await sleep(500);
+  await compose(['stop', '-t', '60', 'app']);
+  const overrunExit = await stateOf(overrunId, '{{.State.ExitCode}}');
+  const never = await abandoned;
+
+  observations.push(
+    observe(
+      'A drain that overruns its deadline exits non-zero',
+      'the exit status is not zero, so the abandoned work is not concealed',
+      `the exit status was ${overrunExit} and the request was answered ${never.status}`,
+      overrunExit !== '0' && never.status !== 201,
+    ),
+  );
+  silent.stop();
+
+                                                                                         
+                                                                                             
+  const broken = brokenMigrations();
+  const brokenOverride = writeOverride(provider, [
+    { directory: broken, target: '/app/db/migrations' },
+  ]);
+  const brokenName = 'meterline-lifecycle-broken';
+  const brokenRun = await compose(
+    ['run', '--name', brokenName, '--no-deps', 'app'],
+    {},
+    brokenOverride,
+  );
+  removeOverride(brokenOverride);
+  const brokenExit = await stateOf(brokenName, '{{.State.ExitCode}}');
+  const brokenLogs = (await docker(['logs', brokenName])).out;
+  const brokenPhase = outcomeOf(brokenLogs, 'schema');
+  await docker(['rm', '-f', brokenName]);
+  rmSync(broken, { recursive: true, force: true });
+
+  observations.push(
+    observe(
+      'A migration that fails prevents the startup',
+      'the schema phase fails, the exit status is not zero, and the application never starts',
+      `the schema phase reported '${brokenPhase}' and the exit status was ${brokenExit}; the run said ${brokenRun.out.trim().slice(0, 200)}`,
+      brokenPhase === 'failed' && brokenExit !== '0',
+    ),
+  );
+
+                                                            
+  const image = await imageOf();
+  const inspected = await docker([
+    'run',
+    '--rm',
+    '--entrypoint',
+    'sh',
+    image,
+    '-c',
+    'test ! -e /app/.env && test ! -d /app/node_modules/typescript && test ! -d /app/node_modules/jest && test ! -x /app/node_modules/.bin/jest && echo clean',
+  ]);
+  observations.push(
+    observe(
+      'The image carries nothing it should not',
+      'no environment file, no development dependency, and no test runner to run the suite with',
+      inspected.out.trim() === 'clean' ? 'the image is clean' : inspected.out.trim(),
+      inspected.out.trim() === 'clean',
+    ),
+  );
+
+  const imageEnv = (await docker(['image', 'inspect', image, '--format', '{{json .Config.Env}}']))
+    .out;
+  const secrets = [
+    'JWT_SECRET',
+    'DATABASE_URL',
+    'OPENAI_API_KEY',
+    'STRIPE_SECRET_KEY',
+    'STRIPE_WEBHOOK_SECRET',
+    'POSTGRES_PASSWORD',
+  ]
+    .map((name) => process.env[name])
+    .filter((value): value is string => value !== undefined && value.length >= 8);
+  const baked = secrets.filter((secret) => imageEnv.includes(secret));
+  observations.push(
+    observe(
+      'The image carries no credential',
+      'no credential the operator holds is baked into the image',
+      `${secrets.length} credentials were checked and ${baked.length} were found in the image`,
+      baked.length === 0,
     ),
   );
 
