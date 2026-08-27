@@ -7,6 +7,7 @@ import { ErrorContractFilter } from '../../src/errors/error-contract.filter';
 import { HealthService } from '../../src/health/health.service';
 import { ServiceState } from '../../src/health/service-state';
 import { RequestIdMiddleware } from '../../src/http/request-id.middleware';
+import { JobScheduler } from '../../src/jobs/job-scheduler';
 import { currentLogLevel } from '../../src/logging/logger';
 import { SERVICE_ID, SERVICE_VERSION } from '../../src/service-identity';
 import { reserveFreePort, waitFor } from '../helpers/app-process';
@@ -125,6 +126,7 @@ describe('the wired application', () => {
     });
     const port = (server.address() as AddressInfo).port;
     const exit = jest.fn();
+    const destroy = jest.spyOn(JobScheduler.prototype, 'onModuleDestroy');
 
     try {
       const failure = await startService({
@@ -135,7 +137,9 @@ describe('the wired application', () => {
       expect(failure).toBeInstanceOf(BindRefused);
       expect((failure as BindRefused).port).toBe(port);
       expect(exit).not.toHaveBeenCalled();
+      expect(destroy).toHaveBeenCalled();
     } finally {
+      destroy.mockRestore();
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
   });

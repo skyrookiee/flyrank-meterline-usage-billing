@@ -101,6 +101,9 @@ export async function startService(options: ServiceOptions): Promise<RunningServ
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     writeLog('error', 'service.bind_failed', { service: SERVICE_ID, port: config.port, reason });
+                                                                                      
+                                                   
+    await app.close().catch(() => undefined);
     throw new BindRefused(config.port, reason);
   }
 
