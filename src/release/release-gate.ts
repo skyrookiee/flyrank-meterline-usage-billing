@@ -76,6 +76,12 @@ export const GATES: readonly Gate[] = [
     expected: 'The image builds, the container starts, and it answers.',
   },
   {
+    name: "The deployment's whole lifecycle",
+    command: 'npm run lifecycle:check',
+    expected:
+      'The container starts in order, serves, stops cleanly, restarts with its data, and comes up on a fresh volume.',
+  },
+  {
     name: 'The security sweep',
     command: 'npm run test:e2e -- --testPathPatterns "security"',
     expected: 'The four security claims hold.',
