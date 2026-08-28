@@ -69,7 +69,10 @@ function main(): number {
     ],
     SECRET_CATEGORIES,
   );
-  const hygiene = deliveryHygiene(ledgerRows(), commits());
+  const hygiene = deliveryHygiene(ledgerRows(), commits(), [
+    ...commits().map((commit) => commit.hash),
+    ...documentationHashes(),
+  ]);
   const evidence = evidenceCounts(readFileSync(join(repositoryRoot, 'EVIDENCE.md'), 'utf8'));
   const staleNotes = staleEvidenceNotes(readFileSync(join(repositoryRoot, 'EVIDENCE.md'), 'utf8'));
   const tasks = uncheckedTasks(
@@ -97,8 +100,10 @@ function main(): number {
     observedGate(
       'Delivery hygiene',
       'read docs/delivery-ledger.md and git log',
-      hygiene.withoutCommit.length === 0 && hygiene.withTwoIncrements.length === 0,
-      `${hygiene.withoutCommit.length} increments carry no commit and ${hygiene.withTwoIncrements.length} commits name two increments`,
+      hygiene.withoutCommit.length === 0 &&
+        hygiene.withTwoIncrements.length === 0 &&
+        hygiene.unknownCommit.length === 0,
+      `${hygiene.withoutCommit.length} increments carry no commit, ${hygiene.withTwoIncrements.length} commits name two increments and ${hygiene.unknownCommit.length} name a commit that is in no history`,
     ),
     observedGate(
       'The evidence capture',
@@ -163,7 +168,7 @@ function main(): number {
     '**The secret scan.** The categories searched and the findings:',
     ...secrets.map((secret) => `- ${secret.name}: ${secret.findings}`),
     '',
-    `**Delivery hygiene.** ${hygiene.withoutCommit.length} increments carry no commit and ${hygiene.withTwoIncrements.length} commits name two increments.`,
+    `**Delivery hygiene.** ${hygiene.withoutCommit.length} increments carry no commit, ${hygiene.withTwoIncrements.length} commits name two increments and ${hygiene.unknownCommit.length} name a commit that is in no history.`,
     '',
     `**The evidence capture.** ${evidence.verified} of ${evidence.requirements} requirements are verified and ${evidence.pending} are pending.`,
     '',
@@ -238,6 +243,25 @@ function ledgerRows(): { increment: string; commit: string | undefined }[] {
   }
 
   return rows;
+}
+
+   
+                                               
+  
+                                                                                              
+                                                                                            
+                                                    
+   
+function documentationHashes(): string[] {
+  const run = runCommand('git log --format=%H', repositoryRoot);
+  if (run.status !== 0) {
+    return [];
+  }
+
+  return run.output
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => /^[0-9a-f]{40}$/.test(line));
 }
 
 function commits(): { hash: string; increments: string[] }[] {

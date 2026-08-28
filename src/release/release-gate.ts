@@ -202,14 +202,20 @@ export const SECRET_CATEGORIES: readonly { readonly name: string; readonly patte
    
                         
   
-                                                                                          
-                                                                                         
-                                               
+                                                                                                
+                                                                                               
+                                                                                                
+                                                              
    
 export function deliveryHygiene(
   ledgerRows: readonly { readonly increment: string; readonly commit: string | undefined }[],
   commits: readonly { readonly hash: string; readonly increments: readonly string[] }[],
-): { readonly withoutCommit: readonly string[]; readonly withTwoIncrements: readonly string[] } {
+  knownHashes: readonly string[] = [],
+): {
+  readonly withoutCommit: readonly string[];
+  readonly withTwoIncrements: readonly string[];
+  readonly unknownCommit: readonly string[];
+} {
   const withoutCommit = ledgerRows
     .filter((row) => row.commit === undefined || row.commit === '')
     .map((row) => row.increment);
@@ -218,7 +224,24 @@ export function deliveryHygiene(
     .filter((commit) => commit.increments.length > 1)
     .map((commit) => commit.hash);
 
-  return { withoutCommit, withTwoIncrements };
+                                                                                            
+                              
+  const known = new Set(knownHashes.flatMap((hash) => [hash, hash.slice(0, 7)]));
+
+  const unknownCommit =
+    knownHashes.length === 0
+      ? []
+      : ledgerRows
+          .filter(
+            (row) =>
+              row.commit !== undefined &&
+              row.commit !== '' &&
+              !known.has(row.commit) &&
+              !known.has(row.commit.slice(0, 7)),
+          )
+          .map((row) => row.increment);
+
+  return { withoutCommit, withTwoIncrements, unknownCommit };
 }
 
 export function readFiles(directory: string, extension = ''): { path: string; text: string }[] {

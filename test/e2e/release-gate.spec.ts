@@ -124,6 +124,32 @@ describe('the release gate', () => {
     expect(hygiene.withTwoIncrements).toEqual(['def5678']);
   });
 
+  it('E2E-REL-04 reports a commit that is in no history', () => {
+    const hygiene = deliveryHygiene(
+      [
+        { increment: 'CAP-001', commit: 'abc1234' },
+        { increment: 'CAP-002', commit: 'deadbee' },
+      ],
+      [{ hash: 'abc1234', increments: ['CAP-001'] }],
+      ['abc1234', '0123456789abcdef0123456789abcdef01234567'],
+    );
+
+    console.log('the hygiene', hygiene);
+
+    expect(hygiene.unknownCommit).toEqual(['CAP-002']);
+    expect(hygiene.withoutCommit).toEqual([]);
+  });
+
+  it('E2E-REL-04 accepts a commit that is in the documentation history', () => {
+    const hygiene = deliveryHygiene(
+      [{ increment: 'CAP-001', commit: 'abc1234' }],
+      [{ hash: 'abc1234', increments: ['CAP-001'] }],
+      ['0123456789abcdef0123456789abcdef01234567', 'abc1234'],
+    );
+
+    expect(hygiene.unknownCommit).toEqual([]);
+  });
+
   it('E2E-REL-04 gives every gate one command and one expected outcome', () => {
     console.log(
       'the gates',
