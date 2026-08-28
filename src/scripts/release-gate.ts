@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import {
   GATES,
+  LIVE_CHECK,
   SECRET_CATEGORIES,
   deliveryHygiene,
   outcomeOf,
@@ -26,9 +27,6 @@ import type { GateResult } from '../release/release-gate';
 
 const applicationDirectory = process.cwd();
 const repositoryRoot = resolve(applicationDirectory, '..');
-
-                                                  
-const OBSERVED_ALONGSIDE = 'The live provider check';
 
 function main(): number {
   const results: GateResult[] = [];
@@ -79,7 +77,7 @@ function main(): number {
     '',
     `**Delivery hygiene.** ${hygiene.withoutCommit.length} increments carry no commit and ${hygiene.withTwoIncrements.length} commits name two increments.`,
     '',
-    `**${OBSERVED_ALONGSIDE}.** It is recorded beside the gates and does not decide the verdict: it depends on an external service and spends the operator's quota.`,
+    `**${LIVE_CHECK.name}.** Not observed in this run. Run \`${LIVE_CHECK.command}\` separately and deliberately; it depends on an external service and spends the operator's quota, so its outcome does not decide the verdict.`,
     '',
   ].join('\n');
 

@@ -94,12 +94,20 @@ export const GATES: readonly Gate[] = [
     command: 'npm run test:e2e -- --testNamePattern=probe',
     expected: 'Every named probe passes against the built system.',
   },
-  {
-    name: 'The live provider',
-    command: 'npm run live:check',
-    expected: 'The configured provider answers and reports its usage.',
-  },
 ];
+
+   
+                           
+  
+                                                                                             
+                                                                                               
+      
+   
+export const LIVE_CHECK: Gate = {
+  name: 'The live provider check',
+  command: 'npm run live:check',
+  expected: 'The configured provider answers and reports its usage.',
+};
 
                                      
 export interface GateResult {

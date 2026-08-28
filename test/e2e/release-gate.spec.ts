@@ -1,5 +1,6 @@
 import {
   GATES,
+  LIVE_CHECK,
   SECRET_CATEGORIES,
   deliveryHygiene,
   outcomeOf,
@@ -133,5 +134,17 @@ describe('the release gate', () => {
       expect(gate.name).toEqual(expect.any(String));
     }
     expect(new Set(GATES.map((gate) => gate.command)).size).toBe(GATES.length);
+  });
+
+  it('E2E-REL-04 keeps the live provider out of the verdict', () => {
+    expect(GATES.map((gate) => gate.command)).not.toContain(LIVE_CHECK.command);
+
+    const all = GATES.map((gate) => outcomeOf(gate, { status: 0 }));
+    expect(verdict(all).releasable).toBe(true);
+
+                                                                           
+    const liveFailed = outcomeOf(LIVE_CHECK, { status: 1 });
+    expect(liveFailed.outcome).toBe('failed');
+    expect(verdict(all).releasable).toBe(true);
   });
 });
