@@ -8,6 +8,7 @@ import {
   evidenceCounts,
   observedGate,
   outcomeOf,
+  projectCounts,
   readFiles,
   requirementCoverage,
   runCommand,
@@ -80,6 +81,14 @@ function main(): number {
   );
   const readme = readFileSync(join(repositoryRoot, 'README.md'), 'utf8');
   const buildlog = readFileSync(join(repositoryRoot, 'BUILDLOG.md'), 'utf8');
+  const counts = projectCounts({
+    ledger: readFileSync(join(repositoryRoot, 'docs', 'delivery-ledger.md'), 'utf8'),
+    plan: readFileSync(join(repositoryRoot, 'docs', '15-agile-delivery-plan.md'), 'utf8'),
+    manifest: readFileSync(join(repositoryRoot, 'capstone.yaml'), 'utf8'),
+    readme,
+    buildlog,
+    validation: readFileSync(join(repositoryRoot, 'docs', '19-capstone-validation.md'), 'utf8'),
+  });
 
   const observed: GateResult[] = [
     observedGate(
@@ -138,6 +147,12 @@ function main(): number {
       'read docs/DESIGN.md, the plan catalogue, the migrations and the controllers',
       designAgrees(),
       'the design document does not agree with the system it describes',
+    ),
+    observedGate(
+      "The project's counts",
+      'read the delivery ledger, the delivery plan, the manifest and the documents',
+      counts.mismatches.length === 0,
+      counts.mismatches.join('; '),
     ),
   ];
 
