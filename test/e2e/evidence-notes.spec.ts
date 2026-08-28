@@ -46,4 +46,18 @@ describe('the evidence notes', () => {
 
     expect(stale).toEqual([]);
   });
+
+  it('E2E-REL-05 reads a requirement row as well as a note', () => {
+    const stale = staleEvidenceNotes(
+      [
+        '| `REQ-MTR-008` | The tenant-scoped read is proved. | The usage listing, because no route exists yet. |',
+        '| `REQ-QTA-001` | The catalogue is read. | `GET /v1/plans` publishes it, and `E2E-PAY-03` shows it. |',
+      ].join('\n'),
+    );
+
+    console.log('the stale rows', stale.length);
+
+    expect(stale).toHaveLength(1);
+    expect(stale[0]).toContain('no route exists yet');
+  });
 });

@@ -298,36 +298,60 @@ export function uncheckedTasks(text: string): number {
 }
 
    
-                                                                  
+                                                                   
   
                                                                                                
                                                                                                
                                                                     
+  
+                                                                                                
+                                                                                              
+                                                                      
    
 export function staleEvidenceNotes(text: string): string[] {
   const stale = [];
   const patterns = [
     /arrives with CAP-\d+/,
     /does not exist yet/,
-    /no \w+ route exists yet/,
+    /no [\w ]+ exists yet/,
     /stays open until/,
     /is Sprint \d+'s/,
     /are Sprint \d+'s/,
   ];
 
   for (const line of text.split(/\r?\n/)) {
-    if (!line.startsWith('**Not demonstrated here.**')) {
+    const note = noteOf(line);
+    if (note === null) {
       continue;
     }
     for (const pattern of patterns) {
-      if (pattern.test(line)) {
-        stale.push(line);
+      if (pattern.test(note)) {
+        stale.push(note);
         break;
       }
     }
   }
 
   return stale;
+}
+
+   
+                                                                         
+  
+                                                                                              
+                     
+   
+function noteOf(line: string): string | null {
+  if (line.startsWith('**Not demonstrated here.**')) {
+    return line;
+  }
+
+  if (!/^\|\s*`REQ-[A-Z]+-\d+`\s*\|/.test(line)) {
+    return null;
+  }
+
+  const cells = line.split('|');
+  return cells.length > 3 ? (cells[3] ?? '').trim() : null;
 }
 
    
