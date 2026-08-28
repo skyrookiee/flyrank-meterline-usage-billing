@@ -192,7 +192,11 @@ export const SECRET_CATEGORIES: readonly { readonly name: string; readonly patte
   { name: 'an OpenAI key', pattern: /\bsk-[A-Za-z0-9]{16,}/ },
   { name: 'a Stripe key', pattern: /\bsk_live_[A-Za-z0-9]{16,}|\brk_live_[A-Za-z0-9]{16,}/ },
   { name: 'a webhook secret', pattern: /whsec_[A-Za-z0-9]{16,}/ },
-  { name: 'a database password in a connection string', pattern: /postgresql:\/\/[^:]+:[^@]{4,}@/ },
+  {
+    name: 'a database password in a connection string',
+                                                                                     
+    pattern: /postgresql:\/\/[^:\s]+:(?!\$\{)[^@\s${}]{4,}@/,
+  },
 ];
 
    
@@ -243,6 +247,50 @@ export function readFiles(directory: string, extension = ''): { path: string; te
 
 export function isDirectory(path: string): boolean {
   return statSync(path).isDirectory();
+}
+
+                                                                             
+export interface EvidenceCounts {
+  readonly requirements: number;
+  readonly verified: number;
+  readonly pending: number;
+}
+
+                                                
+export function evidenceCounts(text: string): EvidenceCounts {
+  const match = text.match(
+    /^\|\s*\*\*Total\*\*\s*\|\s*\*\*(\d+)\*\*\s*\|\s*\*\*(\d+)\*\*\s*\|\s*\*\*(\d+)\*\*\s*\|/m,
+  );
+
+  return {
+    requirements: Number(match?.[1] ?? 0),
+    verified: Number(match?.[2] ?? 0),
+    pending: Number(match?.[3] ?? 0),
+  };
+}
+
+                                                             
+export function uncheckedTasks(text: string): number {
+  return (text.match(/^- \[ \]/gm) ?? []).length;
+}
+
+   
+                                                                                          
+  
+                                                                                             
+                                                             
+   
+export function observedGate(
+  name: string,
+  command: string,
+  passed: boolean,
+  reason?: string,
+): GateResult {
+  return {
+    gate: { name, command, expected: 'The check passes.' },
+    outcome: passed ? 'passed' : 'failed',
+    reason: passed ? undefined : reason,
+  };
 }
 
 export function runCommand(

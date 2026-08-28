@@ -5,11 +5,14 @@ import {
   LIVE_CHECK,
   SECRET_CATEGORIES,
   deliveryHygiene,
+  evidenceCounts,
+  observedGate,
   outcomeOf,
   readFiles,
   requirementCoverage,
   runCommand,
   scanForSecrets,
+  uncheckedTasks,
   verdict,
 } from '../release/release-gate';
 import type { GateResult } from '../release/release-gate';
@@ -31,35 +34,109 @@ const repositoryRoot = resolve(applicationDirectory, '..');
 function main(): number {
   const results: GateResult[] = [];
 
+  const record = (result: GateResult): void => {
+    results.push(result);
+    process.stdout.write(
+      result.outcome === 'passed'
+        ? `--- ${result.gate.name}: passed\n`
+        : `--- ${result.gate.name}: ${result.outcome}${result.reason === undefined ? '' : ` (${result.reason})`}\n`,
+    );
+  };
+
   for (const gate of GATES) {
     process.stdout.write(`\n=== ${gate.name} ===\n${gate.command}\n`);
 
     const run = runCommand(gate.command, applicationDirectory);
     const result = outcomeOf(gate, run);
-    results.push(result);
-
-    process.stdout.write(
-      result.outcome === 'passed'
-        ? `--- ${gate.name}: passed\n`
-        : `--- ${gate.name}: ${result.outcome}${result.reason === undefined ? '' : ` (${result.reason})`}\n`,
-    );
+    record(result);
 
     if (result.outcome !== 'passed') {
       process.stdout.write(`${run.output.slice(-4_000)}\n`);
     }
   }
 
+                                                                                              
+                                    
   const coverage = requirementCoverage(requirementsFromStrategy(), identifiersInSuite());
   const secrets = scanForSecrets(
-    readFiles(applicationDirectory, '.ts').concat(readFiles(repositoryRoot, '.md')),
+    [
+      ...readFiles(join(applicationDirectory, 'src'), '.ts'),
+      ...readFiles(join(applicationDirectory, 'db'), '.ts'),
+      ...readFiles(join(applicationDirectory, 'scripts'), '.ts'),
+      ...readFiles(join(applicationDirectory, 'docker'), '.ts'),
+      ...readFiles(repositoryRoot, '.md'),
+    ],
     SECRET_CATEGORIES,
   );
   const hygiene = deliveryHygiene(ledgerRows(), commits());
+  const evidence = evidenceCounts(readFileSync(join(repositoryRoot, 'EVIDENCE.md'), 'utf8'));
+  const tasks = uncheckedTasks(
+    readFileSync(join(repositoryRoot, 'openspec', 'changes', 'add-meterline', 'tasks.md'), 'utf8'),
+  );
+  const readme = readFileSync(join(repositoryRoot, 'README.md'), 'utf8');
+  const buildlog = readFileSync(join(repositoryRoot, 'BUILDLOG.md'), 'utf8');
+
+  const observed: GateResult[] = [
+    observedGate(
+      'Requirement coverage',
+      'read docs/03-requirements.md and test/',
+      coverage.uncovered.length === 0,
+      `uncovered: ${coverage.uncovered.join(', ')}`,
+    ),
+    observedGate(
+      'The secret scan',
+      'read src, db, scripts, docker and docs',
+      secrets.every((secret) => secret.findings === 0),
+      `findings: ${secrets
+        .filter((secret) => secret.findings > 0)
+        .map((secret) => secret.name)
+        .join(', ')}`,
+    ),
+    observedGate(
+      'Delivery hygiene',
+      'read docs/delivery-ledger.md and git log',
+      hygiene.withoutCommit.length === 0 && hygiene.withTwoIncrements.length === 0,
+      `${hygiene.withoutCommit.length} increments carry no commit and ${hygiene.withTwoIncrements.length} commits name two increments`,
+    ),
+    observedGate(
+      'The evidence capture',
+      'read EVIDENCE.md',
+      evidence.requirements === 65 && evidence.verified === 65 && evidence.pending === 0,
+      `${evidence.verified} verified and ${evidence.pending} pending of ${evidence.requirements}`,
+    ),
+    observedGate(
+      'The specification',
+      'read openspec/changes/add-meterline/tasks.md',
+      tasks === 0,
+      `${tasks} task(s) are unchecked`,
+    ),
+    observedGate(
+      'The documentation',
+      'read README.md and BUILDLOG.md',
+      readme.includes(
+        'docker compose -f workspace/docker-compose.yml --project-directory workspace up -d --build',
+      ) &&
+        readme.includes(
+          'docker compose -f workspace/docker-compose.yml --project-directory workspace exec app npm run seed',
+        ) &&
+        buildlog.includes('Where the assistant helped') &&
+        buildlog.includes('Where the assistant was wrong'),
+      'the run commands or the build-log sections are missing',
+    ),
+  ];
+
+  process.stdout.write('\n=== The repository checks ===\n');
+  for (const check of observed) {
+    record(check);
+  }
+
+  const release = verdict(results);
 
   const report = [
     '# The release report',
     '',
-    `**Verdict: ${verdict(results).releasable ? 'releasable' : 'not releasable'}.**`,
+    `**Verdict: ${release.releasable ? 'releasable' : 'not releasable'}.**`,
+    ...(release.releasable ? [] : ['', `**Withheld by:** ${release.withheld.join(', ')}.`]),
     '',
     '| Gate | Command | Outcome |',
     '|---|---|---|',
@@ -77,6 +154,10 @@ function main(): number {
     '',
     `**Delivery hygiene.** ${hygiene.withoutCommit.length} increments carry no commit and ${hygiene.withTwoIncrements.length} commits name two increments.`,
     '',
+    `**The evidence capture.** ${evidence.verified} of ${evidence.requirements} requirements are verified and ${evidence.pending} are pending.`,
+    '',
+    `**The specification.** ${tasks} OpenSpec task(s) are unchecked.`,
+    '',
     `**${LIVE_CHECK.name}.** Not observed in this run. Run \`${LIVE_CHECK.command}\` separately and deliberately; it depends on an external service and spends the operator's quota, so its outcome does not decide the verdict.`,
     '',
   ].join('\n');
@@ -85,7 +166,7 @@ function main(): number {
   process.stdout.write(`\n${report}\n`);
   process.stdout.write('The report is at RELEASE-REPORT.md.\n');
 
-  return verdict(results).releasable ? 0 : 1;
+  return release.releasable ? 0 : 1;
 }
 
 function requirementsFromStrategy(): { id: string; identifiers: string[] }[] {

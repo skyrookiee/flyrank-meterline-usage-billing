@@ -3,9 +3,12 @@ import {
   LIVE_CHECK,
   SECRET_CATEGORIES,
   deliveryHygiene,
+  evidenceCounts,
+  observedGate,
   outcomeOf,
   requirementCoverage,
   scanForSecrets,
+  uncheckedTasks,
   verdict,
 } from '../../src/release/release-gate';
 import type { Gate } from '../../src/release/release-gate';
@@ -146,5 +149,52 @@ describe('the release gate', () => {
     const liveFailed = outcomeOf(LIVE_CHECK, { status: 1 });
     expect(liveFailed.outcome).toBe('failed');
     expect(verdict(all).releasable).toBe(true);
+  });
+
+  it('E2E-REL-04 lets a repository check withhold the verdict', () => {
+    const all = GATES.map((gate) => outcomeOf(gate, { status: 0 }));
+    const passed = observedGate('A repository check', 'read a file', true);
+    const failed = observedGate('A repository check', 'read a file', false, 'it disagrees');
+
+    expect(passed.outcome).toBe('passed');
+    expect(failed.outcome).toBe('failed');
+    expect(failed.reason).toBe('it disagrees');
+    expect(verdict([...all, passed]).releasable).toBe(true);
+    expect(verdict([...all, failed]).releasable).toBe(false);
+  });
+
+  it('E2E-REL-04 reads the evidence totals and the OpenSpec tasks', () => {
+    expect(evidenceCounts('| **Total** | **65** | **65** | **0** |')).toEqual({
+      requirements: 65,
+      verified: 65,
+      pending: 0,
+    });
+    expect(evidenceCounts('no counting table here')).toEqual({
+      requirements: 0,
+      verified: 0,
+      pending: 0,
+    });
+    expect(uncheckedTasks('- [x] one\n- [ ] two')).toBe(1);
+    expect(uncheckedTasks('- [x] one')).toBe(0);
+  });
+
+  it('E2E-REL-04 does not treat a connection-string template as a secret', () => {
+    const connection = SECRET_CATEGORIES.find((category) => category.name.includes('database'));
+    expect(connection).toBeDefined();
+    if (connection === undefined) {
+      return;
+    }
+
+    const template = scanForSecrets(
+      [{ path: 'a.ts', text: 'postgresql://${user}:${password}@127.0.0.1/db' }],
+      [connection],
+    );
+    const literal = scanForSecrets(
+      [{ path: 'a.ts', text: 'postgresql://user:real-password@127.0.0.1/db' }],
+      [connection],
+    );
+
+    expect(template[0]?.findings).toBe(0);
+    expect(literal[0]?.findings).toBe(1);
   });
 });
