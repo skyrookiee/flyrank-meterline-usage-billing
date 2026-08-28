@@ -91,7 +91,7 @@ export const GATES: readonly Gate[] = [
   },
   {
     name: 'The behavioural probes',
-    command: 'npm run test:e2e -- --testNamePattern=probe',
+    command: 'npm run test:e2e -- --testPathPatterns "acceptance-probes" --passWithNoTests=false',
     expected: 'Every named probe passes against the built system.',
   },
 ];

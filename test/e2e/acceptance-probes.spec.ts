@@ -170,7 +170,7 @@ describe('the acceptance probes', () => {
     };
   }
 
-  it('E2E-PRB-01 records exactly one event for one key, and mirrors the answer', async () => {
+  it('E2E-PRB-01 probe P1 records exactly one event for one key, and mirrors the answer', async () => {
     const owner = await tenant('Probe One Co');
     const key = 'probe-1-retry';
 
@@ -191,7 +191,7 @@ describe('the acceptance probes', () => {
     expect(Number(stored.rows[0]?.['total'])).toBe(1);
   });
 
-  it('E2E-PRB-02 admits the request at the allowance and refuses the one after it', async () => {
+  it('E2E-PRB-02 probe P2 admits the request at the allowance and refuses the one after it', async () => {
     const owner = await tenant('Probe Two Co');
     await usage(owner, FREE_CALLS - 1, FREE_CALL_PRICE);
 
@@ -223,7 +223,7 @@ describe('the acceptance probes', () => {
     expect(Number(stored.rows[0]?.['total'])).toBe(0);
   });
 
-  it('E2E-PRB-03 flips the tenant to the higher plan and shows the new allowances', async () => {
+  it('E2E-PRB-03 probe P3 flips the tenant to the higher plan and shows the new allowances', async () => {
     const owner = await tenant('Probe Three Co');
 
     const before = await report(owner);
@@ -239,7 +239,7 @@ describe('the acceptance probes', () => {
     expect(after.dimensions.apiCall.limit).toBe(PRO_CALLS);
   });
 
-  it('E2E-PRB-04 refuses a forged event and processes a replayed one once', async () => {
+  it('E2E-PRB-04 probe P4 refuses a forged event and processes a replayed one once', async () => {
     const owner = await tenant('Probe Four Co');
     await bindProvider(owner, 'sub_probe_4', 'cus_probe_4');
     const body = checkoutCompleted('evt_probe_4', owner);
@@ -271,7 +271,7 @@ describe('the acceptance probes', () => {
     expect(Number(receipts.rows[0]?.['total'])).toBe(1);
   });
 
-  it('E2E-PRB-05 reproduces the reported total from the published constants', async () => {
+  it('E2E-PRB-05 probe P5 reproduces the reported total from the published constants', async () => {
     const owner = await tenant('Probe Five Co');
 
     const answered = await request(server)
@@ -304,7 +304,7 @@ describe('the acceptance probes', () => {
     expect(reported.dimensions.aiToken.costNano).toBe(byHand);
   });
 
-  it('E2E-PRB-06 refuses a failed provider call, bills nothing, and leaves the key usable', async () => {
+  it('E2E-PRB-06 probe P6 refuses a failed provider call, bills nothing, and leaves the key usable', async () => {
     const owner = await tenant('Probe Six Co');
     provider.failWith({ kind: 'unreachable' });
 
@@ -333,7 +333,7 @@ describe('the acceptance probes', () => {
     expect(retried.status).toBe(201);
   });
 
-  it('E2E-PRB-07 refuses an unauthenticated request with the standard body', async () => {
+  it('E2E-PRB-07 probe P7 refuses an unauthenticated request with the standard body', async () => {
     const answer = await request(server).get('/v1/auth/me');
 
     expect(answer.status).toBe(401);

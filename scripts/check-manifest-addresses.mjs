@@ -24,14 +24,20 @@
                                               
    
 
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const applicationDirectory = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const repositoryRoot = resolve(applicationDirectory, '..');
 
-const MANIFEST = join(repositoryRoot, 'capstone.yaml');
+   
+                                       
+  
+                                                                                           
+                                                                                            
+   
+const MANIFEST = resolve(process.argv[2] ?? join(repositoryRoot, 'capstone.yaml'));
 
                                                                           
 const ENVIRONMENT = join(applicationDirectory, '.env');
@@ -41,6 +47,8 @@ const PLACEHOLDER = join(applicationDirectory, '.env.example');
 
                                                                                 
 const SOURCE = join(applicationDirectory, 'src');
+
+const SUITE = resolve(process.argv[3] ?? join(applicationDirectory, 'test', 'e2e'));
 
 const ADDRESSES = [
   { key: 'base_url', path: ['base_url'] },
@@ -236,6 +244,70 @@ function manifestEndpoints(contents) {
   return endpoints;
 }
 
+   
+                                 
+  
+                                                                                                
+                                                                                            
+                                                                           
+   
+function manifestProbes(contents) {
+  const probes = [];
+  const lines = contents.split(/\r?\n/);
+  let inside = false;
+  let current = undefined;
+
+  for (const line of lines) {
+    if (/^probes:\s*$/.test(line)) {
+      inside = true;
+      continue;
+    }
+    if (inside && /^\S/.test(line) && line.trim() !== '') {
+      break;
+    }
+    if (!inside) {
+      continue;
+    }
+
+    const entry = line.match(/^\s*-\s+id:\s*(\S+)\s*$/);
+    if (entry !== null) {
+      current = { id: entry[1], behaviour: '' };
+      probes.push(current);
+      continue;
+    }
+    if (current === undefined) {
+      continue;
+    }
+    const behaviour = line.match(/^\s+behaviour:\s*(.*)$/);
+    if (behaviour !== null) {
+      current.behaviour = behaviour[1].trim();
+    }
+  }
+
+  return probes;
+}
+
+   
+                                
+  
+                                                                                          
+                                                                                            
+                                 
+   
+function suiteProbes() {
+  const found = new Set();
+  if (!existsSync(SUITE)) {
+    return found;
+  }
+  for (const file of filesUnder(SUITE)) {
+    const text = readFileSync(file, 'utf8');
+    for (const match of text.matchAll(/\bP[1-9]\b/g)) {
+      found.add(match[0]);
+    }
+  }
+  return found;
+}
+
                               
 const failures = [];
 
@@ -280,6 +352,27 @@ for (const endpoint of endpoints) {
   }
 }
 
+const probes = manifestProbes(manifest);
+const carried = suiteProbes();
+
+if (probes.length > 0 && carried.size === 0) {
+  failures.push('No probe was exercised: the suite carries no probe at all.');
+}
+
+for (const probe of probes) {
+  if (!carried.has(probe.id)) {
+    failures.push(
+      `The manifest names probe ${probe.id} (${probe.behaviour}) and the suite does not carry it.`,
+    );
+  }
+}
+
+for (const id of [...carried].sort()) {
+  if (!probes.some((probe) => probe.id === id)) {
+    failures.push(`The suite carries probe ${id} and the manifest does not name it.`);
+  }
+}
+
 if (failures.length > 0) {
   for (const failure of failures) {
     console.error(failure);
@@ -288,5 +381,5 @@ if (failures.length > 0) {
 }
 
 console.log(
-  `The manifest names the published port ${port} in every address and every route the service serves.`,
+  `The manifest names the published port ${port} in every address and every route the service serves, and ${probes.length} probes are carried by the suite.`,
 );
