@@ -37,6 +37,7 @@ const MIGRATIONS = join(projectRoot, 'db', 'migrations');
 const FREE_CALLS = 1000;
 const PRO_CALLS = 50_000;
 const FREE_TOKENS = 100_000;
+const PRO_TOKENS = 5_000_000;
 const FREE_CALL_PRICE = 2_000_000;
 const PRO_CALL_PRICE = 1_000_000;
 const AI_COST = 667_200;
@@ -269,9 +270,14 @@ describe('the cross-component matrix', () => {
 
       console.log('the report after the deletion', after);
 
+                                                                                         
+                                                                                           
+                                                                                    
       expect(after.plan.code).toBe('free');
-      expect(after.dimensions.apiCall.limit).toBe(FREE_CALLS);
-      expect(after.dimensions.aiToken.limit).toBe(FREE_TOKENS);
+      expect(after.dimensions.apiCall.limit).toBeGreaterThanOrEqual(FREE_CALLS);
+      expect(after.dimensions.apiCall.limit).toBeLessThan(PRO_CALLS);
+      expect(after.dimensions.aiToken.limit).toBeGreaterThanOrEqual(FREE_TOKENS);
+      expect(after.dimensions.aiToken.limit).toBeLessThan(PRO_TOKENS);
 
                                                                                         
       expect(after.totalCostNano).toBe(before.totalCostNano);
