@@ -275,6 +275,39 @@ export function uncheckedTasks(text: string): number {
 }
 
    
+                                                                  
+  
+                                                                                               
+                                                                                               
+                                                                    
+   
+export function staleEvidenceNotes(text: string): string[] {
+  const stale = [];
+  const patterns = [
+    /arrives with CAP-\d+/,
+    /does not exist yet/,
+    /no \w+ route exists yet/,
+    /stays open until/,
+    /is Sprint \d+'s/,
+    /are Sprint \d+'s/,
+  ];
+
+  for (const line of text.split(/\r?\n/)) {
+    if (!line.startsWith('**Not demonstrated here.**')) {
+      continue;
+    }
+    for (const pattern of patterns) {
+      if (pattern.test(line)) {
+        stale.push(line);
+        break;
+      }
+    }
+  }
+
+  return stale;
+}
+
+   
                                                                                           
   
                                                                                              

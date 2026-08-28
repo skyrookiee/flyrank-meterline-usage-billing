@@ -12,6 +12,7 @@ import {
   requirementCoverage,
   runCommand,
   scanForSecrets,
+  staleEvidenceNotes,
   uncheckedTasks,
   verdict,
 } from '../release/release-gate';
@@ -70,6 +71,7 @@ function main(): number {
   );
   const hygiene = deliveryHygiene(ledgerRows(), commits());
   const evidence = evidenceCounts(readFileSync(join(repositoryRoot, 'EVIDENCE.md'), 'utf8'));
+  const staleNotes = staleEvidenceNotes(readFileSync(join(repositoryRoot, 'EVIDENCE.md'), 'utf8'));
   const tasks = uncheckedTasks(
     readFileSync(join(repositoryRoot, 'openspec', 'changes', 'add-meterline', 'tasks.md'), 'utf8'),
   );
@@ -101,8 +103,11 @@ function main(): number {
     observedGate(
       'The evidence capture',
       'read EVIDENCE.md',
-      evidence.requirements === 65 && evidence.verified === 65 && evidence.pending === 0,
-      `${evidence.verified} verified and ${evidence.pending} pending of ${evidence.requirements}`,
+      evidence.requirements === 65 &&
+        evidence.verified === 65 &&
+        evidence.pending === 0 &&
+        staleNotes.length === 0,
+      `${evidence.verified} verified and ${evidence.pending} pending of ${evidence.requirements}${staleNotes.length === 0 ? '' : `, and ${staleNotes.length} note(s) still say something has not been built`}`,
     ),
     observedGate(
       'The specification',
