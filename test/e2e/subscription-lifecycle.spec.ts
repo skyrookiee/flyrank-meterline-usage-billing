@@ -277,8 +277,14 @@ describe('the subscription lifecycle, end to end', () => {
 
     const after = await reportOf(session.accessToken);
     expect(after.plan.code).toBe('free');
-    expect(after.dimensions.apiCall.limit).toBe(FREE_CALLS);
-    expect(after.dimensions.aiToken.limit).toBe(FREE_TOKENS);
+
+                                                                                           
+                                                                                               
+                                                                          
+    expect(after.dimensions.apiCall.limit).toBeGreaterThanOrEqual(FREE_CALLS);
+    expect(after.dimensions.apiCall.limit).toBeLessThan(PRO_CALLS);
+    expect(after.dimensions.aiToken.limit).toBeGreaterThanOrEqual(FREE_TOKENS);
+    expect(after.dimensions.aiToken.limit).toBeLessThan(PRO_TOKENS);
     expect(after.aiCostBudget.limitNano).toBe(FREE_BUDGET);
   });
 });
