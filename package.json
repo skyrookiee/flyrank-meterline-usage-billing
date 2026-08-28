@@ -14,6 +14,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "pack:check": "node scripts/check-manifest-addresses.mjs",
+    "design:check": "node scripts/check-design-document.mjs",
     "ids:check": "node scripts/check-identifier-inventory.mjs",
     "test": "jest --selectProjects unit --passWithNoTests=false",
     "test:unit": "jest --selectProjects unit --passWithNoTests=false",

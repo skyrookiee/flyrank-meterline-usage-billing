@@ -123,6 +123,12 @@ function main(): number {
         buildlog.includes('Where the assistant was wrong'),
       'the run commands or the build-log sections are missing',
     ),
+    observedGate(
+      'The design document',
+      'read docs/DESIGN.md, the plan catalogue, the migrations and the controllers',
+      designAgrees(),
+      'the design document does not agree with the system it describes',
+    ),
   ];
 
   process.stdout.write('\n=== The repository checks ===\n');
@@ -198,6 +204,17 @@ function identifiersInSuite(): string[] {
   }
 
   return [...found];
+}
+
+   
+                                                                         
+  
+                                                                                                
+                                                                                                
+                                                     
+   
+function designAgrees(): boolean {
+  return runCommand('node scripts/check-design-document.mjs', applicationDirectory).status === 0;
 }
 
 function ledgerRows(): { increment: string; commit: string | undefined }[] {
