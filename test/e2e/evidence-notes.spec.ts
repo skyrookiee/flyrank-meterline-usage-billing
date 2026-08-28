@@ -11,7 +11,7 @@ import { staleEvidenceNotes } from '../../src/release/release-gate';
 const NOTE = '**Not demonstrated here.** ';
 
 describe('the evidence notes', () => {
-  it('E2E-REL-04 names a note that still claims something has not been built', () => {
+  it('E2E-REL-05 names a note that still claims something has not been built', () => {
     const stale = staleEvidenceNotes(
       [
         `${NOTE}No request is sent over HTTP, because no billable route exists yet.`,
@@ -26,7 +26,7 @@ describe('the evidence notes', () => {
     expect(stale).toHaveLength(4);
   });
 
-  it('E2E-REL-04 accepts a note that names where the remainder was demonstrated', () => {
+  it('E2E-REL-05 accepts a note that names where the remainder was demonstrated', () => {
     const stale = staleEvidenceNotes(
       [
         `${NOTE}The route arrived with CAP-035, and E2E-PRB-01 shows it.`,
@@ -39,7 +39,7 @@ describe('the evidence notes', () => {
     expect(stale).toEqual([]);
   });
 
-  it('E2E-REL-04 ignores the rules the file states about itself', () => {
+  it('E2E-REL-05 ignores the rules the file states about itself', () => {
     const stale = staleEvidenceNotes(
       'A reviewer should treat any requirement still marked `pending` as **not demonstrated**.',
     );
