@@ -142,6 +142,10 @@ export const REPOSITORY_CHECKS: readonly RepositoryCheck[] = [
     command: 'read the delivery ledger, the delivery plan and the readme',
   },
   { name: 'The stated counts', command: 'read the documents that state the counts' },
+  {
+    name: 'The traceability matrix',
+    command: 'read the requirement catalogue, the identifier inventory and the increment tickets',
+  },
   { name: "The gate's size", command: 'read the gate lists, the readme and the build log' },
 ];
 
@@ -921,21 +925,262 @@ export function identifierCounts(strategy: string): {
   readonly claimed: number;
   readonly unminted: number;
 } {
+  const owners = inventory(strategy);
+
   let claimed = 0;
-  let reserved = 0;
+  for (const owner of owners.values()) {
+    if (owner !== undefined) {
+      claimed += 1;
+    }
+  }
+
+  return { reserved: owners.size, claimed, unminted: owners.size - claimed };
+}
+
+                                                                                        
+function inventory(strategy: string): Map<string, string | undefined> {
+  const owners = new Map<string, string | undefined>();
 
   for (const match of strategy.matchAll(
     /^\|\s*`((?:UT|IT|E2E)-[A-Z]{3}-\d{2})`\s*\|\s*([^|]*?)\s*\|/gm,
   )) {
-    if (/^CAP-\d{3}$/.test(match[2] ?? '')) {
-      claimed += 1;
+    const held = match[2] ?? '';
+    owners.set(match[1] ?? '', /^CAP-\d{3}$/.test(held) ? held : undefined);
+  }
+
+  return owners;
+}
+
+                                                                  
+export interface MatrixRow {
+  readonly requirement: string;
+  readonly increments: readonly string[];
+  readonly crossReferences: readonly string[];
+  readonly identifiers: readonly string[];
+}
+
+                                                                            
+export interface MatrixCoverage {
+  readonly rows: number;
+                                                                       
+  readonly mismatches: readonly string[];
+}
+
+   
+                                                         
+  
+                                                                          
+   
+export type RequirementOwnership = Readonly<Record<string, readonly string[]>>;
+
+   
+                                                                                              
+  
+                                                                                               
+                                                                                                
+                                                                                 
+  
+                                                                                            
+                                                                                         
+   
+export function matrixCoverage(facts: {
+  readonly catalogue: string;
+  readonly strategy: string;
+  readonly ownership: RequirementOwnership;
+}): MatrixCoverage {
+  const owners = inventory(facts.strategy);
+  const requirements = requirementIds(facts.catalogue);
+  const rows = matrixRows(facts.catalogue);
+  const mismatches: string[] = [];
+
+  const held = new Map<string, string[]>();
+  for (const [increment, delivered] of Object.entries(facts.ownership)) {
+    for (const requirement of delivered) {
+      held.set(requirement, [...(held.get(requirement) ?? []), increment]);
+    }
+  }
+
+  for (const requirement of requirements) {
+    if (!rows.some((row) => row.requirement === requirement)) {
+      mismatches.push(`the matrix holds no row for ${requirement}.`);
+    }
+  }
+
+  for (const row of rows) {
+    if (!requirements.includes(row.requirement)) {
+      mismatches.push(
+        `the matrix holds a row for ${row.requirement}, which the catalogue does not hold.`,
+      );
+    }
+  }
+
+  for (const requirement of new Set(rows.map((row) => row.requirement))) {
+    const times = rows.filter((row) => row.requirement === requirement).length;
+
+    if (times > 1) {
+      mismatches.push(
+        `the matrix holds ${requirement} ${times === 2 ? 'twice' : `${times} times`}.`,
+      );
+    }
+  }
+
+  if (rows.length !== requirements.length) {
+    mismatches.push(
+      `the matrix holds ${rows.length} rows and the catalogue holds ${requirements.length} requirements.`,
+    );
+  }
+
+  for (const row of rows) {
+    const ownersOfRow = (held.get(row.requirement) ?? []).sort();
+    const named = row.increments.filter((increment) => !row.crossReferences.includes(increment));
+
+    const missing = ownersOfRow.filter((increment) => !named.includes(increment));
+    const foreign = named.filter((increment) => !ownersOfRow.includes(increment));
+
+    if (missing.length > 0) {
+      mismatches.push(
+        `the row for ${row.requirement} names no ${missing.join(', ')}, which ${missing.length === 1 ? 'delivers' : 'deliver'} it.`,
+      );
+    }
+
+    if (foreign.length > 0) {
+      mismatches.push(
+        `the row for ${row.requirement} names ${foreign.join(', ')}, which ${foreign.length === 1 ? 'does' : 'do'} not deliver it.`,
+      );
+    }
+
+    const derived = orderIdentifiers(
+      [...owners.entries()]
+        .filter(([, owner]) => owner !== undefined && row.increments.includes(owner))
+        .map(([identifier]) => identifier),
+    );
+
+    const stated = row.identifiers;
+    const omitted = derived.filter((identifier) => !stated.includes(identifier));
+    const wrong = stated.filter((identifier) => !derived.includes(identifier));
+
+    if (omitted.length > 0) {
+      mismatches.push(
+        `the row for ${row.requirement} omits ${omitted.join(', ')}, which its increments mint.`,
+      );
+    }
+
+    if (wrong.length > 0) {
+      mismatches.push(
+        `the row for ${row.requirement} names ${wrong.join(', ')}, which its increments do not mint.`,
+      );
+    }
+
+    for (const identifier of stated) {
+      if (!owners.has(identifier)) {
+        mismatches.push(
+          `the row for ${row.requirement} names ${identifier}, which the inventory does not hold.`,
+        );
+      }
+    }
+  }
+
+  return { rows: rows.length, mismatches };
+}
+
+function requirementIds(catalogue: string): string[] {
+  const found: string[] = [];
+
+  for (const line of catalogue.split(/\r?\n/)) {
+    const cells = line.split('|');
+
+    if (cells.length !== 5) {
       continue;
     }
 
-    reserved += 1;
+    const requirement = /REQ-[A-Z]+-\d{3}/.exec(cells[1] ?? '');
+
+    if (requirement === null) {
+      continue;
+    }
+
+    if (!/\b(Explicit|Derived|Recommended|Assumption)\b/.test(cells[3] ?? '')) {
+      continue;
+    }
+
+    found.push(requirement[0]);
   }
 
-  return { reserved: reserved + claimed, claimed, unminted: reserved };
+  return found;
+}
+
+                                                                   
+function matrixRows(catalogue: string): MatrixRow[] {
+  const rows: MatrixRow[] = [];
+  let inMatrix = false;
+
+  for (const line of catalogue.split(/\r?\n/)) {
+    if (line.startsWith('| Requirement | Capability specification |')) {
+      inMatrix = true;
+      continue;
+    }
+
+    if (!inMatrix) {
+      continue;
+    }
+
+    if (!line.startsWith('|')) {
+      inMatrix = false;
+      continue;
+    }
+
+    if (line.startsWith('| ---')) {
+      continue;
+    }
+
+    const cells = line.split('|');
+
+    if (cells.length < 5) {
+      continue;
+    }
+
+    const requirement = /REQ-[A-Z]+-\d{3}/.exec(cells[1] ?? '');
+
+    if (requirement === null) {
+      continue;
+    }
+
+    const increments: string[] = [];
+    const crossReferences: string[] = [];
+
+    for (const entry of (cells[3] ?? '').split(',')) {
+      const increment = /CAP-\d{3}/.exec(entry);
+
+      if (increment === null) {
+        continue;
+      }
+
+      increments.push(increment[0]);
+
+      if (entry.includes('†')) {
+        crossReferences.push(increment[0]);
+      }
+    }
+
+    rows.push({
+      requirement: requirement[0],
+      increments,
+      crossReferences,
+      identifiers: (cells[4] ?? '').match(/(?:UT|IT|E2E)-[A-Z]{3}-\d{2}/g) ?? [],
+    });
+  }
+
+  return rows;
+}
+
+function orderIdentifiers(identifiers: readonly string[]): string[] {
+  const ordered: string[] = [];
+
+  for (const family of ['IT', 'UT', 'E2E']) {
+    ordered.push(...identifiers.filter((identifier) => identifier.startsWith(`${family}-`)).sort());
+  }
+
+  return ordered;
 }
 
    

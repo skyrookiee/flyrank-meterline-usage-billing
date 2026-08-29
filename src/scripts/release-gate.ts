@@ -10,6 +10,7 @@ import {
   gateSize,
   identifierCounts,
   levelCounts,
+  matrixCoverage,
   observedGate,
   outcomeOf,
   PLACEHOLDER_SECRET_CATEGORIES,
@@ -179,6 +180,11 @@ function main(): number {
     },
   });
   const suites = testFiles().length;
+  const matrix = matrixCoverage({
+    catalogue,
+    strategy,
+    ownership: ticketOwnership(),
+  });
   const gateSizeMismatches = statedGateSize({
     documents: [
       { name: 'the readme', text: readme },
@@ -246,6 +252,10 @@ function main(): number {
     'The stated counts': {
       passed: stated.mismatches.length === 0,
       reason: stated.mismatches.join('; '),
+    },
+    'The traceability matrix': {
+      passed: matrix.mismatches.length === 0,
+      reason: matrix.mismatches.join('; '),
     },
     "The gate's size": {
       passed: gateSizeMismatches.length === 0,
@@ -337,6 +347,28 @@ function testFiles(): string[] {
   }
 
   return found;
+}
+
+                                                                 
+function ticketOwnership(): Record<string, string[]> {
+  const ownership: Record<string, string[]> = {};
+  const directory = join(repositoryRoot, 'docs', 'tickets');
+
+  for (const name of readdirSync(directory)) {
+    if (!/^CAP-\d{3}\.md$/.test(name)) {
+      continue;
+    }
+
+    const text = readFileSync(join(directory, name), 'utf8');
+    const line = text.match(/\*\*OpenSpec requirements:\*\*(.*)/);
+
+    ownership[name.replace('.md', '')] =
+      line === null
+        ? []
+        : [...(line[1] ?? '').matchAll(/REQ-[A-Z]+-\d{3}/g)].map((found) => found[0]);
+  }
+
+  return ownership;
 }
 
 function requirementsFromStrategy(): { id: string; identifiers: string[] }[] {
