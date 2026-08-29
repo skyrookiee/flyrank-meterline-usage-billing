@@ -8,6 +8,7 @@ import {
   deliveryHygiene,
   coverageSummary,
   deliveryRecords,
+  deliverySequence,
   evidenceBlocks,
   specificationCoverage,
   evidenceCounts,
@@ -203,6 +204,7 @@ function main(): number {
     ledger,
     tickets: tickets.map((ticket) => ({ increment: ticket.increment, text: ticket.text })),
   });
+  const sequence = deliverySequence({ plan, ledger });
   const gateSizeMismatches = statedGateSize({
     documents: [
       { name: 'the readme', text: readme },
@@ -286,6 +288,10 @@ function main(): number {
     'The delivery records': {
       passed: records.mismatches.length === 0,
       reason: records.mismatches.join('; '),
+    },
+    'The delivery sequence': {
+      passed: sequence.mismatches.length === 0,
+      reason: sequence.mismatches.join('; '),
     },
     'The specifications': {
       passed: specifications.mismatches.length === 0,

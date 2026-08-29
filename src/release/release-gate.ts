@@ -153,6 +153,10 @@ export const REPOSITORY_CHECKS: readonly RepositoryCheck[] = [
     command: 'read the delivery ledger and the increment tickets',
   },
   {
+    name: 'The delivery sequence',
+    command: 'read the delivery plan and the delivery ledger',
+  },
+  {
     name: 'The specifications',
     command: 'read the capability specifications and the requirement catalogue',
   },
@@ -1783,6 +1787,68 @@ function sameIncrements(left: readonly string[], right: readonly string[]): bool
   return (
     first.length === second.length && first.every((increment, index) => increment === second[index])
   );
+}
+
+                                                                        
+export interface DeliverySequence {
+  readonly increments: number;
+                                                                 
+  readonly mismatches: readonly string[];
+}
+
+   
+                                                                           
+  
+                                                                                          
+                                              
+  
+                                                         
+                                                                               
+   
+export function deliverySequence(facts: {
+  readonly plan: string;
+  readonly ledger: string;
+}): DeliverySequence {
+  const mismatches: string[] = [];
+  const planned = planIncrements(facts.plan);
+  const held = ledgerRows(facts.ledger).map((row) => row.increment);
+
+  for (const increment of planned) {
+    if (!held.includes(increment)) {
+      mismatches.push(`the delivery plan names ${increment} and the ledger holds no row for it.`);
+    }
+  }
+
+  for (const increment of held) {
+    if (!planned.includes(increment)) {
+      mismatches.push(
+        `the delivery ledger holds ${increment} and the delivery plan names it nowhere.`,
+      );
+    }
+  }
+
+  const repeated = planned.filter((increment, index) => planned.indexOf(increment) !== index);
+
+  for (const increment of new Set(repeated)) {
+    mismatches.push(`the delivery plan names ${increment} more than once.`);
+  }
+
+  return { increments: held.length, mismatches };
+}
+
+                                                     
+function planIncrements(plan: string): string[] {
+  const named: string[] = [];
+
+  for (const line of plan.split(/\r?\n/)) {
+    const match = /^\s{2,}(CAP-\d{3})\s{2,}\S/.exec(line);
+
+    if (match !== null) {
+      named.push(match[1] ?? '');
+    }
+  }
+
+  return named;
 }
 
    
