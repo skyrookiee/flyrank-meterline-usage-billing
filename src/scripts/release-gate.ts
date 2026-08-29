@@ -6,6 +6,7 @@ import {
   SECRET_CATEGORIES,
   deliveryHygiene,
   evidenceCounts,
+  levelCounts,
   observedGate,
   outcomeOf,
   PLACEHOLDER_SECRET_CATEGORIES,
@@ -110,6 +111,11 @@ function main(): number {
     buildlog,
     validation: readFileSync(join(repositoryRoot, 'docs', '19-capstone-validation.md'), 'utf8'),
   });
+  const levels = levelCounts({
+    ledger: readFileSync(join(repositoryRoot, 'docs', 'delivery-ledger.md'), 'utf8'),
+    plan: readFileSync(join(repositoryRoot, 'docs', '15-agile-delivery-plan.md'), 'utf8'),
+    readme,
+  });
 
   const observed: GateResult[] = [
     observedGate(
@@ -174,6 +180,12 @@ function main(): number {
       'read the delivery ledger, the delivery plan, the manifest and the documents',
       counts.mismatches.length === 0,
       counts.mismatches.join('; '),
+    ),
+    observedGate(
+      'The level counts',
+      'read the delivery ledger, the delivery plan and the readme',
+      levels.mismatches.length === 0,
+      levels.mismatches.join('; '),
     ),
   ];
 
