@@ -7,6 +7,7 @@ import {
   SECRET_CATEGORIES,
   deliveryHygiene,
   coverageSummary,
+  deliveryRecords,
   evidenceBlocks,
   specificationCoverage,
   evidenceCounts,
@@ -178,7 +179,7 @@ function main(): number {
       claimedIdentifiers: identifiers.claimed,
       unmintedIdentifiers: identifiers.unminted,
       numberedDocuments: numberedDocuments(),
-      incrementTickets: incrementTickets(),
+      incrementTickets: incrementTicketCount(),
       days: counts.days,
     },
   });
@@ -192,10 +193,15 @@ function main(): number {
     specifications: capabilitySpecifications(),
   });
   const suites = testFiles().length;
+  const tickets = incrementTickets();
   const matrix = matrixCoverage({
     catalogue,
     strategy,
-    ownership: ticketOwnership(),
+    ownership: Object.fromEntries(tickets.map((ticket) => [ticket.increment, ticket.requirements])),
+  });
+  const records = deliveryRecords({
+    ledger,
+    tickets: tickets.map((ticket) => ({ increment: ticket.increment, text: ticket.text })),
   });
   const gateSizeMismatches = statedGateSize({
     documents: [
@@ -277,6 +283,10 @@ function main(): number {
       passed: summary.mismatches.length === 0,
       reason: summary.mismatches.join('; '),
     },
+    'The delivery records': {
+      passed: records.mismatches.length === 0,
+      reason: records.mismatches.join('; '),
+    },
     'The specifications': {
       passed: specifications.mismatches.length === 0,
       reason: specifications.mismatches.join('; '),
@@ -353,7 +363,7 @@ function numberedDocuments(): number {
     .length;
 }
 
-function incrementTickets(): number {
+function incrementTicketCount(): number {
   return readdirSync(join(repositoryRoot, 'docs', 'tickets')).filter((name) =>
     /^CAP-\d{3}\.md$/.test(name),
   ).length;
@@ -392,9 +402,9 @@ function capabilitySpecifications(): { capability: string; text: string }[] {
   return specifications;
 }
 
-                                                                 
-function ticketOwnership(): Record<string, string[]> {
-  const ownership: Record<string, string[]> = {};
+                                                                                
+function incrementTickets(): { increment: string; text: string; requirements: string[] }[] {
+  const tickets: { increment: string; text: string; requirements: string[] }[] = [];
   const directory = join(repositoryRoot, 'docs', 'tickets');
 
   for (const name of readdirSync(directory)) {
@@ -405,13 +415,17 @@ function ticketOwnership(): Record<string, string[]> {
     const text = readFileSync(join(directory, name), 'utf8');
     const line = text.match(/\*\*OpenSpec requirements:\*\*(.*)/);
 
-    ownership[name.replace('.md', '')] =
-      line === null
-        ? []
-        : [...(line[1] ?? '').matchAll(/REQ-[A-Z]+-\d{3}/g)].map((found) => found[0]);
+    tickets.push({
+      increment: name.replace('.md', ''),
+      text,
+      requirements:
+        line === null
+          ? []
+          : [...(line[1] ?? '').matchAll(/REQ-[A-Z]+-\d{3}/g)].map((found) => found[0]),
+    });
   }
 
-  return ownership;
+  return tickets;
 }
 
 function requirementsFromStrategy(): { id: string; identifiers: string[] }[] {
