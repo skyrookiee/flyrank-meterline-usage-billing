@@ -8,6 +8,7 @@ import {
   evidenceCounts,
   observedGate,
   outcomeOf,
+  PLACEHOLDER_SECRET_CATEGORIES,
   projectCounts,
   readFiles,
   requirementCoverage,
@@ -60,7 +61,7 @@ function main(): number {
                                                                                               
                                     
   const coverage = requirementCoverage(requirementsFromStrategy(), identifiersInSuite());
-  const secrets = scanForSecrets(
+  const sourceSecrets = scanForSecrets(
     [
       ...readFiles(join(applicationDirectory, 'src'), '.ts'),
       ...readFiles(join(applicationDirectory, 'db'), '.ts'),
@@ -70,6 +71,26 @@ function main(): number {
     ],
     SECRET_CATEGORIES,
   );
+                                                                                         
+  const placeholderSecrets = scanForSecrets(
+    [
+      {
+        path: '.env.example',
+        text: readFileSync(join(applicationDirectory, '.env.example'), 'utf8'),
+      },
+      {
+        path: '../.env.example',
+        text: readFileSync(join(repositoryRoot, '.env.example'), 'utf8'),
+      },
+    ],
+    PLACEHOLDER_SECRET_CATEGORIES,
+  );
+  const secrets = SECRET_CATEGORIES.map((category) => ({
+    name: category.name,
+    findings:
+      (sourceSecrets.find((secret) => secret.name === category.name)?.findings ?? 0) +
+      (placeholderSecrets.find((secret) => secret.name === category.name)?.findings ?? 0),
+  }));
   const hygiene = deliveryHygiene(ledgerRows(), commits(), [
     ...commits().map((commit) => commit.hash),
     ...documentationHashes(),

@@ -37,7 +37,7 @@ const repositoryRoot = resolve(applicationDirectory, '..');
                                                                                            
                                                                                             
    
-const MANIFEST = resolve(process.argv[2] ?? join(repositoryRoot, 'capstone.yaml'));
+const MANIFEST = resolve(process.argv[2] || join(repositoryRoot, 'capstone.yaml'));
 
                                                                           
 const ENVIRONMENT = join(applicationDirectory, '.env');
@@ -48,7 +48,32 @@ const PLACEHOLDER = join(applicationDirectory, '.env.example');
                                                                                 
 const SOURCE = join(applicationDirectory, 'src');
 
-const SUITE = resolve(process.argv[3] ?? join(applicationDirectory, 'test', 'e2e'));
+const SUITE = resolve(process.argv[3] || join(applicationDirectory, 'test', 'e2e'));
+
+const CONTRACT = join(applicationDirectory, 'src', 'config', 'contract.ts');
+
+   
+                                      
+  
+                                                                                              
+                                                                                       
+   
+const PLACEHOLDER_FILE = resolve(process.argv[4] || join(applicationDirectory, '.env.example'));
+
+   
+                                            
+  
+                                                                                               
+                                                                                       
+   
+const REQUIRED_FILES = [
+  { name: 'README.md', path: join(repositoryRoot, 'README.md') },
+  { name: 'capstone.yaml', path: join(repositoryRoot, 'capstone.yaml') },
+  { name: 'EVIDENCE.md', path: join(repositoryRoot, 'EVIDENCE.md') },
+  { name: 'BUILDLOG.md', path: join(repositoryRoot, 'BUILDLOG.md') },
+  { name: '.env.example', path: join(repositoryRoot, '.env.example') },
+  { name: 'workspace/.env.example', path: join(applicationDirectory, '.env.example') },
+];
 
 const ADDRESSES = [
   { key: 'base_url', path: ['base_url'] },
@@ -355,6 +380,30 @@ for (const endpoint of endpoints) {
 const probes = manifestProbes(manifest);
 const carried = suiteProbes();
 
+                    
+for (const file of REQUIRED_FILES) {
+  if (!existsSync(file.path)) {
+    failures.push(`The pack file ${file.name} is missing.`);
+    continue;
+  }
+  if (readFileSync(file.path, 'utf8').trim() === '') {
+    failures.push(`The pack file ${file.name} is empty.`);
+  }
+}
+
+const declared = [...readFileSync(CONTRACT, 'utf8').matchAll(/name: '([A-Z][A-Z0-9_]*)'/g)].map(
+  (match) => match[1],
+);
+const placeholder = [
+  ...readFileSync(PLACEHOLDER_FILE, 'utf8').matchAll(/^([A-Z][A-Z0-9_]*)=/gm),
+].map((match) => match[1]);
+
+for (const variable of declared) {
+  if (!placeholder.includes(variable)) {
+    failures.push(`The placeholder file does not name the ${variable} variable.`);
+  }
+}
+
 if (probes.length > 0 && carried.size === 0) {
   failures.push('No probe was exercised: the suite carries no probe at all.');
 }
@@ -381,5 +430,5 @@ if (failures.length > 0) {
 }
 
 console.log(
-  `The manifest names the published port ${port} in every address and every route the service serves, and ${probes.length} probes are carried by the suite.`,
+  `The manifest names the published port ${port} in every address and every route the service serves, ${probes.length} probes are carried by the suite, ${REQUIRED_FILES.length} pack files are present and the placeholder names all ${declared.length} variables the service reads.`,
 );

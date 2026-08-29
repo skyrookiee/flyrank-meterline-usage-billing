@@ -200,6 +200,19 @@ export const SECRET_CATEGORIES: readonly { readonly name: string; readonly patte
 ];
 
    
+                                                     
+  
+                                                                                            
+                                                                                            
+                                                                                               
+            
+   
+export const PLACEHOLDER_SECRET_CATEGORIES: readonly {
+  readonly name: string;
+  readonly pattern: RegExp;
+}[] = SECRET_CATEGORIES.filter((category) => !category.name.includes('database'));
+
+   
                         
   
                                                                                                 
