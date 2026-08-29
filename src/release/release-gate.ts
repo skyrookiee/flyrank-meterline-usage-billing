@@ -147,6 +147,7 @@ export const REPOSITORY_CHECKS: readonly RepositoryCheck[] = [
     name: 'The traceability matrix',
     command: 'read the requirement catalogue, the identifier inventory and the increment tickets',
   },
+  { name: 'The coverage summary', command: 'read the requirement catalogue' },
   { name: "The gate's size", command: 'read the gate lists, the readme and the build log' },
 ];
 
@@ -955,6 +956,7 @@ function inventory(strategy: string): Map<string, string | undefined> {
                                                                   
 export interface MatrixRow {
   readonly requirement: string;
+  readonly capability: string;
   readonly increments: readonly string[];
   readonly crossReferences: readonly string[];
   readonly identifiers: readonly string[];
@@ -1165,6 +1167,7 @@ function matrixRows(catalogue: string): MatrixRow[] {
 
     rows.push({
       requirement: requirement[0],
+      capability: (cells[2] ?? '').trim().replace(/`/g, ''),
       increments,
       crossReferences,
       identifiers: (cells[4] ?? '').match(/(?:UT|IT|E2E)-[A-Z]{3}-\d{2}/g) ?? [],
@@ -1452,6 +1455,119 @@ function requirementCapabilities(catalogue: string): Map<string, string> {
   }
 
   return capabilities;
+}
+
+                                                                               
+export interface CoverageSummary {
+                                                                    
+  readonly mismatches: readonly string[];
+}
+
+   
+                                                                           
+  
+                                                                                             
+                                
+  
+                                         
+                                                               
+   
+export function coverageSummary(facts: { readonly catalogue: string }): CoverageSummary {
+  const mismatches: string[] = [];
+  const matrix = new Map<string, { requirements: number; identifiers: number }>();
+
+  for (const row of matrixRows(facts.catalogue)) {
+    const capability = row.capability;
+    const held = matrix.get(capability) ?? { requirements: 0, identifiers: 0 };
+    held.requirements += 1;
+    held.identifiers += row.identifiers.length;
+    matrix.set(capability, held);
+  }
+
+  const summary = summaryRows(facts.catalogue);
+
+  for (const [capability, counts] of matrix) {
+    const stated = summary.get(capability);
+
+    if (stated === undefined) {
+      mismatches.push(`the coverage summary holds no row for ${capability}.`);
+      continue;
+    }
+
+    if (stated.requirements !== counts.requirements) {
+      mismatches.push(
+        `the coverage summary says ${capability} holds ${stated.requirements} requirements and the matrix holds ${counts.requirements}.`,
+      );
+    }
+
+    if (stated.identifiers !== counts.identifiers) {
+      mismatches.push(
+        `the coverage summary says ${capability} names ${stated.identifiers} identifiers and the matrix names ${counts.identifiers}.`,
+      );
+    }
+  }
+
+  for (const capability of summary.keys()) {
+    if (!matrix.has(capability)) {
+      mismatches.push(
+        `the coverage summary holds a row for ${capability}, which the matrix does not.`,
+      );
+    }
+  }
+
+  return { mismatches };
+}
+
+                                                   
+interface SummaryRow {
+  readonly capability: string;
+  readonly requirements: number;
+  readonly identifiers: number;
+}
+
+                                                    
+function summaryRows(catalogue: string): Map<string, SummaryRow> {
+  const rows = new Map<string, SummaryRow>();
+  const lines = catalogue.split(/\r?\n/);
+  let inSummary = false;
+
+  for (const line of lines) {
+    if (line.startsWith('| Capability | Requirements | Increments that deliver it |')) {
+      inSummary = true;
+      continue;
+    }
+
+    if (!inSummary) {
+      continue;
+    }
+
+    if (!line.startsWith('|')) {
+      inSummary = false;
+      continue;
+    }
+
+    if (line.startsWith('| ---')) {
+      continue;
+    }
+
+    const cells = line.split('|').map((cell) => cell.trim().replace(/`/g, ''));
+    const capability = cells[1] ?? '';
+
+    if (capability === '' || capability.startsWith('**')) {
+      continue;
+    }
+
+    const requirements = Number(cells[2]);
+    const identifiers = Number(cells[5]);
+
+    if (!Number.isFinite(requirements) || !Number.isFinite(identifiers)) {
+      continue;
+    }
+
+    rows.set(capability, { capability, requirements, identifiers });
+  }
+
+  return rows;
 }
 
    

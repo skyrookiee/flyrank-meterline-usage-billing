@@ -6,6 +6,7 @@ import {
   REPOSITORY_CHECKS,
   SECRET_CATEGORIES,
   deliveryHygiene,
+  coverageSummary,
   evidenceBlocks,
   evidenceCounts,
   gateSize,
@@ -184,6 +185,7 @@ function main(): number {
     evidence: readFileSync(join(repositoryRoot, 'EVIDENCE.md'), 'utf8'),
     catalogue,
   });
+  const summary = coverageSummary({ catalogue });
   const suites = testFiles().length;
   const matrix = matrixCoverage({
     catalogue,
@@ -265,6 +267,10 @@ function main(): number {
     'The traceability matrix': {
       passed: matrix.mismatches.length === 0,
       reason: matrix.mismatches.join('; '),
+    },
+    'The coverage summary': {
+      passed: summary.mismatches.length === 0,
+      reason: summary.mismatches.join('; '),
     },
     "The gate's size": {
       passed: gateSizeMismatches.length === 0,
