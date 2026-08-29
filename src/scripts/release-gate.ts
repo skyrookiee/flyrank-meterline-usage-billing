@@ -136,6 +136,7 @@ function main(): number {
     ledger,
     plan,
     readme,
+    validation,
   });
   const identifiers = identifierCounts(strategy);
   const stated = statedCounts({

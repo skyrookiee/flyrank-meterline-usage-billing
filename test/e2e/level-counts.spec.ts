@@ -64,6 +64,19 @@ function readme(counts: readonly [number, number][]): string {
   return ['| Level | Sprint | Theme | Increments |', '|---|---|---|---|', ...rows].join('\n');
 }
 
+function validation(counts: readonly [number, number, number][]): string {
+  const rows = counts.map(
+    ([level, increments, days]) =>
+      `  ${level}   A theme   ${increments}   ${days.toFixed(1)}   The level demonstrates something.  `,
+  );
+
+  return [
+    '  Level   Theme   Increments   effort (ideal days)   What the level demonstrates  ',
+    ' --- --- --- --- --- ',
+    ...rows,
+  ].join('\n');
+}
+
 const COUNTS: readonly [number, number][] = [
   [0, 2],
   [1, 1],
@@ -75,6 +88,10 @@ describe('the level counts', () => {
       ledger: ledger([0, 0, 1]),
       plan: plan(COUNTS),
       readme: readme(COUNTS),
+      validation: validation([
+        [0, 2, 1],
+        [1, 1, 1],
+      ]),
     });
 
     console.log('the derived level counts', counts);
@@ -91,12 +108,20 @@ describe('the level counts', () => {
       ledger: ledger([0, 0, 1]),
       plan: plan(COUNTS),
       readme: readme(COUNTS),
+      validation: validation([
+        [0, 2, 1],
+        [1, 1, 1],
+      ]),
     });
 
     const wrong = levelCounts({
       ledger: ledger([0, 0, 1]).replace('| 1 | A theme | 1 |', '| 1 | A theme | 4 |'),
       plan: plan(COUNTS),
       readme: readme(COUNTS),
+      validation: validation([
+        [0, 2, 1],
+        [1, 1, 1],
+      ]),
     });
 
     console.log('the mismatches', wrong.mismatches);
@@ -115,6 +140,10 @@ describe('the level counts', () => {
         [1, 1],
         [2, 7],
       ]),
+      validation: validation([
+        [0, 2, 1],
+        [1, 1, 1],
+      ]),
     });
 
     console.log('the mismatches', wrong.mismatches);
@@ -131,6 +160,10 @@ describe('the level counts', () => {
         [1, 5],
       ]),
       readme: readme(COUNTS),
+      validation: validation([
+        [0, 2, 1],
+        [1, 1, 1],
+      ]),
     });
 
     console.log('the mismatches', wrong.mismatches);
@@ -139,11 +172,49 @@ describe('the level counts', () => {
     expect(wrong.mismatches.join(' ')).toContain('level 1');
   });
 
+  it('E2E-REL-07 reports the validation document when its ladder table disagrees', () => {
+    const wrong = levelCounts({
+      ledger: ledger([0, 0, 1]),
+      plan: plan(COUNTS),
+      readme: readme(COUNTS),
+      validation: validation([
+        [0, 2, 1],
+        [1, 4, 1],
+      ]),
+    });
+
+    console.log('the mismatches', wrong.mismatches);
+
+    expect(wrong.mismatches.join(' ')).toContain("the validation document's ladder table");
+    expect(wrong.mismatches.join(' ')).toContain('level 1');
+  });
+
+  it('E2E-REL-07 reports a ladder table whose effort disagrees with the plan', () => {
+    const wrong = levelCounts({
+      ledger: ledger([0, 0, 1]),
+      plan: plan(COUNTS),
+      readme: readme(COUNTS),
+      validation: validation([
+        [0, 2, 10],
+        [1, 1, 13],
+      ]),
+    });
+
+    console.log('the mismatches', wrong.mismatches);
+
+    expect(wrong.mismatches.join(' ')).toContain('ideal engineering days');
+    expect(wrong.mismatches.join(' ')).toContain('level 1');
+  });
+
   it('E2E-REL-07 reports a summary table whose total disagrees with its own rows', () => {
     const wrong = levelCounts({
       ledger: ledger([0, 0, 1]).replace('| | **Total** | **3** |', '| | **Total** | **9** |'),
       plan: plan(COUNTS),
       readme: readme(COUNTS),
+      validation: validation([
+        [0, 2, 1],
+        [1, 1, 1],
+      ]),
     });
 
     console.log('the mismatches', wrong.mismatches);

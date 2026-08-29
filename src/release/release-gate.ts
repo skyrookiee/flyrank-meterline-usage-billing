@@ -594,6 +594,8 @@ export function planLevels(plan: string): PlanLevel[] {
 export interface LevelCount {
   readonly level: number;
   readonly increments: number;
+                                                                                                
+  readonly days?: number;
 }
 
                                                                 
@@ -633,8 +635,10 @@ export function levelCounts(facts: {
   readonly ledger: string;
   readonly plan: string;
   readonly readme: string;
+  readonly validation: string;
 }): LevelCounts {
   const derived = ledgerLevels(facts.ledger);
+  const planned = planLevels(facts.plan);
   const summary = summaryLevels(facts.ledger);
 
   const copies: readonly {
@@ -644,9 +648,10 @@ export function levelCounts(facts: {
   }[] = [
     {
       name: "the delivery plan's level rows",
-      levels: planLevels(facts.plan).map((level) => ({
+      levels: planned.map((level) => ({
         level: level.level,
         increments: level.increments,
+        days: level.days,
       })),
       total: undefined,
     },
@@ -658,6 +663,11 @@ export function levelCounts(facts: {
     {
       name: "the readme's delivery table",
       levels: readmeLevels(facts.readme),
+      total: undefined,
+    },
+    {
+      name: "the validation document's ladder table",
+      levels: validationLevels(facts.validation),
       total: undefined,
     },
   ];
@@ -676,6 +686,18 @@ export function levelCounts(facts: {
       if (stated.increments !== level.increments) {
         mismatches.push(
           `${copy.name} says ${stated.increments} increments for level ${level.level} and the ledger's rows say ${level.increments}.`,
+        );
+      }
+
+      const plannedLevel = planned.find((candidate) => candidate.level === level.level);
+
+      if (
+        stated.days !== undefined &&
+        plannedLevel !== undefined &&
+        stated.days !== plannedLevel.days
+      ) {
+        mismatches.push(
+          `${copy.name} says ${stated.days} ideal engineering days for level ${level.level} and the delivery plan's level rows say ${plannedLevel.days}.`,
         );
       }
     }
@@ -731,6 +753,17 @@ function readmeLevels(readme: string): LevelCount[] {
     (match) => ({
       level: Number(match[1]),
       increments: Number(match[3]),
+    }),
+  );
+}
+
+                                                                                
+function validationLevels(validation: string): LevelCount[] {
+  return [...validation.matchAll(/^\s{2}(\d+)\s+([A-Za-z].*?)\s+(\d+)\s+([\d.]+)\s+/gm)].map(
+    (match) => ({
+      level: Number(match[1]),
+      increments: Number(match[3]),
+      days: Number(match[4]),
     }),
   );
 }
