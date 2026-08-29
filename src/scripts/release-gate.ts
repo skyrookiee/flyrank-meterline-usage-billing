@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import {
   GATES,
@@ -8,6 +8,7 @@ import {
   deliveryHygiene,
   coverageSummary,
   evidenceBlocks,
+  specificationCoverage,
   evidenceCounts,
   gateSize,
   identifierCounts,
@@ -186,6 +187,10 @@ function main(): number {
     catalogue,
   });
   const summary = coverageSummary({ catalogue });
+  const specifications = specificationCoverage({
+    catalogue,
+    specifications: capabilitySpecifications(),
+  });
   const suites = testFiles().length;
   const matrix = matrixCoverage({
     catalogue,
@@ -271,6 +276,10 @@ function main(): number {
     'The coverage summary': {
       passed: summary.mismatches.length === 0,
       reason: summary.mismatches.join('; '),
+    },
+    'The specifications': {
+      passed: specifications.mismatches.length === 0,
+      reason: specifications.mismatches.join('; '),
     },
     "The gate's size": {
       passed: gateSizeMismatches.length === 0,
@@ -364,6 +373,23 @@ function testFiles(): string[] {
   }
 
   return found;
+}
+
+function capabilitySpecifications(): { capability: string; text: string }[] {
+  const directory = join(repositoryRoot, 'openspec', 'changes', 'add-meterline', 'specs');
+  const specifications: { capability: string; text: string }[] = [];
+
+  for (const capability of readdirSync(directory)) {
+    const file = join(directory, capability, 'spec.md');
+
+    if (!existsSync(file)) {
+      continue;
+    }
+
+    specifications.push({ capability, text: readFileSync(file, 'utf8') });
+  }
+
+  return specifications;
 }
 
                                                                  

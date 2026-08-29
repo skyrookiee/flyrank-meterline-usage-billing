@@ -148,6 +148,10 @@ export const REPOSITORY_CHECKS: readonly RepositoryCheck[] = [
     command: 'read the requirement catalogue, the identifier inventory and the increment tickets',
   },
   { name: 'The coverage summary', command: 'read the requirement catalogue' },
+  {
+    name: 'The specifications',
+    command: 'read the capability specifications and the requirement catalogue',
+  },
   { name: "The gate's size", command: 'read the gate lists, the readme and the build log' },
 ];
 
@@ -1568,6 +1572,83 @@ function summaryRows(catalogue: string): Map<string, SummaryRow> {
   }
 
   return rows;
+}
+
+                                      
+export interface CapabilitySpecification {
+  readonly capability: string;
+                                  
+  readonly text: string;
+}
+
+                                                                              
+export interface SpecificationCoverage {
+                                                           
+  readonly mismatches: readonly string[];
+}
+
+   
+                                                                         
+  
+                                                                                             
+                                                          
+  
+                                                    
+                                                      
+   
+export function specificationCoverage(facts: {
+  readonly catalogue: string;
+  readonly specifications: readonly CapabilitySpecification[];
+}): SpecificationCoverage {
+  const mismatches: string[] = [];
+  const catalogue = new Map<string, string[]>();
+
+  for (const row of matrixRows(facts.catalogue)) {
+    catalogue.set(row.capability, [...(catalogue.get(row.capability) ?? []), row.requirement]);
+  }
+
+  const specified = new Map<string, string[]>();
+
+  for (const specification of facts.specifications) {
+    const requirements = [...specification.text.matchAll(/REQ-[A-Z]+-\d{3}/g)].map(
+      (found) => found[0],
+    );
+
+    specified.set(specification.capability, [...new Set(requirements)]);
+  }
+
+  for (const [capability, requirements] of catalogue) {
+    const stated = specified.get(capability);
+
+    if (stated === undefined) {
+      mismatches.push(`the specifications hold no ${capability} specification.`);
+      continue;
+    }
+
+    for (const requirement of requirements) {
+      if (!stated.includes(requirement)) {
+        mismatches.push(`the ${capability} specification holds no ${requirement}.`);
+      }
+    }
+
+    for (const requirement of stated) {
+      if (!requirements.includes(requirement)) {
+        mismatches.push(
+          `the ${capability} specification holds ${requirement}, which the catalogue does not.`,
+        );
+      }
+    }
+  }
+
+  for (const capability of specified.keys()) {
+    if (!catalogue.has(capability)) {
+      mismatches.push(
+        `the specifications hold a ${capability} specification, which the catalogue does not.`,
+      );
+    }
+  }
+
+  return { mismatches };
 }
 
    
