@@ -148,6 +148,14 @@ function main(): number {
       { name: 'the testing strategy', text: strategy },
       { name: 'the validation document', text: validation },
       {
+        name: 'the risks document',
+        text: readFileSync(join(repositoryRoot, 'docs', '17-risks-and-decisions.md'), 'utf8'),
+      },
+      {
+        name: 'the definition of done',
+        text: readFileSync(join(repositoryRoot, 'docs', '18-definition-of-done.md'), 'utf8'),
+      },
+      {
         name: 'the handover runbook',
         text: readFileSync(join(repositoryRoot, 'docs', '20-handover-and-runbook.md'), 'utf8'),
       },

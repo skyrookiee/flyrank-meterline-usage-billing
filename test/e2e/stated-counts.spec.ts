@@ -71,6 +71,7 @@ describe('the counts the documents state', () => {
             'The inventory holds 219 reserved identifiers and 211 claimed identifiers, and 5 are reserved but unminted.',
             'The specification suite is 22 numbered documents and 74 increment tickets.',
             'The project has 9 maturity levels, 60 requirements and 70 requirement blocks.',
+            'Every one of the 40 ledger rows reads done.',
           ].join('\n'),
         },
       ],
@@ -88,6 +89,7 @@ describe('the counts the documents state', () => {
     expect(counts.mismatches.join(' ')).toContain('9 maturity levels');
     expect(counts.mismatches.join(' ')).toContain('60 requirements');
     expect(counts.mismatches.join(' ')).toContain('70 requirement blocks');
+    expect(counts.mismatches.join(' ')).toContain('40 ledger rows');
   });
 
   it('E2E-REL-08 does not read the rows that record what an increment observed', () => {

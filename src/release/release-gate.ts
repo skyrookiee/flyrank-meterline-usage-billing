@@ -798,6 +798,11 @@ const COUNTED: readonly CountedRule[] = [
     fact: 'increments',
     source: "the delivery ledger's rows",
   },
+  {
+    pattern: /(\d+) ledger rows\b/g,
+    fact: 'increments',
+    source: "the delivery ledger's rows",
+  },
   { pattern: /(\d+) increments\b/g, fact: 'increments', source: "the delivery ledger's rows" },
   {
     pattern: /(\d+) (?:maturity )?levels\b/g,
