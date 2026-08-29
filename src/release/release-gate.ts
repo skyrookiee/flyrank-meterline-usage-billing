@@ -887,9 +887,9 @@ export function statedCounts(facts: {
     for (const rule of COUNTED) {
       for (const match of text.matchAll(rule.pattern)) {
         const stated = match[1] ?? '';
-        const expected = String(facts.derived[rule.fact]);
+        const expected = facts.derived[rule.fact];
 
-        if (stated !== expected) {
+        if (Number(stated) !== expected) {
           mismatches.push(
             `${document.name} states "${match[0]}" and ${rule.source} says ${expected}.`,
           );

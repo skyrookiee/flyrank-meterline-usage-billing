@@ -92,6 +92,19 @@ describe('the counts the documents state', () => {
     expect(counts.mismatches.join(' ')).toContain('40 ledger rows');
   });
 
+  it('E2E-REL-08 compares the effort as a number', () => {
+    const counts = statedCounts({
+      documents: [
+        { name: 'the delivery plan', text: 'The plan is at 142.0 ideal engineering days.' },
+      ],
+      derived: { ...FACTS, days: 142 },
+    });
+
+    console.log('the mismatches', counts.mismatches);
+
+    expect(counts.mismatches).toEqual([]);
+  });
+
   it('E2E-REL-08 does not read the rows that record what an increment observed', () => {
     const counts = statedCounts({
       documents: [
