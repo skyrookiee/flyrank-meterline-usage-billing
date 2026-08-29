@@ -3,9 +3,11 @@ import { join, resolve } from 'node:path';
 import {
   GATES,
   LIVE_CHECK,
+  REPOSITORY_CHECKS,
   SECRET_CATEGORIES,
   deliveryHygiene,
   evidenceCounts,
+  gateSize,
   identifierCounts,
   levelCounts,
   observedGate,
@@ -19,6 +21,8 @@ import {
   scanForSecrets,
   staleEvidenceNotes,
   statedCounts,
+  statedGateSize,
+  testsReported,
   uncheckedTasks,
   verdict,
 } from '../release/release-gate';
@@ -40,6 +44,7 @@ const repositoryRoot = resolve(applicationDirectory, '..');
 
 function main(): number {
   const results: GateResult[] = [];
+  const suiteOutputs: string[] = [];
 
   const record = (result: GateResult): void => {
     results.push(result);
@@ -56,6 +61,10 @@ function main(): number {
     const run = runCommand(gate.command, applicationDirectory);
     const result = outcomeOf(gate, run);
     record(result);
+
+    if (gate.name.endsWith('suite')) {
+      suiteOutputs.push(run.output);
+    }
 
     if (result.outcome !== 'passed') {
       process.stdout.write(`${run.output.slice(-4_000)}\n`);
@@ -160,84 +169,89 @@ function main(): number {
       days: counts.days,
     },
   });
+  const suites = testFiles().length;
+  const gateSizeMismatches = statedGateSize({
+    documents: [
+      { name: 'the readme', text: readme },
+      { name: 'the build log', text: buildlog },
+    ],
+    size: gateSize(),
+    suites,
+  }).mismatches;
 
-  const observed: GateResult[] = [
-    observedGate(
-      'Requirement coverage',
-      'read docs/03-requirements.md and test/',
-      coverage.uncovered.length === 0,
-      `uncovered: ${coverage.uncovered.join(', ')}`,
-    ),
-    observedGate(
-      'The secret scan',
-      'read src, db, scripts, docker and docs',
-      secrets.every((secret) => secret.findings === 0),
-      `findings: ${secrets
+  const outcomes: Record<string, { readonly passed: boolean; readonly reason: string }> = {
+    'Requirement coverage': {
+      passed: coverage.uncovered.length === 0,
+      reason: `uncovered: ${coverage.uncovered.join(', ')}`,
+    },
+    'The secret scan': {
+      passed: secrets.every((secret) => secret.findings === 0),
+      reason: `findings: ${secrets
         .filter((secret) => secret.findings > 0)
         .map((secret) => secret.name)
         .join(', ')}`,
-    ),
-    observedGate(
-      'Delivery hygiene',
-      'read docs/delivery-ledger.md and git log',
-      hygiene.withoutCommit.length === 0 &&
+    },
+    'Delivery hygiene': {
+      passed:
+        hygiene.withoutCommit.length === 0 &&
         hygiene.withTwoIncrements.length === 0 &&
         hygiene.unknownCommit.length === 0,
-      `${hygiene.withoutCommit.length} increments carry no commit, ${hygiene.withTwoIncrements.length} commits name two increments and ${hygiene.unknownCommit.length} name a commit that is in no history`,
-    ),
-    observedGate(
-      'The evidence capture',
-      'read EVIDENCE.md',
-      evidence.requirements === 65 &&
+      reason: `${hygiene.withoutCommit.length} increments carry no commit, ${hygiene.withTwoIncrements.length} commits name two increments and ${hygiene.unknownCommit.length} name a commit that is in no history`,
+    },
+    'The evidence capture': {
+      passed:
+        evidence.requirements === 65 &&
         evidence.verified === 65 &&
         evidence.pending === 0 &&
         staleNotes.length === 0,
-      `${evidence.verified} verified and ${evidence.pending} pending of ${evidence.requirements}${staleNotes.length === 0 ? '' : `, and ${staleNotes.length} note(s) still say something has not been built`}`,
-    ),
-    observedGate(
-      'The specification',
-      'read openspec/changes/add-meterline/tasks.md',
-      tasks === 0,
-      `${tasks} task(s) are unchecked`,
-    ),
-    observedGate(
-      'The documentation',
-      'read README.md and BUILDLOG.md',
-      readme.includes(
-        'docker compose -f workspace/docker-compose.yml --project-directory workspace up -d --build',
-      ) &&
+      reason: `${evidence.verified} verified and ${evidence.pending} pending of ${evidence.requirements}${staleNotes.length === 0 ? '' : `, and ${staleNotes.length} note(s) still say something has not been built`}`,
+    },
+    'The specification': {
+      passed: tasks === 0,
+      reason: `${tasks} task(s) are unchecked`,
+    },
+    'The documentation': {
+      passed:
+        readme.includes(
+          'docker compose -f workspace/docker-compose.yml --project-directory workspace up -d --build',
+        ) &&
         readme.includes(
           'docker compose -f workspace/docker-compose.yml --project-directory workspace exec app npm run seed',
         ) &&
         buildlog.includes('Where the assistant helped') &&
         buildlog.includes('Where the assistant was wrong'),
-      'the run commands or the build-log sections are missing',
-    ),
+      reason: 'the run commands or the build-log sections are missing',
+    },
+    'The design document': {
+      passed: designAgrees(),
+      reason: 'the design document does not agree with the system it describes',
+    },
+    "The project's counts": {
+      passed: counts.mismatches.length === 0,
+      reason: counts.mismatches.join('; '),
+    },
+    'The level counts': {
+      passed: levels.mismatches.length === 0,
+      reason: levels.mismatches.join('; '),
+    },
+    'The stated counts': {
+      passed: stated.mismatches.length === 0,
+      reason: stated.mismatches.join('; '),
+    },
+    "The gate's size": {
+      passed: gateSizeMismatches.length === 0,
+      reason: gateSizeMismatches.join('; '),
+    },
+  };
+
+  const observed: GateResult[] = REPOSITORY_CHECKS.map((check) =>
     observedGate(
-      'The design document',
-      'read docs/DESIGN.md, the plan catalogue, the migrations and the controllers',
-      designAgrees(),
-      'the design document does not agree with the system it describes',
+      check.name,
+      check.command,
+      outcomes[check.name]?.passed ?? false,
+      outcomes[check.name]?.reason,
     ),
-    observedGate(
-      "The project's counts",
-      'read the delivery ledger, the delivery plan, the manifest and the documents',
-      counts.mismatches.length === 0,
-      counts.mismatches.join('; '),
-    ),
-    observedGate(
-      'The level counts',
-      'read the delivery ledger, the delivery plan and the readme',
-      levels.mismatches.length === 0,
-      levels.mismatches.join('; '),
-    ),
-    observedGate(
-      'The stated counts',
-      'read the documents that state the counts',
-      stated.mismatches.length === 0,
-      stated.mismatches.join('; '),
-    ),
-  ];
+  );
 
   process.stdout.write('\n=== The repository checks ===\n');
   for (const check of observed) {
@@ -245,6 +259,10 @@ function main(): number {
   }
 
   const release = verdict(results);
+
+  const tests = suiteOutputs
+    .map((output) => testsReported(output) ?? 0)
+    .reduce((total, count) => total + count, 0);
 
   const report = [
     '# The release report',
@@ -272,6 +290,8 @@ function main(): number {
     '',
     `**The specification.** ${tasks} OpenSpec task(s) are unchecked.`,
     '',
+    `**The suite.** ${suites} suites, and the run reported ${tests} tests.`,
+    '',
     `**${LIVE_CHECK.name}.** Not observed in this run. Run \`${LIVE_CHECK.command}\` separately and deliberately; it depends on an external service and spends the operator's quota, so its outcome does not decide the verdict.`,
     '',
   ].join('\n');
@@ -292,6 +312,22 @@ function incrementTickets(): number {
   return readdirSync(join(repositoryRoot, 'docs', 'tickets')).filter((name) =>
     /^CAP-\d{3}\.md$/.test(name),
   ).length;
+}
+
+function testFiles(): string[] {
+  const found: string[] = [];
+
+  for (const project of ['unit', 'integration', 'e2e']) {
+    const directory = join(applicationDirectory, 'test', project);
+
+    for (const name of readdirSync(directory)) {
+      if (name.endsWith('.spec.ts')) {
+        found.push(join(project, name));
+      }
+    }
+  }
+
+  return found;
 }
 
 function requirementsFromStrategy(): { id: string; identifiers: string[] }[] {

@@ -109,6 +109,130 @@ export const LIVE_CHECK: Gate = {
   expected: 'The configured provider answers and reports its usage.',
 };
 
+                                                                             
+export interface RepositoryCheck {
+                          
+  readonly name: string;
+  readonly command: string;
+}
+
+   
+                                                   
+  
+                                                                                              
+                                                                                              
+   
+export const REPOSITORY_CHECKS: readonly RepositoryCheck[] = [
+  { name: 'Requirement coverage', command: 'read docs/03-requirements.md and test/' },
+  { name: 'The secret scan', command: 'read src, db, scripts, docker and docs' },
+  { name: 'Delivery hygiene', command: 'read docs/delivery-ledger.md and git log' },
+  { name: 'The evidence capture', command: 'read EVIDENCE.md' },
+  { name: 'The specification', command: 'read openspec/changes/add-meterline/tasks.md' },
+  { name: 'The documentation', command: 'read README.md and BUILDLOG.md' },
+  {
+    name: 'The design document',
+    command: 'read docs/DESIGN.md, the plan catalogue, the migrations and the controllers',
+  },
+  {
+    name: "The project's counts",
+    command: 'read the delivery ledger, the delivery plan, the manifest and the documents',
+  },
+  {
+    name: 'The level counts',
+    command: 'read the delivery ledger, the delivery plan and the readme',
+  },
+  { name: 'The stated counts', command: 'read the documents that state the counts' },
+  { name: "The gate's size", command: 'read the gate lists, the readme and the build log' },
+];
+
+export interface GateSize {
+                                                
+  readonly commands: number;
+                                                       
+  readonly repositoryChecks: number;
+                                                       
+  readonly total: number;
+}
+
+export function gateSize(): GateSize {
+  return {
+    commands: GATES.length,
+    repositoryChecks: REPOSITORY_CHECKS.length,
+    total: GATES.length + REPOSITORY_CHECKS.length,
+  };
+}
+
+   
+                                                                    
+  
+                                                                                                 
+                                                      
+   
+export function statedGateSize(facts: {
+  readonly documents: readonly { readonly name: string; readonly text: string }[];
+  readonly size: GateSize;
+  readonly suites: number;
+}): { readonly mismatches: readonly string[] } {
+  const rules: readonly {
+    readonly pattern: RegExp;
+    readonly expected: number;
+    readonly source: string;
+  }[] = [
+    {
+      pattern: /(\d+) checks\b/g,
+      expected: facts.size.total,
+      source: 'the gate list',
+    },
+    {
+      pattern: /(\d+) commands\b/g,
+      expected: facts.size.commands,
+      source: 'the gate list',
+    },
+    {
+      pattern: /(\d+) repository checks\b/g,
+      expected: facts.size.repositoryChecks,
+      source: 'the gate list',
+    },
+    {
+      pattern: /(\d+) suites\b/g,
+      expected: facts.suites,
+      source: 'the test directory',
+    },
+  ];
+
+  const mismatches: string[] = [];
+
+  for (const document of facts.documents) {
+    const text = withoutIncrementRows(document.text);
+
+    for (const rule of rules) {
+      for (const match of text.matchAll(rule.pattern)) {
+        const stated = Number(match[1]);
+
+        if (stated !== rule.expected) {
+          mismatches.push(
+            `${document.name} states "${match[0]}" and ${rule.source} says ${rule.expected}.`,
+          );
+        }
+      }
+    }
+  }
+
+  return { mismatches };
+}
+
+   
+                                           
+  
+                                     
+                                                                            
+   
+export function testsReported(output: string): number | undefined {
+  const match = output.match(/^Tests:\s+.*?(\d+)\s+total/m);
+
+  return match === null ? undefined : Number(match[1]);
+}
+
                                      
 export interface GateResult {
   readonly gate: Gate;
