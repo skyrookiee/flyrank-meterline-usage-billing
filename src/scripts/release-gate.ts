@@ -6,6 +6,7 @@ import {
   REPOSITORY_CHECKS,
   SECRET_CATEGORIES,
   deliveryHygiene,
+  evidenceBlocks,
   evidenceCounts,
   gateSize,
   identifierCounts,
@@ -109,7 +110,7 @@ function main(): number {
     ...commits().map((commit) => commit.hash),
     ...documentationHashes(),
   ]);
-  const evidence = evidenceCounts(readFileSync(join(repositoryRoot, 'EVIDENCE.md'), 'utf8'));
+  const evidenceTable = evidenceCounts(readFileSync(join(repositoryRoot, 'EVIDENCE.md'), 'utf8'));
   const staleNotes = staleEvidenceNotes(readFileSync(join(repositoryRoot, 'EVIDENCE.md'), 'utf8'));
   const tasks = uncheckedTasks(
     readFileSync(join(repositoryRoot, 'openspec', 'changes', 'add-meterline', 'tasks.md'), 'utf8'),
@@ -179,6 +180,10 @@ function main(): number {
       days: counts.days,
     },
   });
+  const evidenceFile = evidenceBlocks({
+    evidence: readFileSync(join(repositoryRoot, 'EVIDENCE.md'), 'utf8'),
+    catalogue,
+  });
   const suites = testFiles().length;
   const matrix = matrixCoverage({
     catalogue,
@@ -215,11 +220,15 @@ function main(): number {
     },
     'The evidence capture': {
       passed:
-        evidence.requirements === 65 &&
-        evidence.verified === 65 &&
-        evidence.pending === 0 &&
+        evidenceTable.requirements === 65 &&
+        evidenceTable.verified === 65 &&
+        evidenceTable.pending === 0 &&
         staleNotes.length === 0,
-      reason: `${evidence.verified} verified and ${evidence.pending} pending of ${evidence.requirements}${staleNotes.length === 0 ? '' : `, and ${staleNotes.length} note(s) still say something has not been built`}`,
+      reason: `${evidenceTable.verified} verified and ${evidenceTable.pending} pending of ${evidenceTable.requirements}${staleNotes.length === 0 ? '' : `, and ${staleNotes.length} note(s) still say something has not been built`}`,
+    },
+    'The evidence blocks': {
+      passed: evidenceFile.mismatches.length === 0,
+      reason: evidenceFile.mismatches.join('; '),
     },
     'The specification': {
       passed: tasks === 0,
@@ -305,7 +314,9 @@ function main(): number {
     '',
     `**Delivery hygiene.** ${hygiene.withoutCommit.length} increments carry no commit, ${hygiene.withTwoIncrements.length} commits name two increments and ${hygiene.unknownCommit.length} name a commit that is in no history.`,
     '',
-    `**The evidence capture.** ${evidence.verified} of ${evidence.requirements} requirements are verified and ${evidence.pending} are pending.`,
+    `**The evidence capture.** ${evidenceTable.verified} of ${evidenceTable.requirements} requirements are verified and ${evidenceTable.pending} are pending.`,
+    '',
+    `**The evidence blocks.** The file holds ${evidenceFile.blocks} blocks, one for each requirement.`,
     '',
     `**The specification.** ${tasks} OpenSpec task(s) are unchecked.`,
     '',
