@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import {
   GATES,
@@ -6,6 +6,7 @@ import {
   SECRET_CATEGORIES,
   deliveryHygiene,
   evidenceCounts,
+  identifierCounts,
   levelCounts,
   observedGate,
   outcomeOf,
@@ -13,9 +14,11 @@ import {
   projectCounts,
   readFiles,
   requirementCoverage,
+  requirementCount,
   runCommand,
   scanForSecrets,
   staleEvidenceNotes,
+  statedCounts,
   uncheckedTasks,
   verdict,
 } from '../release/release-gate';
@@ -103,18 +106,59 @@ function main(): number {
   );
   const readme = readFileSync(join(repositoryRoot, 'README.md'), 'utf8');
   const buildlog = readFileSync(join(repositoryRoot, 'BUILDLOG.md'), 'utf8');
+  const ledger = readFileSync(join(repositoryRoot, 'docs', 'delivery-ledger.md'), 'utf8');
+  const plan = readFileSync(join(repositoryRoot, 'docs', '15-agile-delivery-plan.md'), 'utf8');
+  const manifest = readFileSync(join(repositoryRoot, 'capstone.yaml'), 'utf8');
+  const validation = readFileSync(
+    join(repositoryRoot, 'docs', '19-capstone-validation.md'),
+    'utf8',
+  );
+  const catalogue = readFileSync(join(repositoryRoot, 'docs', '03-requirements.md'), 'utf8');
+  const strategy = readFileSync(join(repositoryRoot, 'docs', '14-testing-strategy.md'), 'utf8');
   const counts = projectCounts({
-    ledger: readFileSync(join(repositoryRoot, 'docs', 'delivery-ledger.md'), 'utf8'),
-    plan: readFileSync(join(repositoryRoot, 'docs', '15-agile-delivery-plan.md'), 'utf8'),
-    manifest: readFileSync(join(repositoryRoot, 'capstone.yaml'), 'utf8'),
+    ledger,
+    plan,
+    manifest,
     readme,
     buildlog,
-    validation: readFileSync(join(repositoryRoot, 'docs', '19-capstone-validation.md'), 'utf8'),
+    validation,
   });
   const levels = levelCounts({
-    ledger: readFileSync(join(repositoryRoot, 'docs', 'delivery-ledger.md'), 'utf8'),
-    plan: readFileSync(join(repositoryRoot, 'docs', '15-agile-delivery-plan.md'), 'utf8'),
+    ledger,
+    plan,
     readme,
+  });
+  const identifiers = identifierCounts(strategy);
+  const stated = statedCounts({
+    documents: [
+      { name: 'the readme', text: readme },
+      { name: 'the build log', text: buildlog },
+      { name: 'the manifest', text: manifest },
+      { name: 'the requirement catalogue', text: catalogue },
+      { name: 'the testing strategy', text: strategy },
+      { name: 'the validation document', text: validation },
+      {
+        name: 'the handover runbook',
+        text: readFileSync(join(repositoryRoot, 'docs', '20-handover-and-runbook.md'), 'utf8'),
+      },
+      {
+        name: 'the documentation index',
+        text: readFileSync(join(repositoryRoot, 'docs', 'README.md'), 'utf8'),
+      },
+      { name: 'the delivery ledger', text: ledger },
+      { name: 'the delivery plan', text: plan },
+    ],
+    derived: {
+      increments: counts.increments,
+      levels: levels.levels.length,
+      requirements: requirementCount(catalogue),
+      reservedIdentifiers: identifiers.reserved,
+      claimedIdentifiers: identifiers.claimed,
+      unmintedIdentifiers: identifiers.unminted,
+      numberedDocuments: numberedDocuments(),
+      incrementTickets: incrementTickets(),
+      days: counts.days,
+    },
   });
 
   const observed: GateResult[] = [
@@ -187,6 +231,12 @@ function main(): number {
       levels.mismatches.length === 0,
       levels.mismatches.join('; '),
     ),
+    observedGate(
+      'The stated counts',
+      'read the documents that state the counts',
+      stated.mismatches.length === 0,
+      stated.mismatches.join('; '),
+    ),
   ];
 
   process.stdout.write('\n=== The repository checks ===\n');
@@ -231,6 +281,17 @@ function main(): number {
   process.stdout.write('The report is at RELEASE-REPORT.md.\n');
 
   return release.releasable ? 0 : 1;
+}
+
+function numberedDocuments(): number {
+  return readdirSync(join(repositoryRoot, 'docs')).filter((name) => /^\d\d-.*\.md$/.test(name))
+    .length;
+}
+
+function incrementTickets(): number {
+  return readdirSync(join(repositoryRoot, 'docs', 'tickets')).filter((name) =>
+    /^CAP-\d{3}\.md$/.test(name),
+  ).length;
 }
 
 function requirementsFromStrategy(): { id: string; identifiers: string[] }[] {
