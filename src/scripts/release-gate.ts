@@ -16,6 +16,7 @@ import {
   evidenceCounts,
   gateSize,
   identifierCounts,
+  imageNameAgreement,
   levelCounts,
   matrixCoverage,
   observedGate,
@@ -223,6 +224,19 @@ function main(): number {
       },
     ],
   });
+  const image = imageNameAgreement({
+    compose: readFileSync(join(applicationDirectory, 'docker-compose.yml'), 'utf8'),
+    documents: [
+      {
+        name: 'the deployment document',
+        text: readFileSync(join(repositoryRoot, 'docs', '13-local-deployment.md'), 'utf8'),
+      },
+      {
+        name: 'the handover runbook',
+        text: readFileSync(join(repositoryRoot, 'docs', '20-handover-and-runbook.md'), 'utf8'),
+      },
+    ],
+  });
   const errorCodes = contractErrorCodes({
     contract,
     catalogue: readFileSync(join(applicationDirectory, 'src', 'errors', 'catalogue.ts'), 'utf8'),
@@ -350,6 +364,10 @@ function main(): number {
     'The published port': {
       passed: port.mismatches.length === 0,
       reason: port.mismatches.join('; '),
+    },
+    'The image name': {
+      passed: image.mismatches.length === 0,
+      reason: image.mismatches.join('; '),
     },
     'The delivery sequence': {
       passed: sequence.mismatches.length === 0,

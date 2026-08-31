@@ -173,6 +173,10 @@ export const REPOSITORY_CHECKS: readonly RepositoryCheck[] = [
     command: 'read the compose file and the documents that state the port',
   },
   {
+    name: 'The image name',
+    command: 'read the compose file and the documents that state the image name',
+  },
+  {
     name: 'The specifications',
     command: 'read the capability specifications and the requirement catalogue',
   },
@@ -2148,6 +2152,60 @@ function statedPorts(document: string): number[] {
   }
 
   return [...ports];
+}
+
+                                                                
+export interface ImageName {
+  readonly name: string;
+                                                            
+  readonly mismatches: readonly string[];
+}
+
+   
+                                                                         
+  
+                                                                              
+                                                                   
+   
+export function imageNameAgreement(facts: {
+  readonly compose: string;
+  readonly documents: readonly { readonly name: string; readonly text: string }[];
+}): ImageName {
+  const mismatches: string[] = [];
+  const name = composeImageName(facts.compose);
+
+  for (const document of facts.documents) {
+    const stated = statedImageNames(document.text);
+
+    if (stated.length === 0) {
+      mismatches.push(`${document.name} states no image name.`);
+      continue;
+    }
+
+    for (const candidate of stated) {
+      if (candidate !== name) {
+        mismatches.push(
+          `${document.name} states the image name ${candidate} and the compose file builds ${name}.`,
+        );
+      }
+    }
+  }
+
+  return { name, mismatches };
+}
+
+function composeImageName(compose: string): string {
+  return /^\s*image:\s*(\S+)\s*$/m.exec(compose)?.[1] ?? '';
+}
+
+function statedImageNames(document: string): string[] {
+  const names = new Set<string>();
+
+  for (const match of document.matchAll(/image (?:is )?named `([a-z0-9-]+)`/gi)) {
+    names.add(match[1] ?? '');
+  }
+
+  return [...names];
 }
 
    
