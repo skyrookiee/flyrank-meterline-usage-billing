@@ -37,6 +37,7 @@ import {
   staleEvidenceNotes,
   statedCounts,
   statedGateSize,
+  ticketIdentifiers,
   testsReported,
   uncheckedTasks,
   verdict,
@@ -254,6 +255,11 @@ function main(): number {
     ],
     document: readFileSync(join(repositoryRoot, 'docs', '12-external-integrations.md'), 'utf8'),
   });
+  const tickets = incrementTickets();
+  const minted = ticketIdentifiers({
+    tickets: tickets.map((ticket) => ({ increment: ticket.increment, text: ticket.text })),
+    strategy: readFileSync(join(repositoryRoot, 'docs', '14-testing-strategy.md'), 'utf8'),
+  });
   const journeys = scenarioMatrix({
     strategy: readFileSync(join(repositoryRoot, 'docs', '14-testing-strategy.md'), 'utf8'),
   });
@@ -300,7 +306,6 @@ function main(): number {
     specifications: capabilitySpecifications(),
   });
   const suites = testFiles().length;
-  const tickets = incrementTickets();
   const matrix = matrixCoverage({
     catalogue,
     strategy,
@@ -426,6 +431,10 @@ function main(): number {
     "The recorded event's outcomes": {
       passed: recordedOutcomes.mismatches.length === 0,
       reason: recordedOutcomes.mismatches.join('; '),
+    },
+    "The tickets' identifiers": {
+      passed: minted.mismatches.length === 0,
+      reason: minted.mismatches.join('; '),
     },
     'The published catalogue': {
       passed: published.mismatches.length === 0,

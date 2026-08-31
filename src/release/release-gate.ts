@@ -189,6 +189,10 @@ export const REPOSITORY_CHECKS: readonly RepositoryCheck[] = [
     command: 'read the provider event receipt and the external integrations document',
   },
   {
+    name: "The tickets' identifiers",
+    command: 'read the increment tickets and the identifier inventory',
+  },
+  {
     name: 'The published catalogue',
     command: 'read the seeded catalogue and the interface contract',
   },
@@ -2579,6 +2583,62 @@ export function eventOutcomes(facts: {
   }
 
   return { outcomes: [...written].sort(), mismatches };
+}
+
+                                                                                        
+export interface TicketIdentifiers {
+                                                                
+  readonly tickets: number;
+                                                                                 
+  readonly mismatches: readonly string[];
+}
+
+   
+                                                                             
+  
+                                                                
+                                                        
+   
+export function ticketIdentifiers(facts: {
+  readonly tickets: readonly { readonly increment: string; readonly text: string }[];
+  readonly strategy: string;
+}): TicketIdentifiers {
+  const mismatches: string[] = [];
+  const owned = new Map<string, string>();
+
+  for (const match of facts.strategy.matchAll(
+    /^\|\s*`((?:UT|IT|E2E)-[A-Z]{3}-\d{2})`\s*\|\s*(CAP-\d{3})\s*\|/gm,
+  )) {
+    owned.set(match[1] ?? '', match[2] ?? '');
+  }
+
+  let stated = 0;
+
+  for (const ticket of facts.tickets) {
+    const line = /^- \*\*Test identifiers minted:\*\* (.+)$/m.exec(ticket.text);
+
+    if (line === null) {
+      continue;
+    }
+
+    const identifiers = (line[1] ?? '').match(/(?:UT|IT|E2E)-[A-Z]{3}-\d{2}/g) ?? [];
+
+    if (identifiers.length === 0) {
+      continue;
+    }
+
+    stated += 1;
+
+    for (const identifier of identifiers) {
+      if (owned.get(identifier) !== ticket.increment) {
+        mismatches.push(
+          `${ticket.increment} names ${identifier}, which ${owned.get(identifier) ?? 'no increment'} owns.`,
+        );
+      }
+    }
+  }
+
+  return { tickets: stated, mismatches };
 }
 
    
