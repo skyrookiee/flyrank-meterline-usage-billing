@@ -23,6 +23,7 @@ import {
   outcomeOf,
   PLACEHOLDER_SECRET_CATEGORIES,
   projectCounts,
+  publishedPortAgreement,
   readFiles,
   requirementCoverage,
   requirementCount,
@@ -199,6 +200,29 @@ function main(): number {
       .map((file) => file.text)
       .join('\n'),
   });
+  const port = publishedPortAgreement({
+    compose: readFileSync(join(applicationDirectory, 'docker-compose.yml'), 'utf8'),
+    documents: [
+      { name: 'the manifest', text: manifest },
+      { name: 'the readme', text: readme },
+      {
+        name: 'the handover runbook',
+        text: readFileSync(join(repositoryRoot, 'docs', '20-handover-and-runbook.md'), 'utf8'),
+      },
+      {
+        name: 'the deployment document',
+        text: readFileSync(join(repositoryRoot, 'docs', '13-local-deployment.md'), 'utf8'),
+      },
+      {
+        name: 'the interface contract',
+        text: readFileSync(join(repositoryRoot, 'docs', '09-api-contract.md'), 'utf8'),
+      },
+      {
+        name: 'the placeholder contract',
+        text: readFileSync(join(applicationDirectory, '.env.example'), 'utf8'),
+      },
+    ],
+  });
   const errorCodes = contractErrorCodes({
     contract,
     catalogue: readFileSync(join(applicationDirectory, 'src', 'errors', 'catalogue.ts'), 'utf8'),
@@ -322,6 +346,10 @@ function main(): number {
     "The contract's error codes": {
       passed: errorCodes.mismatches.length === 0,
       reason: errorCodes.mismatches.join('; '),
+    },
+    'The published port': {
+      passed: port.mismatches.length === 0,
+      reason: port.mismatches.join('; '),
     },
     'The delivery sequence': {
       passed: sequence.mismatches.length === 0,

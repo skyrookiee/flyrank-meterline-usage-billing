@@ -169,6 +169,10 @@ export const REPOSITORY_CHECKS: readonly RepositoryCheck[] = [
     command: 'read the interface contract and the error catalogue',
   },
   {
+    name: 'The published port',
+    command: 'read the compose file and the documents that state the port',
+  },
+  {
     name: 'The specifications',
     command: 'read the capability specifications and the requirement catalogue',
   },
@@ -2086,6 +2090,64 @@ function contractErrorCodeNames(contract: string): string[] {
   }
 
   return codes;
+}
+
+                                                                    
+export interface PublishedPort {
+  readonly port: number;
+                                                            
+  readonly mismatches: readonly string[];
+}
+
+   
+                                                                                     
+  
+                                                                                              
+                                              
+  
+                                                                      
+                                                                   
+   
+export function publishedPortAgreement(facts: {
+  readonly compose: string;
+  readonly documents: readonly { readonly name: string; readonly text: string }[];
+}): PublishedPort {
+  const mismatches: string[] = [];
+  const port = composeDefaultPort(facts.compose);
+
+  for (const document of facts.documents) {
+    for (const stated of statedPorts(document.text)) {
+      if (stated !== port) {
+        mismatches.push(
+          `${document.name} states the port ${stated} and the compose file publishes ${port}.`,
+        );
+      }
+    }
+  }
+
+  return { port, mismatches };
+}
+
+function composeDefaultPort(compose: string): number {
+  const match = /\$\{API_HOST_PORT:-(\d+)\}/.exec(compose);
+
+  return match === null ? 0 : Number(match[1]);
+}
+
+   
+                               
+  
+                                                                                         
+                                                                                             
+   
+function statedPorts(document: string): number[] {
+  const ports = new Set<number>();
+
+  for (const match of document.matchAll(/localhost:(\d{4,5})\b|API_HOST_PORT[=:]\s*(\d{4,5})\b/g)) {
+    ports.add(Number(match[1] ?? match[2]));
+  }
+
+  return [...ports];
 }
 
    
