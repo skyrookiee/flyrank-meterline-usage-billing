@@ -181,6 +181,10 @@ export const REPOSITORY_CHECKS: readonly RepositoryCheck[] = [
     command: 'read the seeded catalogue and the documents that state the figures',
   },
   {
+    name: 'The scenario matrix',
+    command: 'read the testing strategy and its identifier inventory',
+  },
+  {
     name: 'The published catalogue',
     command: 'read the seeded catalogue and the interface contract',
   },
@@ -2428,6 +2432,85 @@ function contractPlanCatalogue(contract: string): Map<string, Record<string, num
   }
 
   return published;
+}
+
+                                                                                 
+export interface ScenarioMatrix {
+  readonly named: number;
+                                                                             
+  readonly mismatches: readonly string[];
+}
+
+   
+                                                                                
+  
+                                                                                             
+            
+  
+                                                                                   
+                                                                           
+   
+export function scenarioMatrix(facts: { readonly strategy: string }): ScenarioMatrix {
+  const mismatches: string[] = [];
+  const claimed = claimedIdentifiers(facts.strategy);
+  const named = matrixIdentifiers(facts.strategy);
+
+  for (const identifier of claimed) {
+    if (!named.has(identifier)) {
+      mismatches.push(`the scenario matrix names no ${identifier}, which an increment claims.`);
+    }
+  }
+
+  return { named: named.size, mismatches };
+}
+
+                                                                         
+function claimedIdentifiers(strategy: string): string[] {
+  const claimed: string[] = [];
+
+  for (const match of strategy.matchAll(
+    /^\|\s*`((?:UT|IT|E2E)-[A-Z]{3}-\d{2})`\s*\|\s*(CAP-\d{3})\s*\|/gm,
+  )) {
+    claimed.push(match[1] ?? '');
+  }
+
+  return claimed;
+}
+
+                                                                                      
+function matrixIdentifiers(strategy: string): Set<string> {
+  const named = new Set<string>();
+  const start = strategy.indexOf('## 4. The scenario matrix');
+  const section = start === -1 ? '' : strategy.slice(start);
+
+  for (const line of section.split(/\r?\n/)) {
+    if (!line.startsWith('|') || line.startsWith('| ---') || line.includes('| Journey |')) {
+      continue;
+    }
+
+    const cells = line.split('|');
+    const column = cells[5] ?? '';
+
+    for (const part of column.split(',')) {
+      const found = part.match(/`([A-Z0-9]{2,3}-[A-Z]{3}-\d{2})`/g) ?? [];
+
+      if (found.length === 0) {
+        continue;
+      }
+
+      const first = (found[0] ?? '').replace(/`/g, '');
+      const last = (found[found.length - 1] ?? '').replace(/`/g, '');
+      const prefix = first.slice(0, first.lastIndexOf('-'));
+      const from = Number(first.slice(first.lastIndexOf('-') + 1));
+      const to = Number(last.slice(last.lastIndexOf('-') + 1));
+
+      for (let number = from; number <= to; number += 1) {
+        named.add(`${prefix}-${String(number).padStart(2, '0')}`);
+      }
+    }
+  }
+
+  return named;
 }
 
    

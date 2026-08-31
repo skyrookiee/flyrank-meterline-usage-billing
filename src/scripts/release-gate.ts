@@ -31,6 +31,7 @@ import {
   requirementCoverage,
   requirementCount,
   runCommand,
+  scenarioMatrix,
   scanForSecrets,
   staleEvidenceNotes,
   statedCounts,
@@ -233,6 +234,9 @@ function main(): number {
     ),
     contract: readFileSync(join(repositoryRoot, 'docs', '09-api-contract.md'), 'utf8'),
   });
+  const journeys = scenarioMatrix({
+    strategy: readFileSync(join(repositoryRoot, 'docs', '14-testing-strategy.md'), 'utf8'),
+  });
   const figures = canonicalPlanFigures({
     migration: readFileSync(
       join(applicationDirectory, 'db', 'migrations', '0005_seed_plan_catalogue.sql'),
@@ -394,6 +398,10 @@ function main(): number {
     'The canonical plan figures': {
       passed: figures.mismatches.length === 0,
       reason: figures.mismatches.join('; '),
+    },
+    'The scenario matrix': {
+      passed: journeys.mismatches.length === 0,
+      reason: journeys.mismatches.join('; '),
     },
     'The published catalogue': {
       passed: published.mismatches.length === 0,
