@@ -37,6 +37,7 @@ import {
   staleEvidenceNotes,
   statedCounts,
   statedGateSize,
+  ticketContract,
   ticketIdentifiers,
   testsReported,
   uncheckedTasks,
@@ -256,6 +257,9 @@ function main(): number {
     document: readFileSync(join(repositoryRoot, 'docs', '12-external-integrations.md'), 'utf8'),
   });
   const tickets = incrementTickets();
+  const incrementContract = ticketContract({
+    tickets: tickets.map((ticket) => ({ increment: ticket.increment, text: ticket.text })),
+  });
   const minted = ticketIdentifiers({
     tickets: tickets.map((ticket) => ({ increment: ticket.increment, text: ticket.text })),
     strategy: readFileSync(join(repositoryRoot, 'docs', '14-testing-strategy.md'), 'utf8'),
@@ -435,6 +439,10 @@ function main(): number {
     "The tickets' identifiers": {
       passed: minted.mismatches.length === 0,
       reason: minted.mismatches.join('; '),
+    },
+    "The tickets' contract": {
+      passed: incrementContract.mismatches.length === 0,
+      reason: incrementContract.mismatches.join('; '),
     },
     'The published catalogue': {
       passed: published.mismatches.length === 0,

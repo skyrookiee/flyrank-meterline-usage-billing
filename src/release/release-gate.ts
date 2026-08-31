@@ -193,6 +193,10 @@ export const REPOSITORY_CHECKS: readonly RepositoryCheck[] = [
     command: 'read the increment tickets and the identifier inventory',
   },
   {
+    name: "The tickets' contract",
+    command: 'read the increment tickets and the increment contract',
+  },
+  {
     name: 'The published catalogue',
     command: 'read the seeded catalogue and the interface contract',
   },
@@ -2639,6 +2643,45 @@ export function ticketIdentifiers(facts: {
   }
 
   return { tickets: stated, mismatches };
+}
+
+                                                                                  
+const KINDS_NOT_COVERED = '**The kinds this increment does not cover:**';
+
+                                                                              
+export interface TicketContract {
+  readonly tickets: number;
+                                                                               
+  readonly mismatches: readonly string[];
+}
+
+   
+                                                     
+  
+                                                                                                
+                           
+  
+                                     
+                                                                                  
+   
+export function ticketContract(facts: {
+  readonly tickets: readonly { readonly increment: string; readonly text: string }[];
+}): TicketContract {
+  const mismatches: string[] = [];
+
+  for (const ticket of facts.tickets) {
+    const scenarios = (ticket.text.match(/\*\*Given\*\*/g) ?? []).length;
+
+    if (scenarios >= 6 || ticket.text.includes(KINDS_NOT_COVERED)) {
+      continue;
+    }
+
+    mismatches.push(
+      `${ticket.increment} carries ${scenarios} scenarios and does not name the kinds it does not cover.`,
+    );
+  }
+
+  return { tickets: facts.tickets.length, mismatches };
 }
 
    
