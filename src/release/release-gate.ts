@@ -2461,6 +2461,12 @@ export function scenarioMatrix(facts: { readonly strategy: string }): ScenarioMa
     }
   }
 
+  for (const identifier of named) {
+    if (!claimed.includes(identifier)) {
+      mismatches.push(`the scenario matrix names ${identifier}, which no increment claims.`);
+    }
+  }
+
   return { named: named.size, mismatches };
 }
 

@@ -56,4 +56,15 @@ describe('the scenario matrix', () => {
 
     expect(matrix.mismatches.join(' ')).toContain('UT-IDN-02');
   });
+
+  it('E2E-REL-24 reports an identifier the matrix names that no increment claims', () => {
+    const matrix = scenarioMatrix({
+      strategy: strategy([['UT-IDN-01', 'CAP-021']], ['`UT-IDN-01` … `UT-IDN-03`']),
+    });
+
+    console.log('the mismatches', matrix.mismatches);
+
+    expect(matrix.mismatches.join(' ')).toContain('UT-IDN-02');
+    expect(matrix.mismatches.join(' ')).toContain('UT-IDN-03');
+  });
 });
