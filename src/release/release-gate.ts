@@ -573,6 +573,15 @@ export function projectCounts(facts: {
     );
   }
 
+  const effort = facts.manifest.match(/^\s*effort_ideal_days:\s*([\d.]+)\s*$/m);
+  if (effort === null) {
+    mismatches.push('the manifest states no effort total.');
+  } else if (Number(effort[1]) !== days) {
+    mismatches.push(
+      `the manifest says ${effort[1]} ideal engineering days and the plan's level rows say ${days}.`,
+    );
+  }
+
   const documents: readonly { readonly name: string; readonly text: string }[] = [
     { name: 'the manifest', text: facts.manifest },
     { name: 'the readme', text: facts.readme },

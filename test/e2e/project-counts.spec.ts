@@ -81,6 +81,22 @@ describe("the project's counts", () => {
     expect(counts.mismatches.join(' ')).toContain('level rows sum to 1.5 days');
   });
 
+  it('E2E-REL-06 reports a manifest that states a different effort', () => {
+    const counts = projectCounts({
+      ledger: ledger(3),
+      plan: plan(1.5, 3, '1.5'),
+      manifest:
+        '# The delivery model: ten maturity levels, 3 increments.\ndelivery:\n  levels: 10\n  increments: 3\n  effort_ideal_days: 9.5\n',
+      readme: '3 increments, 1.5 ideal engineering days.',
+      buildlog: '10 levels, 3 increments, 1.5 ideal engineering days.',
+      validation: 'The status is: 3 increments built and verified.',
+    });
+
+    console.log('the mismatches', counts.mismatches);
+
+    expect(counts.mismatches.join(' ')).toContain('the manifest says 9.5');
+  });
+
   it('E2E-REL-06 reports a manifest that states a different count', () => {
     const counts = projectCounts({
       ledger: ledger(3),
