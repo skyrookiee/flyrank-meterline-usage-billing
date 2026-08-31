@@ -6,6 +6,7 @@ import {
   REPOSITORY_CHECKS,
   SECRET_CATEGORIES,
   deliveryHygiene,
+  contractRoutes,
   coverageSummary,
   deliveryRecords,
   deliverySequence,
@@ -190,8 +191,15 @@ function main(): number {
     catalogue,
   });
   const summary = coverageSummary({ catalogue });
+  const contract = readFileSync(join(repositoryRoot, 'docs', '09-api-contract.md'), 'utf8');
+  const routes = contractRoutes({
+    contract,
+    service: readFiles(join(applicationDirectory, 'src'), '.ts')
+      .map((file) => file.text)
+      .join('\n'),
+  });
   const surface = publicRouteSurface({
-    contract: readFileSync(join(repositoryRoot, 'docs', '09-api-contract.md'), 'utf8'),
+    contract,
     service: readFileSync(
       join(applicationDirectory, 'src', 'identity', 'public-routes.ts'),
       'utf8',
@@ -301,6 +309,10 @@ function main(): number {
     "The contract's public routes": {
       passed: surface.mismatches.length === 0,
       reason: surface.mismatches.join('; '),
+    },
+    "The contract's routes": {
+      passed: routes.mismatches.length === 0,
+      reason: routes.mismatches.join('; '),
     },
     'The delivery sequence': {
       passed: sequence.mismatches.length === 0,
