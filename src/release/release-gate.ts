@@ -157,6 +157,10 @@ export const REPOSITORY_CHECKS: readonly RepositoryCheck[] = [
     command: 'read the delivery plan and the delivery ledger',
   },
   {
+    name: "The contract's public routes",
+    command: "read the interface contract and the guard's public-route list",
+  },
+  {
     name: 'The specifications',
     command: 'read the capability specifications and the requirement catalogue',
   },
@@ -1858,6 +1862,90 @@ function planIncrements(plan: string): string[] {
   }
 
   return named;
+}
+
+                                                                         
+export interface PublicRouteSurface {
+  readonly routes: number;
+                                                                          
+  readonly mismatches: readonly string[];
+}
+
+   
+                                                                               
+  
+                                                                                       
+                                        
+  
+                                                                                         
+                                                                                       
+   
+export function publicRouteSurface(facts: {
+  readonly contract: string;
+  readonly service: string;
+  readonly health: string;
+}): PublicRouteSurface {
+  const mismatches: string[] = [];
+  const service = servicePublicRoutes(facts.service, facts.health);
+  const contract = contractPublicRoutes(facts.contract);
+
+  for (const route of service) {
+    if (!contract.includes(route)) {
+      mismatches.push(`the contract's public route table does not list ${route}.`);
+    }
+  }
+
+  for (const route of contract) {
+    if (!service.includes(route)) {
+      mismatches.push(
+        `the contract's public route table lists ${route}, which the service does not exempt.`,
+      );
+    }
+  }
+
+  return { routes: service.length, mismatches };
+}
+
+                                                                      
+function servicePublicRoutes(service: string, health: string): string[] {
+  const paths = new Map<string, string>();
+
+  for (const match of health.matchAll(/export const (\w+) = '([^']+)'/g)) {
+    paths.set(match[1] ?? '', match[2] ?? '');
+  }
+
+  const routes: string[] = [];
+
+  for (const match of service.matchAll(/method: '(\w+)',\s*\n?\s*path: '?([\w/:]+)'?,/g)) {
+    routes.push(`${match[1]} ${paths.get(match[2] ?? '') ?? match[2] ?? ''}`);
+  }
+
+  return routes;
+}
+
+                                                          
+function contractPublicRoutes(contract: string): string[] {
+  const section = sectionOf(contract, '### 1.6 The public route surface');
+  const routes: string[] = [];
+
+  for (const match of section.matchAll(/^\|\s*`(\w+)`\s*\|\s*`([^`]+)`\s*\|/gm)) {
+    routes.push(`${match[1]} ${match[2]}`);
+  }
+
+  return routes;
+}
+
+function sectionOf(document: string, heading: string): string {
+  const start = document.indexOf(heading);
+
+  if (start === -1) {
+    return '';
+  }
+
+  const rest = document.slice(start + heading.length);
+  const next = rest.search(/^#{1,3} /m);
+
+  return next === -1 ? rest : rest.slice(0, next);
 }
 
    

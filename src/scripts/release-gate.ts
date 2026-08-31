@@ -17,6 +17,7 @@ import {
   levelCounts,
   matrixCoverage,
   observedGate,
+  publicRouteSurface,
   outcomeOf,
   PLACEHOLDER_SECRET_CATEGORIES,
   projectCounts,
@@ -189,6 +190,14 @@ function main(): number {
     catalogue,
   });
   const summary = coverageSummary({ catalogue });
+  const surface = publicRouteSurface({
+    contract: readFileSync(join(repositoryRoot, 'docs', '09-api-contract.md'), 'utf8'),
+    service: readFileSync(
+      join(applicationDirectory, 'src', 'identity', 'public-routes.ts'),
+      'utf8',
+    ),
+    health: readFileSync(join(applicationDirectory, 'src', 'health', 'health-routes.ts'), 'utf8'),
+  });
   const specifications = specificationCoverage({
     catalogue,
     specifications: capabilitySpecifications(),
@@ -288,6 +297,10 @@ function main(): number {
     'The delivery records': {
       passed: records.mismatches.length === 0,
       reason: records.mismatches.join('; '),
+    },
+    "The contract's public routes": {
+      passed: surface.mismatches.length === 0,
+      reason: surface.mismatches.join('; '),
     },
     'The delivery sequence': {
       passed: sequence.mismatches.length === 0,
