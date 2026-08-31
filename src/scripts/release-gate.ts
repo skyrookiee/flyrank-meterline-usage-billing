@@ -6,6 +6,7 @@ import {
   REPOSITORY_CHECKS,
   SECRET_CATEGORIES,
   deliveryHygiene,
+  contractErrorCodes,
   contractRoutes,
   coverageSummary,
   deliveryRecords,
@@ -198,6 +199,10 @@ function main(): number {
       .map((file) => file.text)
       .join('\n'),
   });
+  const errorCodes = contractErrorCodes({
+    contract,
+    catalogue: readFileSync(join(applicationDirectory, 'src', 'errors', 'catalogue.ts'), 'utf8'),
+  });
   const surface = publicRouteSurface({
     contract,
     service: readFileSync(
@@ -313,6 +318,10 @@ function main(): number {
     "The contract's routes": {
       passed: routes.mismatches.length === 0,
       reason: routes.mismatches.join('; '),
+    },
+    "The contract's error codes": {
+      passed: errorCodes.mismatches.length === 0,
+      reason: errorCodes.mismatches.join('; '),
     },
     'The delivery sequence': {
       passed: sequence.mismatches.length === 0,

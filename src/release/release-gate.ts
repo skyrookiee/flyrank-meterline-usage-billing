@@ -165,6 +165,10 @@ export const REPOSITORY_CHECKS: readonly RepositoryCheck[] = [
     command: 'read the interface contract and the controllers',
   },
   {
+    name: "The contract's error codes",
+    command: 'read the interface contract and the error catalogue',
+  },
+  {
     name: 'The specifications',
     command: 'read the capability specifications and the requirement catalogue',
   },
@@ -2019,6 +2023,69 @@ function contractRouteMap(contract: string): string[] {
   }
 
   return routes;
+}
+
+                                                                  
+export interface ContractErrorCodes {
+  readonly codes: number;
+                                                            
+  readonly mismatches: readonly string[];
+}
+
+   
+                                                                            
+  
+                                                              
+                                                                               
+   
+export function contractErrorCodes(facts: {
+  readonly contract: string;
+  readonly catalogue: string;
+}): ContractErrorCodes {
+  const mismatches: string[] = [];
+  const answering = answeringCodes(facts.catalogue);
+  const named = contractErrorCodeNames(facts.contract);
+
+  for (const code of answering) {
+    if (!named.includes(code)) {
+      mismatches.push(
+        `the service answers with ${code} and the contract's catalogue does not name it.`,
+      );
+    }
+  }
+
+  for (const code of named) {
+    if (!answering.includes(code)) {
+      mismatches.push(
+        `the contract's catalogue names ${code} and the service does not answer with it.`,
+      );
+    }
+  }
+
+  return { codes: answering.length, mismatches };
+}
+
+                                               
+function answeringCodes(catalogue: string): string[] {
+  const codes: string[] = [];
+
+  for (const match of catalogue.matchAll(/^\s{2}([A-Z][A-Z_]{3,}):/gm)) {
+    codes.push(match[1] ?? '');
+  }
+
+  return codes;
+}
+
+                                                     
+function contractErrorCodeNames(contract: string): string[] {
+  const section = sectionOf(contract, '### 3.2 The code catalogue');
+  const codes: string[] = [];
+
+  for (const match of section.matchAll(/^\|\s*`([A-Z][A-Z_]{3,})`\s*\|/gm)) {
+    codes.push(match[1] ?? '');
+  }
+
+  return codes;
 }
 
    
