@@ -8,6 +8,7 @@ import {
   deliveryHygiene,
   contractErrorCodes,
   contractRoutes,
+  canonicalPlanFigures,
   coverageSummary,
   deliveryRecords,
   deliverySequence,
@@ -224,6 +225,19 @@ function main(): number {
       },
     ],
   });
+  const figures = canonicalPlanFigures({
+    migration: readFileSync(
+      join(applicationDirectory, 'db', 'migrations', '0005_seed_plan_catalogue.sql'),
+      'utf8',
+    ),
+    documents: [
+      {
+        name: 'the conventions document',
+        text: readFileSync(join(repositoryRoot, 'docs', '00-project-conventions.md'), 'utf8'),
+      },
+      { name: 'the readme', text: readme },
+    ],
+  });
   const image = imageNameAgreement({
     compose: readFileSync(join(applicationDirectory, 'docker-compose.yml'), 'utf8'),
     documents: [
@@ -368,6 +382,10 @@ function main(): number {
     'The image name': {
       passed: image.mismatches.length === 0,
       reason: image.mismatches.join('; '),
+    },
+    'The canonical plan figures': {
+      passed: figures.mismatches.length === 0,
+      reason: figures.mismatches.join('; '),
     },
     'The delivery sequence': {
       passed: sequence.mismatches.length === 0,
