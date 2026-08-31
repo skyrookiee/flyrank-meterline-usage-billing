@@ -12,6 +12,7 @@ import {
   coverageSummary,
   deliveryRecords,
   deliverySequence,
+  eventOutcomes,
   evidenceBlocks,
   specificationCoverage,
   evidenceCounts,
@@ -234,6 +235,25 @@ function main(): number {
     ),
     contract: readFileSync(join(repositoryRoot, 'docs', '09-api-contract.md'), 'utf8'),
   });
+  const recordedOutcomes = eventOutcomes({
+    code: [
+      {
+        name: 'the provider event receipt',
+        text: readFileSync(
+          join(applicationDirectory, 'src', 'payments', 'provider-event-receipt.ts'),
+          'utf8',
+        ),
+      },
+      {
+        name: 'the provider event action',
+        text: readFileSync(
+          join(applicationDirectory, 'src', 'payments', 'provider-event-action.ts'),
+          'utf8',
+        ),
+      },
+    ],
+    document: readFileSync(join(repositoryRoot, 'docs', '12-external-integrations.md'), 'utf8'),
+  });
   const journeys = scenarioMatrix({
     strategy: readFileSync(join(repositoryRoot, 'docs', '14-testing-strategy.md'), 'utf8'),
   });
@@ -402,6 +422,10 @@ function main(): number {
     'The scenario matrix': {
       passed: journeys.mismatches.length === 0,
       reason: journeys.mismatches.join('; '),
+    },
+    "The recorded event's outcomes": {
+      passed: recordedOutcomes.mismatches.length === 0,
+      reason: recordedOutcomes.mismatches.join('; '),
     },
     'The published catalogue': {
       passed: published.mismatches.length === 0,
