@@ -181,6 +181,10 @@ export const REPOSITORY_CHECKS: readonly RepositoryCheck[] = [
     command: 'read the seeded catalogue and the documents that state the figures',
   },
   {
+    name: 'The published catalogue',
+    command: 'read the seeded catalogue and the interface contract',
+  },
+  {
     name: 'The specifications',
     command: 'read the capability specifications and the requirement catalogue',
   },
@@ -2332,6 +2336,98 @@ function documentPlanFigures(document: string, code: string): Partial<PlanFigure
     outputPrice: numbers[6] ?? 0,
     version: cells[7] ?? '',
   };
+}
+
+                                                                                 
+export interface PublishedPlanCatalogue {
+  readonly plans: number;
+                                                                        
+  readonly mismatches: readonly string[];
+}
+
+   
+                                                                                     
+  
+                                                                                       
+                                                                       
+   
+export function publishedPlanCatalogue(facts: {
+  readonly migration: string;
+  readonly contract: string;
+}): PublishedPlanCatalogue {
+  const mismatches: string[] = [];
+  const seeded = seededPlanFigures(facts.migration);
+  const published = contractPlanCatalogue(facts.contract);
+
+  for (const plan of seeded) {
+    const stated = published.get(plan.code);
+
+    if (stated === undefined) {
+      mismatches.push(`the contract publishes no ${plan.code} plan.`);
+      continue;
+    }
+
+    for (const [label, expected] of Object.entries(plan)) {
+      if (label === 'code' || label === 'version') {
+        continue;
+      }
+
+      const value = stated[label];
+
+      if (value !== undefined && value !== expected) {
+        mismatches.push(
+          `the contract publishes ${label} ${value} for the ${plan.code} plan and the catalogue holds ${expected}.`,
+        );
+      }
+    }
+  }
+
+  for (const code of published.keys()) {
+    if (!seeded.some((plan) => plan.code === code)) {
+      mismatches.push(`the contract publishes a ${code} plan that the catalogue does not hold.`);
+    }
+  }
+
+  return { plans: seeded.length, mismatches };
+}
+
+                                                                                           
+function contractPlanCatalogue(contract: string): Map<string, Record<string, number | string>> {
+  const published = new Map<string, Record<string, number | string>>();
+  const block = [...contract.matchAll(/```json\s*([\s\S]*?)```/g)].find((found) =>
+    (found[1] ?? '').includes('"plans"'),
+  );
+
+  if (block === undefined) {
+    return published;
+  }
+
+  let answer: unknown;
+
+  try {
+    answer = JSON.parse(block[1] ?? '');
+  } catch {
+    return published;
+  }
+
+  const plans = (answer as { plans?: Record<string, number | string>[] }).plans ?? [];
+
+  for (const plan of plans) {
+    const pricing = (plan['pricing'] ?? {}) as Record<string, number | string>;
+
+    published.set(String(plan['code'] ?? ''), {
+      calls: Number(plan['monthlyApiCallLimit'] ?? 0),
+      tokens: Number(plan['monthlyAiTokenLimit'] ?? 0),
+      budget: Number(plan['monthlyCostBudgetNano'] ?? 0),
+      callPrice: Number(pricing['apiCallNano'] ?? 0),
+      inputPrice: Number(pricing['freshInputTokenNano'] ?? 0),
+      cachedPrice: Number(pricing['cachedInputTokenNano'] ?? 0),
+      outputPrice: Number(pricing['outputTokenNano'] ?? 0),
+      version: String(pricing['version'] ?? ''),
+    });
+  }
+
+  return published;
 }
 
    

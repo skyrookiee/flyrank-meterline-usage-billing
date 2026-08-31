@@ -25,6 +25,7 @@ import {
   outcomeOf,
   PLACEHOLDER_SECRET_CATEGORIES,
   projectCounts,
+  publishedPlanCatalogue,
   publishedPortAgreement,
   readFiles,
   requirementCoverage,
@@ -225,6 +226,13 @@ function main(): number {
       },
     ],
   });
+  const published = publishedPlanCatalogue({
+    migration: readFileSync(
+      join(applicationDirectory, 'db', 'migrations', '0005_seed_plan_catalogue.sql'),
+      'utf8',
+    ),
+    contract: readFileSync(join(repositoryRoot, 'docs', '09-api-contract.md'), 'utf8'),
+  });
   const figures = canonicalPlanFigures({
     migration: readFileSync(
       join(applicationDirectory, 'db', 'migrations', '0005_seed_plan_catalogue.sql'),
@@ -386,6 +394,10 @@ function main(): number {
     'The canonical plan figures': {
       passed: figures.mismatches.length === 0,
       reason: figures.mismatches.join('; '),
+    },
+    'The published catalogue': {
+      passed: published.mismatches.length === 0,
+      reason: published.mismatches.join('; '),
     },
     'The delivery sequence': {
       passed: sequence.mismatches.length === 0,
