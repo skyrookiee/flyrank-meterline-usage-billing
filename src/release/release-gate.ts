@@ -229,6 +229,10 @@ export const REPOSITORY_CHECKS: readonly RepositoryCheck[] = [
     command: 'read the sprint documents and their exit conditions',
   },
   {
+    name: 'The documented commands',
+    command: "read the documents and the application's package manifest",
+  },
+  {
     name: 'The published catalogue',
     command: 'read the seeded catalogue and the interface contract',
   },
@@ -3274,6 +3278,57 @@ export function exitConditions(facts: {
   }
 
   return { documents: facts.documents.length, mismatches };
+}
+
+                                                                          
+export interface DocumentedCommands {
+  readonly commands: number;
+                                                            
+  readonly mismatches: readonly string[];
+}
+
+                                                                                
+const NPM_COMMANDS = ['ci', 'install', 'audit', 'publish', 'link', 'run', 'test'];
+
+   
+                                                                                  
+  
+                                                                                               
+  
+                                                                                 
+                                                                                   
+   
+export function documentedCommands(facts: {
+  readonly documents: readonly { readonly name: string; readonly text: string }[];
+  readonly scripts: readonly string[];
+}): DocumentedCommands {
+  const mismatches: string[] = [];
+  const known = new Set(facts.scripts);
+  const seen = new Set<string>();
+
+  for (const document of facts.documents) {
+    for (const line of document.text.split(/\r?\n/)) {
+                                                                                      
+      if (line.trimStart().startsWith('>')) {
+        continue;
+      }
+
+      for (const match of line.matchAll(/npm run ([\w:.-]+)/g)) {
+        const command = match[1] ?? '';
+
+        if (known.has(command) || NPM_COMMANDS.includes(command)) {
+          continue;
+        }
+
+        seen.add(command);
+        mismatches.push(
+          `${document.name} names \`npm run ${command}\`, which the application does not have.`,
+        );
+      }
+    }
+  }
+
+  return { commands: seen.size, mismatches };
 }
 
    

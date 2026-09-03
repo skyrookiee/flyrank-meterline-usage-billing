@@ -46,6 +46,7 @@ import {
   incrementEstimates,
   dependencyNames,
   exitConditions,
+  documentedCommands,
   ticketIdentifiers,
   testsReported,
   uncheckedTasks,
@@ -328,6 +329,13 @@ function main(): number {
     tickets: tickets.map((ticket) => ({ increment: ticket.increment, text: ticket.text })),
   });
   const sequence = deliverySequence({ plan, ledger });
+  const commands = documentedCommands({
+    documents: readFiles(repositoryRoot, '.md').map((file) => ({
+      name: file.path.split(/[\\/]/).pop() ?? file.path,
+      text: file.text,
+    })),
+    scripts: packageScripts(),
+  });
   const exits = exitConditions({
     documents: readFiles(join(repositoryRoot, 'docs', 'sprints'), '.md').map((file) => ({
       name: file.path.split(/[\\/]/).pop() ?? file.path,
@@ -522,6 +530,10 @@ function main(): number {
     'The exit conditions': {
       passed: exits.mismatches.length === 0,
       reason: exits.mismatches.join('; '),
+    },
+    'The documented commands': {
+      passed: commands.mismatches.length === 0,
+      reason: commands.mismatches.join('; '),
     },
     'The delivery sequence': {
       passed: sequence.mismatches.length === 0,
@@ -770,6 +782,15 @@ function commitSubjects(): string[] {
   const run = runCommand('git log --format=%s', applicationDirectory);
 
   return run.output.split(/\r?\n/).filter((line) => line.trim().length > 0);
+}
+
+                                                           
+function packageScripts(): string[] {
+  const manifest = JSON.parse(readFileSync(join(applicationDirectory, 'package.json'), 'utf8')) as {
+    scripts?: Record<string, string>;
+  };
+
+  return Object.keys(manifest.scripts ?? {});
 }
 
 process.exitCode = main();
