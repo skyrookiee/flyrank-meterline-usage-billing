@@ -43,6 +43,7 @@ import {
   commitContract,
   sprintDocuments,
   ticketCommitMessages,
+  incrementEstimates,
   ticketIdentifiers,
   testsReported,
   uncheckedTasks,
@@ -325,6 +326,14 @@ function main(): number {
     tickets: tickets.map((ticket) => ({ increment: ticket.increment, text: ticket.text })),
   });
   const sequence = deliverySequence({ plan, ledger });
+  const estimates = incrementEstimates({
+    tickets: tickets.map((ticket) => ({ increment: ticket.increment, text: ticket.text })),
+    plan,
+    documents: readFiles(join(repositoryRoot, 'docs', 'sprints'), '.md').map((file) => ({
+      name: file.path.split(/[\\/]/).pop() ?? file.path,
+      text: file.text,
+    })),
+  });
   const statedMessages = ticketCommitMessages({
     tickets: tickets.map((ticket) => ({ increment: ticket.increment, text: ticket.text })),
   });
@@ -489,6 +498,10 @@ function main(): number {
     "The tickets' commit messages": {
       passed: statedMessages.mismatches.length === 0,
       reason: statedMessages.mismatches.join('; '),
+    },
+    'The estimates': {
+      passed: estimates.mismatches.length === 0,
+      reason: estimates.mismatches.join('; '),
     },
     'The delivery sequence': {
       passed: sequence.mismatches.length === 0,
