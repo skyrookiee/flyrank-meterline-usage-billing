@@ -225,6 +225,10 @@ export const REPOSITORY_CHECKS: readonly RepositoryCheck[] = [
     command: 'read the increment tickets and the delivery plan',
   },
   {
+    name: 'The exit conditions',
+    command: 'read the sprint documents and their exit conditions',
+  },
+  {
     name: 'The published catalogue',
     command: 'read the seeded catalogue and the interface contract',
   },
@@ -3229,6 +3233,47 @@ function planOrder(plan: string): string[] {
   }
 
   return order;
+}
+
+                                                                  
+export interface ExitConditions {
+  readonly documents: number;
+                                                                     
+  readonly mismatches: readonly string[];
+}
+
+   
+                                                                                    
+  
+                                                                                             
+  
+                                    
+                                                                       
+   
+export function exitConditions(facts: {
+  readonly documents: readonly { readonly name: string; readonly text: string }[];
+}): ExitConditions {
+  const mismatches: string[] = [];
+
+  for (const document of facts.documents) {
+    const heading = document.text.search(/^#{2,3} .*Exit conditions.*$/m);
+
+    if (heading === -1) {
+      mismatches.push(`${document.name} states no exit condition.`);
+      continue;
+    }
+
+    const rest = document.text.slice(heading);
+    const end = rest.slice(1).search(/^#{2,3} /m);
+    const section = end === -1 ? rest : rest.slice(0, end + 1);
+    const commands = section.match(/`npm run [^`]+`/g) ?? [];
+
+    if (commands.length === 0) {
+      mismatches.push(`${document.name} states an exit condition that names no command.`);
+    }
+  }
+
+  return { documents: facts.documents.length, mismatches };
 }
 
    
