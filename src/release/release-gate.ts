@@ -241,6 +241,10 @@ export const REPOSITORY_CHECKS: readonly RepositoryCheck[] = [
     command: 'read the evidence file and the identifier inventory',
   },
   {
+    name: "The sprint documents' counts",
+    command: 'read the sprint documents, the increment tickets and the identifier inventory',
+  },
+  {
     name: 'The published catalogue',
     command: 'read the seeded catalogue and the interface contract',
   },
@@ -3490,6 +3494,206 @@ export function evidenceIdentifiers(facts: {
   }
 
   return { blocks: count, mismatches };
+}
+
+                                                                                       
+export interface SprintCounts {
+  readonly documents: number;
+                                                                               
+  readonly mismatches: readonly string[];
+}
+
+const NUMBER_WORDS: Record<string, number> = {
+  one: 1,
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  six: 6,
+  seven: 7,
+  eight: 8,
+  nine: 9,
+  ten: 10,
+  eleven: 11,
+  twelve: 12,
+  thirteen: 13,
+  fourteen: 14,
+  fifteen: 15,
+  sixteen: 16,
+  seventeen: 17,
+  eighteen: 18,
+  nineteen: 19,
+  twenty: 20,
+  'twenty-one': 21,
+  'twenty-two': 22,
+  'twenty-three': 23,
+  'twenty-four': 24,
+  'twenty-five': 25,
+  'twenty-six': 26,
+  'twenty-seven': 27,
+  'twenty-eight': 28,
+  'twenty-nine': 29,
+  thirty: 30,
+  'thirty-one': 31,
+  'thirty-two': 32,
+  'thirty-three': 33,
+  'thirty-four': 34,
+  'thirty-five': 35,
+  'thirty-six': 36,
+  'thirty-seven': 37,
+  'thirty-eight': 38,
+  'thirty-nine': 39,
+  forty: 40,
+  'forty-one': 41,
+  'forty-two': 42,
+  'forty-three': 43,
+  'forty-four': 44,
+  'forty-five': 45,
+  'forty-six': 46,
+  'forty-seven': 47,
+  'forty-eight': 48,
+  'forty-nine': 49,
+  fifty: 50,
+  'fifty-one': 51,
+  'fifty-two': 52,
+  'fifty-three': 53,
+  'fifty-four': 54,
+  'fifty-five': 55,
+  'fifty-six': 56,
+  'fifty-seven': 57,
+};
+
+   
+                                                                                             
+  
+                                                                                                
+                                     
+  
+                                                                                        
+                                                                                                 
+   
+export function sprintCounts(facts: {
+  readonly documents: readonly { readonly name: string; readonly text: string }[];
+  readonly tickets: readonly { readonly increment: string; readonly text: string }[];
+  readonly strategy: string;
+  readonly ledger?: string;
+}): SprintCounts {
+  const mismatches: string[] = [];
+  const owned = new Map<string, string[]>();
+
+  for (const match of facts.strategy.matchAll(
+    /^\|\s*`((?:UT|IT|E2E)-[A-Z]{3}-\d{2})`\s*\|\s*(CAP-\d{3})\s*\|/gm,
+  )) {
+    owned.set(match[2] ?? '', [...(owned.get(match[2] ?? '') ?? []), match[1] ?? '']);
+  }
+
+  const levels = new Map<string, number>();
+
+  for (const ticket of facts.tickets) {
+    const level = /^- \*\*(?:Maturity level|Sprint):\*\* (\d+)/m.exec(ticket.text);
+
+    if (level !== null) {
+      levels.set(ticket.increment, Number(level[1]));
+    }
+  }
+
+  for (const document of facts.documents) {
+    const sprint = /^# (?:\d{2} \u00b7 )?Sprint (\d+)/m.exec(document.text);
+
+    if (sprint === null) {
+      continue;
+    }
+
+    const minted = new Set<string>();
+
+    for (const [increment, level] of levels) {
+      if (level === Number(sprint[1])) {
+        for (const identifier of owned.get(increment) ?? []) {
+          minted.add(identifier);
+        }
+      }
+    }
+
+    for (const match of document.text.matchAll(/(\d+|[a-z-]+) test identifiers/g)) {
+      const word = match[1] ?? '';
+      const stated = /^\d+$/.test(word) ? Number(word) : NUMBER_WORDS[word];
+
+      if (stated === undefined) {
+        continue;
+      }
+
+      if (stated !== minted.size) {
+        mismatches.push(
+          `${document.name} states ${stated} test identifiers and its increments mint ${minted.size}.`,
+        );
+      }
+    }
+
+    if (facts.ledger !== undefined) {
+      const held = facts.ledger
+        .split(/\r?\n/)
+        .filter((line) => line.startsWith('| CAP-'))
+        .filter((line) => {
+          const match = /^\|\s*CAP-\d{3}\s*\|[^|]*\|\s*(\d+)\s*\|/.exec(line);
+          return match !== null && Number(match[1]) === Number(sprint[1]);
+        }).length;
+
+      for (const match of document.text.matchAll(
+        /(?:one of the|order of the|every one of the|the) (\d+|[a-z-]+) increments(?: each carry| in this sprint| touch)/g,
+      )) {
+        const word = match[1] ?? '';
+        const stated = /^\d+$/.test(word) ? Number(word) : NUMBER_WORDS[word];
+
+        if (stated === undefined) {
+          continue;
+        }
+
+        if (stated !== held) {
+          mismatches.push(
+            `${document.name} states ${stated} increments and the ledger holds ${held} at level ${sprint[1]}.`,
+          );
+        }
+      }
+    }
+
+    const total = document.text.match(/^\|\s*\|\s*\*\*Total\*\*\s*\|.*$/m);
+
+    if (total !== null) {
+      const cells = (total[0] ?? '')
+        .split('|')
+        .map((cell) => cell.trim())
+        .filter((cell) => cell.length > 0);
+      const cell = cells[cells.length - 1] ?? '';
+      const named = expandIdentifiers(cell);
+
+      if (named.size > 0) {
+        for (const identifier of named) {
+          if (!minted.has(identifier)) {
+            mismatches.push(
+              `${document.name} names ${identifier}, which its increments do not mint.`,
+            );
+          }
+        }
+
+        for (const identifier of minted) {
+          if (!named.has(identifier)) {
+            mismatches.push(`${document.name} names no ${identifier}, which its increments mint.`);
+          }
+        }
+      } else {
+        const numbers = [...cell.matchAll(/\b(\d+)\b/g)].map((match) => Number(match[1]));
+        const stated = numbers.reduce((total, number) => total + number, 0);
+
+        if (stated !== minted.size) {
+          mismatches.push(
+            `${document.name} states ${stated} test identifiers in its total and its increments mint ${minted.size}.`,
+          );
+        }
+      }
+    }
+  }
+
+  return { documents: facts.documents.length, mismatches };
 }
 
    

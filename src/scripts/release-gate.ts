@@ -49,6 +49,7 @@ import {
   documentedCommands,
   sprintIdentifiers,
   evidenceIdentifiers,
+  sprintCounts,
   ticketIdentifiers,
   testsReported,
   uncheckedTasks,
@@ -331,6 +332,15 @@ function main(): number {
     tickets: tickets.map((ticket) => ({ increment: ticket.increment, text: ticket.text })),
   });
   const sequence = deliverySequence({ plan, ledger });
+  const sprintTotals = sprintCounts({
+    documents: readFiles(join(repositoryRoot, 'docs', 'sprints'), '.md').map((file) => ({
+      name: file.path.split(/[\\/]/).pop() ?? file.path,
+      text: file.text,
+    })),
+    tickets: tickets.map((ticket) => ({ increment: ticket.increment, text: ticket.text })),
+    strategy,
+    ledger,
+  });
   const evidenceNames = evidenceIdentifiers({
     evidence: readFileSync(join(repositoryRoot, 'EVIDENCE.md'), 'utf8'),
     strategy,
@@ -555,6 +565,10 @@ function main(): number {
     "The evidence file's identifiers": {
       passed: evidenceNames.mismatches.length === 0,
       reason: evidenceNames.mismatches.join('; '),
+    },
+    "The sprint documents' counts": {
+      passed: sprintTotals.mismatches.length === 0,
+      reason: sprintTotals.mismatches.join('; '),
     },
     'The delivery sequence': {
       passed: sequence.mismatches.length === 0,
