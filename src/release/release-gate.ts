@@ -1539,14 +1539,23 @@ export interface CoverageSummary {
    
 export function coverageSummary(facts: { readonly catalogue: string }): CoverageSummary {
   const mismatches: string[] = [];
-  const matrix = new Map<string, { requirements: number; identifiers: number }>();
+  const matrix = new Map<
+    string,
+    { requirements: number; identifiers: number; increments: Set<string> }
+  >();
 
   for (const row of matrixRows(facts.catalogue)) {
-    const capability = row.capability;
-    const held = matrix.get(capability) ?? { requirements: 0, identifiers: 0 };
+    const held = matrix.get(row.capability) ?? {
+      requirements: 0,
+      identifiers: 0,
+      increments: new Set<string>(),
+    };
     held.requirements += 1;
     held.identifiers += row.identifiers.length;
-    matrix.set(capability, held);
+    for (const increment of row.increments) {
+      held.increments.add(increment);
+    }
+    matrix.set(row.capability, held);
   }
 
   const summary = summaryRows(facts.catalogue);
@@ -1570,6 +1579,16 @@ export function coverageSummary(facts: { readonly catalogue: string }): Coverage
         `the coverage summary says ${capability} names ${stated.identifiers} identifiers and the matrix names ${counts.identifiers}.`,
       );
     }
+
+    if (stated.increments === undefined) {
+      mismatches.push(
+        `the coverage summary states no increment count for ${capability}, and the matrix names ${counts.increments.size}.`,
+      );
+    } else if (stated.increments !== counts.increments.size) {
+      mismatches.push(
+        `the coverage summary says ${capability} is delivered by ${stated.increments} increments and the matrix names ${counts.increments.size}.`,
+      );
+    }
   }
 
   for (const capability of summary.keys()) {
@@ -1588,6 +1607,8 @@ interface SummaryRow {
   readonly capability: string;
   readonly requirements: number;
   readonly identifiers: number;
+                                                                          
+  readonly increments?: number;
 }
 
                                                     
@@ -1629,7 +1650,14 @@ function summaryRows(catalogue: string): Map<string, SummaryRow> {
       continue;
     }
 
-    rows.set(capability, { capability, requirements, identifiers });
+    const increments = /\((\d+)\)/.exec(cells[3] ?? '');
+
+    const row: SummaryRow =
+      increments === null
+        ? { capability, requirements, identifiers }
+        : { capability, requirements, identifiers, increments: Number(increments[1]) };
+
+    rows.set(capability, row);
   }
 
   return rows;
