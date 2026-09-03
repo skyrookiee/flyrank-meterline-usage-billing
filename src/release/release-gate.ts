@@ -197,6 +197,10 @@ export const REPOSITORY_CHECKS: readonly RepositoryCheck[] = [
     command: 'read the increment tickets and the increment contract',
   },
   {
+    name: 'The commit messages',
+    command: "read the application's commit messages",
+  },
+  {
     name: "The tickets' sections",
     command: 'read the increment tickets and the increment contract',
   },
@@ -2845,6 +2849,64 @@ export function ticketSections(facts: {
   }
 
   return { tickets: facts.tickets.length, mismatches };
+}
+
+                                                                  
+export interface CommitContract {
+  readonly types: readonly string[];
+  readonly messages: number;
+                                                                       
+  readonly mismatches: readonly string[];
+}
+
+   
+                                                                  
+  
+                                                                                               
+                                                     
+  
+                                   
+                                                                                 
+   
+export function commitContract(facts: { readonly subjects: readonly string[] }): CommitContract {
+  const types = [
+    'feat',
+    'fix',
+    'test',
+    'chore',
+    'docs',
+    'refactor',
+    'build',
+    'ci',
+    'perf',
+    'style',
+  ];
+  const mismatches: string[] = [];
+
+  for (const subject of facts.subjects) {
+    const form = /^(\w+)\((CAP-\d{3})\): (.+)$/.exec(subject);
+
+    if (form === null) {
+      mismatches.push(`the message "${subject}" does not carry the contract's form.`);
+      continue;
+    }
+
+    const type = form[1] ?? '';
+
+    if (!types.includes(type)) {
+      mismatches.push(
+        `the message "${subject}" carries the type ${type}, which the contract does not list.`,
+      );
+    }
+
+    const named = subject.match(/CAP-\d{3}/g) ?? [];
+
+    if (named.length > 1) {
+      mismatches.push(`the message "${subject}" names ${named.length} increments.`);
+    }
+  }
+
+  return { types, messages: facts.subjects.length, mismatches };
 }
 
    
