@@ -197,6 +197,10 @@ export const REPOSITORY_CHECKS: readonly RepositoryCheck[] = [
     command: 'read the increment tickets and the increment contract',
   },
   {
+    name: "The increments' order",
+    command: 'read the increment tickets and their levels',
+  },
+  {
     name: 'The published catalogue',
     command: 'read the seeded catalogue and the interface contract',
   },
@@ -2710,6 +2714,90 @@ export function ticketContract(facts: {
   }
 
   return { tickets: facts.tickets.length, mismatches };
+}
+
+                                                                                                 
+export interface MaturityOrder {
+  readonly increments: number;
+                                                           
+  readonly mismatches: readonly string[];
+}
+
+   
+                                                                                    
+  
+                                                                                               
+                                               
+  
+                                     
+                                                                             
+   
+export function maturityOrder(facts: {
+  readonly tickets: readonly { readonly increment: string; readonly text: string }[];
+}): MaturityOrder {
+  const levels = new Map<string, number>();
+  const dependencies = new Map<string, string[]>();
+
+  for (const ticket of facts.tickets) {
+    const level = /^- \*\*(?:Maturity level|Sprint):\*\* (\d+)/m.exec(ticket.text);
+    const depends = /^- \*\*Depends on:\*\* (.+)$/m.exec(ticket.text);
+
+    if (level !== null) {
+      levels.set(ticket.increment, Number(level[1]));
+    }
+
+    dependencies.set(ticket.increment, (depends?.[1] ?? '').match(/CAP-\d{3}/g) ?? []);
+  }
+
+  const reached = new Map<string, number>();
+
+  const deepest = (increment: string, seen: Set<string>): number => {
+    const known = reached.get(increment);
+
+    if (known !== undefined) {
+      return known;
+    }
+
+    if (seen.has(increment)) {
+      return levels.get(increment) ?? 0;
+    }
+
+    seen.add(increment);
+
+    let deepestLevel = levels.get(increment) ?? 0;
+
+    for (const dependency of dependencies.get(increment) ?? []) {
+      if (!levels.has(dependency)) {
+        continue;
+      }
+
+      deepestLevel = Math.max(deepestLevel, deepest(dependency, seen));
+    }
+
+    reached.set(increment, deepestLevel);
+
+    return deepestLevel;
+  };
+
+  const mismatches: string[] = [];
+
+  for (const ticket of facts.tickets) {
+    const level = levels.get(ticket.increment);
+
+    if (level === undefined) {
+      continue;
+    }
+
+    const reachedLevel = deepest(ticket.increment, new Set<string>());
+
+    if (reachedLevel > level) {
+      mismatches.push(
+        `${ticket.increment} is at level ${level} and reaches level ${reachedLevel} through its dependencies.`,
+      );
+    }
+  }
+
+  return { increments: facts.tickets.length, mismatches };
 }
 
    

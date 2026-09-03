@@ -38,6 +38,7 @@ import {
   statedCounts,
   statedGateSize,
   ticketContract,
+  maturityOrder,
   ticketIdentifiers,
   testsReported,
   uncheckedTasks,
@@ -320,6 +321,9 @@ function main(): number {
     tickets: tickets.map((ticket) => ({ increment: ticket.increment, text: ticket.text })),
   });
   const sequence = deliverySequence({ plan, ledger });
+  const order = maturityOrder({
+    tickets: tickets.map((ticket) => ({ increment: ticket.increment, text: ticket.text })),
+  });
   const gateSizeMismatches = statedGateSize({
     documents: [
       { name: 'the readme', text: readme },
@@ -447,6 +451,10 @@ function main(): number {
     'The published catalogue': {
       passed: published.mismatches.length === 0,
       reason: published.mismatches.join('; '),
+    },
+    "The increments' order": {
+      passed: order.mismatches.length === 0,
+      reason: order.mismatches.join('; '),
     },
     'The delivery sequence': {
       passed: sequence.mismatches.length === 0,
