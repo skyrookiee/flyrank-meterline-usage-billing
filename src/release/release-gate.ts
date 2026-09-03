@@ -237,6 +237,10 @@ export const REPOSITORY_CHECKS: readonly RepositoryCheck[] = [
     command: 'read the sprint documents and the identifier inventory',
   },
   {
+    name: "The evidence file's identifiers",
+    command: 'read the evidence file and the identifier inventory',
+  },
+  {
     name: 'The published catalogue',
     command: 'read the seeded catalogue and the interface contract',
   },
@@ -3432,6 +3436,60 @@ function expandIdentifiers(cell: string): Set<string> {
   }
 
   return names;
+}
+
+                                                                    
+export interface EvidenceIdentifiers {
+  readonly blocks: number;
+                                                                      
+  readonly mismatches: readonly string[];
+}
+
+   
+                                                                                                 
+  
+                                                                                        
+  
+                                                                      
+                                                                                               
+   
+export function evidenceIdentifiers(facts: {
+  readonly evidence: string;
+  readonly strategy: string;
+}): EvidenceIdentifiers {
+  const mismatches: string[] = [];
+  const held = new Set<string>();
+
+  for (const match of facts.strategy.matchAll(
+    /^\|\s*`((?:UT|IT|E2E)-[A-Z]{3}-\d{2})`\s*\|\s*CAP-\d{3}\s*\|/gm,
+  )) {
+    held.add(match[1] ?? '');
+  }
+
+  const blocks = facts.evidence.split(/^### /m).slice(1);
+  let count = 0;
+
+  for (const block of blocks) {
+    const requirement = /^(REQ-[A-Z]+-\d{3})/.exec(block);
+
+    if (requirement === null) {
+      continue;
+    }
+
+    count += 1;
+
+    for (const match of block.matchAll(/\b((?:UT|IT|E2E)-[A-Z]{3}-\d{2})\b/g)) {
+      const identifier = match[1] ?? '';
+
+      if (!held.has(identifier)) {
+        mismatches.push(
+          `the block for ${requirement[1]} names ${identifier}, which the suite does not hold.`,
+        );
+      }
+    }
+  }
+
+  return { blocks: count, mismatches };
 }
 
    
