@@ -201,6 +201,10 @@ export const REPOSITORY_CHECKS: readonly RepositoryCheck[] = [
     command: "read the application's commit messages",
   },
   {
+    name: 'The sprint documents',
+    command: 'read the sprint documents and the delivery ledger',
+  },
+  {
     name: "The tickets' sections",
     command: 'read the increment tickets and the increment contract',
   },
@@ -2907,6 +2911,99 @@ export function commitContract(facts: { readonly subjects: readonly string[] }):
   }
 
   return { types, messages: facts.subjects.length, mismatches };
+}
+
+                                                              
+export interface SprintDocuments {
+  readonly documents: number;
+                                                              
+  readonly mismatches: readonly string[];
+}
+
+   
+                                                           
+  
+                                                                                               
+                                                     
+  
+                                                            
+                                                                                
+   
+export function sprintDocuments(facts: {
+  readonly documents: readonly { readonly name: string; readonly text: string }[];
+  readonly ledger: string;
+}): SprintDocuments {
+  const mismatches: string[] = [];
+  const held = new Map<number, string[]>();
+
+  for (const line of facts.ledger.split(/\r?\n/)) {
+    const match = /^\|\s*(CAP-\d{3})\s*\|[^|]*\|\s*(\d+)\s*\|/.exec(line);
+
+    if (match !== null) {
+      const level = Number(match[2]);
+      held.set(level, [...(held.get(level) ?? []), match[1] ?? '']);
+    }
+  }
+
+  for (const document of facts.documents) {
+    const level = /^# (?:\d{2} \u00b7 )?Sprint (\d+)/m.exec(document.text);
+
+    if (level === null) {
+      continue;
+    }
+
+    const number = Number(level[1]);
+    const increments: string[] = [];
+    let effort = 0;
+
+    for (const line of document.text.split(/\r?\n/)) {
+      const row = /^\|\s*(CAP-\d{3})\s*\|[^|]*\|\s*([\d.]+)\s*\|/.exec(line);
+
+      if (row !== null) {
+        increments.push(row[1] ?? '');
+        effort += Number(row[2]);
+        continue;
+      }
+
+      const total = /\|\s*\|\s*\*\*Total\*\*\s*\|\s*\*\*([\d.]+)\*\*/.exec(line);
+
+      if (total !== null) {
+        const stated = Number(total[1]);
+
+        if (Math.abs(stated - effort) > 0.01) {
+          mismatches.push(
+            `${document.name} states a total of ${stated} and its own increments come to ${round(effort)}.`,
+          );
+        }
+      }
+    }
+
+    const recorded = (held.get(number) ?? []).sort();
+    const named = [...increments].sort();
+
+    for (const increment of named) {
+      if (!recorded.includes(increment)) {
+        mismatches.push(
+          `${document.name} names ${increment}, which the ledger does not hold at level ${number}.`,
+        );
+      }
+    }
+
+    for (const increment of recorded) {
+      if (!named.includes(increment)) {
+        mismatches.push(
+          `${document.name} names no ${increment}, which the ledger holds at level ${number}.`,
+        );
+      }
+    }
+  }
+
+  return { documents: facts.documents.length, mismatches };
+}
+
+                                                                                               
+function round(value: number): number {
+  return Math.round(value * 10) / 10;
 }
 
    

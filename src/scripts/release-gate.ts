@@ -41,6 +41,7 @@ import {
   maturityOrder,
   ticketSections,
   commitContract,
+  sprintDocuments,
   ticketIdentifiers,
   testsReported,
   uncheckedTasks,
@@ -323,6 +324,13 @@ function main(): number {
     tickets: tickets.map((ticket) => ({ increment: ticket.increment, text: ticket.text })),
   });
   const sequence = deliverySequence({ plan, ledger });
+  const sprints = sprintDocuments({
+    documents: readFiles(join(repositoryRoot, 'docs', 'sprints'), '.md').map((file) => ({
+      name: file.path.split(/[\\/]/).pop() ?? file.path,
+      text: file.text,
+    })),
+    ledger,
+  });
   const messages = commitContract({ subjects: commitSubjects() });
   const sections = ticketSections({
     tickets: tickets.map((ticket) => ({ increment: ticket.increment, text: ticket.text })),
@@ -469,6 +477,10 @@ function main(): number {
     'The commit messages': {
       passed: messages.mismatches.length === 0,
       reason: messages.mismatches.join('; '),
+    },
+    'The sprint documents': {
+      passed: sprints.mismatches.length === 0,
+      reason: sprints.mismatches.join('; '),
     },
     'The delivery sequence': {
       passed: sequence.mismatches.length === 0,
