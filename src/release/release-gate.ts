@@ -205,6 +205,10 @@ export const REPOSITORY_CHECKS: readonly RepositoryCheck[] = [
     command: 'read the sprint documents and the delivery ledger',
   },
   {
+    name: "The tickets' commit messages",
+    command: 'read the increment tickets and their commit messages',
+  },
+  {
     name: "The tickets' sections",
     command: 'read the increment tickets and the increment contract',
   },
@@ -3004,6 +3008,55 @@ export function sprintDocuments(facts: {
                                                                                                
 function round(value: number): number {
   return Math.round(value * 10) / 10;
+}
+
+                                                                                 
+export interface TicketCommitMessages {
+  readonly tickets: number;
+                                                                  
+  readonly mismatches: readonly string[];
+}
+
+   
+                                                                                  
+  
+                                                                                            
+             
+  
+                                     
+                                                                                
+   
+export function ticketCommitMessages(facts: {
+  readonly tickets: readonly { readonly increment: string; readonly text: string }[];
+}): TicketCommitMessages {
+  const mismatches: string[] = [];
+
+  for (const ticket of facts.tickets) {
+    const block = /```text\r?\n(.*?)\r?\n```/s.exec(ticket.text);
+
+    if (block === null) {
+      mismatches.push(`${ticket.increment} states no commit message.`);
+      continue;
+    }
+
+    const first = (block[1] ?? '').split(/\r?\n/)[0] ?? '';
+    const form = /^(\w+)\((CAP-\d{3})\): (.+)$/.exec(first);
+
+    if (form === null) {
+      mismatches.push(
+        `${ticket.increment} states the message "${first}", which does not carry the contract's form.`,
+      );
+      continue;
+    }
+
+    if (form[2] !== ticket.increment) {
+      mismatches.push(
+        `${ticket.increment} states the message "${first}", which names another increment.`,
+      );
+    }
+  }
+
+  return { tickets: facts.tickets.length, mismatches };
 }
 
    
