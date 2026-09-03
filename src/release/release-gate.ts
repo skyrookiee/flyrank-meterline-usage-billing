@@ -233,6 +233,10 @@ export const REPOSITORY_CHECKS: readonly RepositoryCheck[] = [
     command: "read the documents and the application's package manifest",
   },
   {
+    name: "The sprint documents' identifiers",
+    command: 'read the sprint documents and the identifier inventory',
+  },
+  {
     name: 'The published catalogue',
     command: 'read the seeded catalogue and the interface contract',
   },
@@ -3329,6 +3333,105 @@ export function documentedCommands(facts: {
   }
 
   return { commands: seen.size, mismatches };
+}
+
+                                                                              
+export interface SprintIdentifiers {
+  readonly rows: number;
+                                                            
+  readonly mismatches: readonly string[];
+}
+
+   
+                                                                                 
+  
+                                                                                                
+                                                  
+  
+                                                                         
+                                                                                   
+   
+export function sprintIdentifiers(facts: {
+  readonly documents: readonly { readonly name: string; readonly text: string }[];
+  readonly strategy: string;
+}): SprintIdentifiers {
+  const mismatches: string[] = [];
+  const owned = new Map<string, string[]>();
+
+  for (const match of facts.strategy.matchAll(
+    /^\|\s*`((?:UT|IT|E2E)-[A-Z]{3}-\d{2})`\s*\|\s*(CAP-\d{3})\s*\|/gm,
+  )) {
+    owned.set(match[2] ?? '', [...(owned.get(match[2] ?? '') ?? []), match[1] ?? '']);
+  }
+
+  let rows = 0;
+
+  for (const document of facts.documents) {
+    for (const line of document.text.split(/\r?\n/)) {
+      if (!line.startsWith('| CAP-')) {
+        continue;
+      }
+
+      const cells = line.split('|').map((cell) => cell.trim());
+
+      if (cells.length < 7) {
+        continue;
+      }
+
+      const increment = cells[1] ?? '';
+      const named = expandIdentifiers(cells[cells.length - 2] ?? '');
+
+      if (named.size === 0) {
+        continue;
+      }
+
+      rows += 1;
+
+      const minted = new Set(owned.get(increment) ?? []);
+
+      for (const identifier of named) {
+        if (!minted.has(identifier)) {
+          mismatches.push(
+            `${document.name} names ${identifier} for ${increment}, which the increment does not mint.`,
+          );
+        }
+      }
+
+      for (const identifier of minted) {
+        if (!named.has(identifier)) {
+          mismatches.push(
+            `${document.name} names no ${identifier} for ${increment}, which the increment mints.`,
+          );
+        }
+      }
+    }
+  }
+
+  return { rows, mismatches };
+}
+
+function expandIdentifiers(cell: string): Set<string> {
+  const names = new Set<string>();
+
+  for (const part of cell.split(',')) {
+    const found = part.match(/`((?:UT|IT|E2E)-[A-Z]{3}-\d{2})`/g) ?? [];
+
+    if (found.length === 0) {
+      continue;
+    }
+
+    const first = (found[0] ?? '').replace(/`/g, '');
+    const last = (found[found.length - 1] ?? '').replace(/`/g, '');
+    const prefix = first.slice(0, first.lastIndexOf('-'));
+    const from = Number(first.slice(first.lastIndexOf('-') + 1));
+    const to = Number(last.slice(last.lastIndexOf('-') + 1));
+
+    for (let number = from; number <= to; number += 1) {
+      names.add(`${prefix}-${String(number).padStart(2, '0')}`);
+    }
+  }
+
+  return names;
 }
 
    

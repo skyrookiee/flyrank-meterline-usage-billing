@@ -47,6 +47,7 @@ import {
   dependencyNames,
   exitConditions,
   documentedCommands,
+  sprintIdentifiers,
   ticketIdentifiers,
   testsReported,
   uncheckedTasks,
@@ -329,6 +330,13 @@ function main(): number {
     tickets: tickets.map((ticket) => ({ increment: ticket.increment, text: ticket.text })),
   });
   const sequence = deliverySequence({ plan, ledger });
+  const sprintRows = sprintIdentifiers({
+    documents: readFiles(join(repositoryRoot, 'docs', 'sprints'), '.md').map((file) => ({
+      name: file.path.split(/[\\/]/).pop() ?? file.path,
+      text: file.text,
+    })),
+    strategy,
+  });
   const commands = documentedCommands({
     documents: readFiles(repositoryRoot, '.md').map((file) => ({
       name: file.path.split(/[\\/]/).pop() ?? file.path,
@@ -534,6 +542,10 @@ function main(): number {
     'The documented commands': {
       passed: commands.mismatches.length === 0,
       reason: commands.mismatches.join('; '),
+    },
+    "The sprint documents' identifiers": {
+      passed: sprintRows.mismatches.length === 0,
+      reason: sprintRows.mismatches.join('; '),
     },
     'The delivery sequence': {
       passed: sequence.mismatches.length === 0,
