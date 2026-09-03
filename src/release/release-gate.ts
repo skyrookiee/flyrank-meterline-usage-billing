@@ -197,6 +197,10 @@ export const REPOSITORY_CHECKS: readonly RepositoryCheck[] = [
     command: 'read the increment tickets and the increment contract',
   },
   {
+    name: "The tickets' sections",
+    command: 'read the increment tickets and the increment contract',
+  },
+  {
     name: "The increments' order",
     command: 'read the increment tickets and their levels',
   },
@@ -2798,6 +2802,49 @@ export function maturityOrder(facts: {
   }
 
   return { increments: facts.tickets.length, mismatches };
+}
+
+                                                                                     
+export interface TicketSections {
+  readonly tickets: number;
+                                                                      
+  readonly mismatches: readonly string[];
+}
+
+   
+                                                             
+  
+                                                                                         
+                                                                           
+  
+                                     
+                                                                                           
+   
+export function ticketSections(facts: {
+  readonly tickets: readonly { readonly increment: string; readonly text: string }[];
+}): TicketSections {
+  const mismatches: string[] = [];
+  const letters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+
+  for (const ticket of facts.tickets) {
+    const found = [...ticket.text.matchAll(/^## ([A-H])\. /gm)].map((match) => match[1] ?? '');
+
+    if (found.join('') !== letters.join('')) {
+      mismatches.push(
+        `${ticket.increment} carries the sections ${found.join(', ') || 'none'} and not the eight the contract names.`,
+      );
+    }
+
+    if (!/^- \*\*Depends on:\*\* .+$/m.test(ticket.text)) {
+      mismatches.push(`${ticket.increment} states no dependency.`);
+    }
+
+    if (!/^- \*\*Unblocks:\*\* .+$/m.test(ticket.text)) {
+      mismatches.push(`${ticket.increment} states no increment it unblocks.`);
+    }
+  }
+
+  return { tickets: facts.tickets.length, mismatches };
 }
 
    
