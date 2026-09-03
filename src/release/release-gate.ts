@@ -221,6 +221,10 @@ export const REPOSITORY_CHECKS: readonly RepositoryCheck[] = [
     command: 'read the increment tickets, the delivery plan and the sprint documents',
   },
   {
+    name: 'The dependencies',
+    command: 'read the increment tickets and the delivery plan',
+  },
+  {
     name: 'The published catalogue',
     command: 'read the seeded catalogue and the interface contract',
   },
@@ -3156,6 +3160,75 @@ function statedTotal(text: string): number | undefined {
   const sentence = /Total(?: effort)?:?\s+([\d.]+) ideal days/.exec(text);
 
   return sentence === null ? undefined : Number(sentence[1]);
+}
+
+                                                                                       
+export interface DependencyNames {
+  readonly increments: number;
+                                                                
+  readonly mismatches: readonly string[];
+}
+
+   
+                                                                                              
+  
+                                                                                                
+                                  
+  
+                                                           
+                                                           
+   
+export function dependencyNames(facts: {
+  readonly tickets: readonly { readonly increment: string; readonly text: string }[];
+  readonly plan: string;
+}): DependencyNames {
+  const mismatches: string[] = [];
+  const known = new Set(facts.tickets.map((ticket) => ticket.increment));
+  const dependencies = new Map<string, string[]>();
+
+  for (const ticket of facts.tickets) {
+    const depends = /^- \*\*Depends on:\*\* (.+)$/m.exec(ticket.text);
+    const named = (depends?.[1] ?? '').match(/CAP-\d{3}/g) ?? [];
+
+    dependencies.set(ticket.increment, named);
+
+    for (const dependency of named) {
+      if (!known.has(dependency)) {
+        mismatches.push(`${ticket.increment} depends on ${dependency}, which no increment holds.`);
+      }
+    }
+  }
+
+  const order = planOrder(facts.plan);
+  const position = new Map(order.map((increment, index) => [increment, index]));
+
+  for (const increment of order) {
+    for (const dependency of dependencies.get(increment) ?? []) {
+      const earlier = position.get(dependency);
+
+      if (earlier !== undefined && earlier > (position.get(increment) ?? 0)) {
+        mismatches.push(
+          `the delivery plan lists ${increment} before ${dependency}, which it depends on.`,
+        );
+      }
+    }
+  }
+
+  return { increments: facts.tickets.length, mismatches };
+}
+
+function planOrder(plan: string): string[] {
+  const order: string[] = [];
+
+  for (const line of plan.split(/\r?\n/)) {
+    const match = /^\s{2,}(CAP-\d{3})\s{2,}\S/.exec(line);
+
+    if (match !== null) {
+      order.push(match[1] ?? '');
+    }
+  }
+
+  return order;
 }
 
    

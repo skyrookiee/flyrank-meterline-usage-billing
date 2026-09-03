@@ -44,6 +44,7 @@ import {
   sprintDocuments,
   ticketCommitMessages,
   incrementEstimates,
+  dependencyNames,
   ticketIdentifiers,
   testsReported,
   uncheckedTasks,
@@ -326,6 +327,10 @@ function main(): number {
     tickets: tickets.map((ticket) => ({ increment: ticket.increment, text: ticket.text })),
   });
   const sequence = deliverySequence({ plan, ledger });
+  const dependencies = dependencyNames({
+    tickets: tickets.map((ticket) => ({ increment: ticket.increment, text: ticket.text })),
+    plan,
+  });
   const estimates = incrementEstimates({
     tickets: tickets.map((ticket) => ({ increment: ticket.increment, text: ticket.text })),
     plan,
@@ -502,6 +507,10 @@ function main(): number {
     'The estimates': {
       passed: estimates.mismatches.length === 0,
       reason: estimates.mismatches.join('; '),
+    },
+    'The dependencies': {
+      passed: dependencies.mismatches.length === 0,
+      reason: dependencies.mismatches.join('; '),
     },
     'The delivery sequence': {
       passed: sequence.mismatches.length === 0,
