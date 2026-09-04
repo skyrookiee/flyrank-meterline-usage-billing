@@ -32,8 +32,13 @@ export interface Tenant {
    
 export type StatementRunner = Pick<Transaction, 'query'>;
 
-                                                                    
-const MAX_ATTEMPTS = 10;
+   
+                                                                
+  
+                                                                                            
+                                                                       
+   
+const MAX_ATTEMPTS = 1000;
 
 const TENANT_COLUMNS = [
   { name: 'id', kind: 'uuid' },

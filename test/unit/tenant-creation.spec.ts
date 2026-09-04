@@ -229,6 +229,21 @@ describe('the tenant creation', () => {
     expect(store.held.size).toBe(2);
   });
 
+  it('UT-IDN-06 resolves a name whose first ten identifiers are taken', async () => {
+    const store = new FakeStore();
+    const creator = new TenantCreator(store);
+
+    store.held.add('ada-analytics');
+    for (let attempt = 2; attempt <= 10; attempt += 1) {
+      store.held.add(`ada-analytics-${attempt}`);
+    }
+
+    const tenant = await creator.create('Ada Analytics');
+
+    expect(tenant.slug).toBe('ada-analytics-11');
+    expect(store.held.size).toBe(11);
+  });
+
   it('fails in the standard error shape when the retry budget is exhausted', async () => {
     const store = new FakeStore();
     const creator = new TenantCreator(store);
