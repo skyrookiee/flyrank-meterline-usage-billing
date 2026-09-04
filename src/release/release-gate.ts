@@ -245,6 +245,10 @@ export const REPOSITORY_CHECKS: readonly RepositoryCheck[] = [
     command: 'read the sprint documents, the increment tickets and the identifier inventory',
   },
   {
+    name: 'The probe mapping',
+    command: 'read the requirement catalogue and the validation document',
+  },
+  {
     name: 'The published catalogue',
     command: 'read the seeded catalogue and the interface contract',
   },
@@ -3690,6 +3694,104 @@ export function sprintCounts(facts: {
           );
         }
       }
+    }
+  }
+
+  return { documents: facts.documents.length, mismatches };
+}
+
+                                                                                                
+export interface ProbeMapping {
+  readonly probes: number;
+                                                                                                   
+  readonly mismatches: readonly string[];
+}
+
+   
+                                                                                          
+  
+                                                                                                 
+            
+  
+                                                                     
+                                                            
+   
+export function probeMapping(facts: {
+  readonly catalogue: string;
+  readonly validation: string;
+}): ProbeMapping {
+  const mismatches: string[] = [];
+  const probes = new Set<string>();
+
+  for (const match of facts.catalogue.matchAll(/^\|\s*`(P\d+)`\s*\|/gm)) {
+    probes.add(match[1] ?? '');
+  }
+
+  const mapped = new Set<string>();
+
+  for (const line of facts.validation.split(/\r?\n/)) {
+    const row = /^\s*HP-\d+\s+(.*)$/.exec(line);
+
+    if (row === null) {
+      continue;
+    }
+
+    const mapping = (row[1] ?? '').split('observed by')[0] ?? '';
+
+    for (const probe of mapping.match(/`(P\d+)`/g) ?? []) {
+      const name = probe.replace(/`/g, '');
+      mapped.add(name);
+
+      if (!probes.has(name)) {
+        mismatches.push(`the validation document maps ${name}, which the catalogue does not hold.`);
+      }
+    }
+  }
+
+  for (const probe of probes) {
+    if (!mapped.has(probe)) {
+      mismatches.push(`the validation document maps no ${probe}, which the catalogue holds.`);
+    }
+  }
+
+  return { probes: probes.size, mismatches };
+}
+
+                                                                                                    
+export interface DocumentIndex {
+  readonly documents: number;
+  readonly mismatches: readonly string[];
+}
+
+   
+                                                                              
+  
+                                                                                              
+                                             
+  
+                                                                 
+                                                               
+   
+export function documentIndex(facts: {
+  readonly index: string;
+  readonly documents: readonly string[];
+}): DocumentIndex {
+  const mismatches: string[] = [];
+  const named = new Set<string>();
+
+  for (const match of facts.index.matchAll(/\((\d{2}-[a-z0-9-]+\.md)\)/g)) {
+    named.add(match[1] ?? '');
+  }
+
+  for (const document of facts.documents) {
+    if (!named.has(document)) {
+      mismatches.push(`the documentation index does not name ${document}.`);
+    }
+  }
+
+  for (const document of named) {
+    if (!facts.documents.includes(document)) {
+      mismatches.push(`the documentation index names ${document}, which does not exist.`);
     }
   }
 

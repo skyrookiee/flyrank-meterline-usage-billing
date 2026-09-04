@@ -50,6 +50,7 @@ import {
   sprintIdentifiers,
   evidenceIdentifiers,
   sprintCounts,
+  probeMapping,
   ticketIdentifiers,
   testsReported,
   uncheckedTasks,
@@ -332,6 +333,10 @@ function main(): number {
     tickets: tickets.map((ticket) => ({ increment: ticket.increment, text: ticket.text })),
   });
   const sequence = deliverySequence({ plan, ledger });
+  const probes = probeMapping({
+    catalogue,
+    validation,
+  });
   const sprintTotals = sprintCounts({
     documents: readFiles(join(repositoryRoot, 'docs', 'sprints'), '.md').map((file) => ({
       name: file.path.split(/[\\/]/).pop() ?? file.path,
@@ -570,6 +575,10 @@ function main(): number {
       passed: sprintTotals.mismatches.length === 0,
       reason: sprintTotals.mismatches.join('; '),
     },
+    'The probe mapping': {
+      passed: probes.mismatches.length === 0,
+      reason: probes.mismatches.join('; '),
+    },
     'The delivery sequence': {
       passed: sequence.mismatches.length === 0,
       reason: sequence.mismatches.join('; '),
@@ -646,8 +655,11 @@ function main(): number {
 }
 
 function numberedDocuments(): number {
-  return readdirSync(join(repositoryRoot, 'docs')).filter((name) => /^\d\d-.*\.md$/.test(name))
-    .length;
+  return numberedDocumentNames().length;
+}
+
+function numberedDocumentNames(): string[] {
+  return readdirSync(join(repositoryRoot, 'docs')).filter((name) => /^\d\d-.*\.md$/.test(name));
 }
 
 function incrementTicketCount(): number {
