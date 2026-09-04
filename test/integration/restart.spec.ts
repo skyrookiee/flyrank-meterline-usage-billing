@@ -28,6 +28,7 @@ describe('the container health and the restart policy', () => {
   let environmentFile = '';
   let container = '';
   let recordedBefore: string[] = [];
+  let restartsBefore = 0;
 
   beforeAll(async () => {
     directory = mkdtempSync(join(tmpdir(), 'meterline-cap010-'));
@@ -69,6 +70,7 @@ describe('the container health and the restart policy', () => {
     container = compose(['ps', '-q', 'app'], environmentFile, PROJECT).output.trim();
     await waitFor(() => healthStatus() === 'healthy', 240_000);
     recordedBefore = recordedSet();
+    restartsBefore = restartCount();
   }, 1_800_000);
 
   afterAll(() => {
@@ -82,8 +84,8 @@ describe('the container health and the restart policy', () => {
     return inspect(container, '{{.State.Health.Status}}');
   }
 
-  function restartCount(): number {
-    return Number(inspect(container, '{{.RestartCount}}'));
+  function restartCount(id = container): number {
+    return Number(inspect(id, '{{.RestartCount}}'));
   }
 
   function recordedSet(): string[] {
@@ -158,13 +160,14 @@ describe('the container health and the restart policy', () => {
   }, 300_000);
 
   it('IT-CNT-06 restarts the container when the health is lost, and the data survives', async () => {
-    const before = restartCount();
-    expect(recordedBefore).toEqual(shippedMigrations());
-
-    await waitFor(() => restartCount() > before, 300_000);
+                                                                                             
+                                                                
+    await waitFor(() => restartCount() > restartsBefore, 300_000);
     await waitFor(() => healthStatus() === 'healthy', 300_000);
 
-    expect(restartCount()).toBeGreaterThan(before);
+                                                                             
+    expect(restartCount()).toBeGreaterThan(restartsBefore);
+    expect(recordedBefore).toEqual(shippedMigrations());
     expect(recordedSet()).toEqual(recordedBefore);
 
     const recovery = run('docker', ['logs', container]).output;
@@ -173,14 +176,18 @@ describe('the container health and the restart policy', () => {
   }, 600_000);
 
   it('keeps a container the operator stopped stopped', async () => {
-    const before = restartCount();
-
     compose(['stop', 'app'], environmentFile, PROJECT);
-    await waitFor(() => inspect(container, '{{.State.Status}}') === 'exited', 120_000);
+
+                                                                                           
+                                                                        
+    const stopped =
+      compose(['ps', '-aq', 'app'], environmentFile, PROJECT).output.trim().split('\n')[0] ?? '';
+    await waitFor(() => inspect(stopped, '{{.State.Status}}') === 'exited', 120_000);
+    const restarts = restartCount(stopped);
 
     await new Promise((resolve) => setTimeout(resolve, 20_000));
 
-    expect(inspect(container, '{{.State.Status}}')).toBe('exited');
-    expect(restartCount()).toBe(before);
+    expect(inspect(stopped, '{{.State.Status}}')).toBe('exited');
+    expect(restartCount(stopped)).toBe(restarts);
   }, 300_000);
 });
