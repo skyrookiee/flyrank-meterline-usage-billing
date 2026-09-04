@@ -599,6 +599,10 @@ function main(): number {
       passed: index.mismatches.length === 0,
       reason: index.mismatches.join('; '),
     },
+    "The documents' counts": {
+      passed: documentCounts.mismatches.length === 0,
+      reason: documentCounts.mismatches.join('; '),
+    },
     'The delivery sequence': {
       passed: sequence.mismatches.length === 0,
       reason: sequence.mismatches.join('; '),

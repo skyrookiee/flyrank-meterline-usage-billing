@@ -253,6 +253,10 @@ export const REPOSITORY_CHECKS: readonly RepositoryCheck[] = [
     command: 'read the requirement catalogue and the validation document',
   },
   {
+    name: "The documents' counts",
+    command: 'read the current-state documents and the delivery ledger',
+  },
+  {
     name: 'The published catalogue',
     command: 'read the seeded catalogue and the interface contract',
   },
@@ -3809,6 +3813,161 @@ export function documentIndex(facts: {
   }
 
   return { documents: facts.documents.length, mismatches };
+}
+
+                                                                                              
+export interface StatedIncrementCounts {
+  readonly documents: number;
+                                                                   
+  readonly mismatches: readonly string[];
+}
+
+const NUMBER_PARTS: Record<string, number> = {
+  one: 1,
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  six: 6,
+  seven: 7,
+  eight: 8,
+  nine: 9,
+  ten: 10,
+  eleven: 11,
+  twelve: 12,
+  thirteen: 13,
+  fourteen: 14,
+  fifteen: 15,
+  sixteen: 16,
+  seventeen: 17,
+  eighteen: 18,
+  nineteen: 19,
+  twenty: 20,
+  thirty: 30,
+  forty: 40,
+  fifty: 50,
+  sixty: 60,
+  seventy: 70,
+  eighty: 80,
+  ninety: 90,
+  hundred: 100,
+};
+
+   
+                                                                                              
+        
+  
+                                                                                              
+                                                                   
+  
+                                                                   
+                                                                                   
+   
+export function statedIncrementCounts(facts: {
+  readonly documents: readonly { readonly name: string; readonly text: string }[];
+  readonly ledger: string;
+  readonly requirements?: number;
+}): StatedIncrementCounts {
+  const mismatches: string[] = [];
+  const held = new Set<number>();
+
+  for (const line of facts.ledger.split(/\r?\n/)) {
+    const match = /^\|\s*CAP-\d{3}\s*\|[^|]*\|\s*(\d+)\s*\|/.exec(line);
+
+    if (match !== null) {
+      held.add(Number(match[1]));
+    }
+  }
+
+  const levels = new Map<number, number>();
+
+  for (const level of held) {
+    levels.set(level, 0);
+  }
+
+  let increments = 0;
+
+  for (const line of facts.ledger.split(/\r?\n/)) {
+    const match = /^\|\s*CAP-\d{3}\s*\|[^|]*\|\s*(\d+)\s*\|/.exec(line);
+
+    if (match !== null) {
+      increments += 1;
+      const level = Number(match[1]);
+      levels.set(level, (levels.get(level) ?? 0) + 1);
+    }
+  }
+
+  const known = new Set<number>([increments, ...levels.values()]);
+
+  for (const document of facts.documents) {
+    for (const match of document.text.matchAll(
+      /\b(\d+)\s+(?:engineering\s+)?(increments|requirements)\b/gi,
+    )) {
+      const stated = Number(match[1]);
+      const subject = (match[2] ?? '').toLowerCase();
+      if (subject === 'requirements') {
+        if (facts.requirements !== undefined && stated !== facts.requirements) {
+          mismatches.push(
+            `${document.name} states ${stated} requirements, which the project does not hold.`,
+          );
+        }
+        continue;
+      }
+
+      if (!known.has(stated)) {
+        mismatches.push(
+          `${document.name} states ${stated} increments, which the project does not hold.`,
+        );
+      }
+    }
+
+    for (const match of document.text.matchAll(
+      /\b(all|the|delivered by)\s+([a-z-]+(?:\s+and\s+[a-z-]+)?)\s+(increments|requirements)\b(\s+are|\s+engineering|\s+across)/gi,
+    )) {
+      const word = (match[2] ?? '').toLowerCase();
+      const stated = wordsToNumber(word);
+
+      if (stated === undefined) {
+        continue;
+      }
+
+      if ((match[3] ?? '').toLowerCase() === 'requirements') {
+        if (facts.requirements !== undefined && stated !== facts.requirements) {
+          mismatches.push(
+            `${document.name} states ${stated} requirements, which the project does not hold.`,
+          );
+        }
+        continue;
+      }
+
+      if (!known.has(stated)) {
+        mismatches.push(
+          `${document.name} states ${stated} ${(match[3] ?? '').toLowerCase()}, which the project does not hold.`,
+        );
+      }
+    }
+  }
+
+  return { documents: facts.documents.length, mismatches };
+}
+
+                                                                                           
+function wordsToNumber(phrase: string): number | undefined {
+  let total = 0;
+  let found = false;
+
+  for (const part of phrase.split(/\s+and\s+|\s+/)) {
+    const value = NUMBER_PARTS[part];
+
+    if (value === undefined) {
+      return undefined;
+    }
+
+    found = true;
+    total += value;
+  }
+
+  return found ? total : undefined;
 }
 
    
