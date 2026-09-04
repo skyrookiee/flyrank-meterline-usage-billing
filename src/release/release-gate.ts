@@ -277,6 +277,10 @@ export const REPOSITORY_CHECKS: readonly RepositoryCheck[] = [
     command: 'read the runbook and the configuration the service validates',
   },
   {
+    name: "The model's tables",
+    command: 'read the domain model and the migrations the service ships',
+  },
+  {
     name: 'The published catalogue',
     command: 'read the seeded catalogue and the interface contract',
   },
@@ -4301,6 +4305,69 @@ export function configurationContract(facts: {
   }
 
   return { variables: facts.rules.length, mismatches };
+}
+
+                                                                   
+export interface ModelTables {
+  readonly tables: number;
+                                                                  
+  readonly mismatches: readonly string[];
+}
+
+   
+                                                                                        
+  
+                                                                                          
+                                                                                         
+                        
+  
+                                                                     
+                                                                                           
+   
+export function modelTables(facts: {
+  readonly model: string;
+  readonly migrations: string;
+}): ModelTables {
+  const mismatches: string[] = [];
+  const created = new Set<string>();
+
+  for (const match of facts.migrations.matchAll(/CREATE TABLE\s+(\w+)/g)) {
+    created.add((match[1] ?? '').toLowerCase());
+  }
+
+  const diagram = facts.model.match(/```mermaid\r?\n([\s\S]*?)```/);
+  const documented = new Set<string>();
+
+  for (const match of (diagram?.[1] ?? '').matchAll(/^\s{4}([A-Z_]+) \{\r?$/gm)) {
+    documented.add((match[1] ?? '').toLowerCase());
+  }
+
+  for (const table of created) {
+    if (!documented.has(table)) {
+      mismatches.push(
+        `the schema holds the table ${table}, which the domain model does not document.`,
+      );
+    }
+  }
+
+  for (const table of documented) {
+    if (!created.has(table)) {
+      mismatches.push(
+        `the domain model documents the table ${table}, which the schema does not hold.`,
+      );
+    }
+  }
+
+  const stated = /(\w+) tables\b/.exec(facts.model);
+  const count = stated === null ? undefined : wordsToNumber((stated[1] ?? '').toLowerCase());
+
+  if (count !== undefined && count !== created.size) {
+    mismatches.push(
+      `the domain model states ${count} tables and the migrations create ${created.size}.`,
+    );
+  }
+
+  return { tables: created.size, mismatches };
 }
 
    

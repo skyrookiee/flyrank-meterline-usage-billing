@@ -57,6 +57,7 @@ import {
   statedIncrementCounts,
   configurationContract,
   contractFields,
+  modelTables,
   demoAccount,
   ticketIdentifiers,
   validationProbes,
@@ -353,6 +354,12 @@ function main(): number {
     runbook: readFileSync(join(repositoryRoot, 'docs', '20-handover-and-runbook.md'), 'utf8'),
     rules: RULES,
   });
+  const documented = modelTables({
+    model: readFileSync(join(repositoryRoot, 'docs', '06-domain-model.md'), 'utf8'),
+    migrations: readFiles(join(applicationDirectory, 'db', 'migrations'), '.sql')
+      .map((file) => file.text)
+      .join('\n'),
+  });
   const documentCounts = statedIncrementCounts({
     documents: currentStateDocuments().map((file) => ({
       name: file.path.split(/[\\/]/).pop() ?? file.path,
@@ -646,6 +653,10 @@ function main(): number {
     "The runbook's configuration": {
       passed: runbookConfiguration.mismatches.length === 0,
       reason: runbookConfiguration.mismatches.join('; '),
+    },
+    "The model's tables": {
+      passed: documented.mismatches.length === 0,
+      reason: documented.mismatches.join('; '),
     },
     'The delivery sequence': {
       passed: sequence.mismatches.length === 0,
