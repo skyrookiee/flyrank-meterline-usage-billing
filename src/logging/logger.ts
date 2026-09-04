@@ -32,7 +32,9 @@ export function currentLogLevel(): LogLevel {
                                    
   
                                                                                          
-                                                                               
+                                                                                             
+                                                                                             
+                                   
    
 export function effectiveLogLevel(
   configured: LogLevel,
@@ -41,7 +43,7 @@ export function effectiveLogLevel(
   if (nodeEnv !== 'production') {
     return configured;
   }
-  return LEVEL_ORDER[configured] < LEVEL_ORDER.warn ? 'warn' : configured;
+  return LEVEL_ORDER[configured] < LEVEL_ORDER.info ? 'info' : configured;
 }
 
    

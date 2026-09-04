@@ -1,6 +1,6 @@
 import { MAX_STRING_LENGTH } from '../../src/logging/sanitise';
 import { REDACTED } from '../../src/logging/redact';
-import { setLogLevel, writeLog } from '../../src/logging/logger';
+import { effectiveLogLevel, setLogLevel, writeLog } from '../../src/logging/logger';
 import { captureLogLines, parseLogLines } from '../helpers/log-capture';
 
 const LEVELS = ['debug', 'info', 'warn', 'error'] as const;
@@ -14,6 +14,23 @@ const CREDENTIALS = {
   token: 'an-access-token',
   signature: 'a-webhook-signature',
 };
+
+describe('the level a service writes at', () => {
+  it('UT-OPS-14 keeps the levels the project promises in production', () => {
+    expect(effectiveLogLevel('info', 'production')).toBe('info');
+    expect(effectiveLogLevel('warn', 'production')).toBe('warn');
+    expect(effectiveLogLevel('error', 'production')).toBe('error');
+  });
+
+  it('UT-OPS-14 silences the debug level in production', () => {
+    expect(effectiveLogLevel('debug', 'production')).toBe('info');
+  });
+
+  it('UT-OPS-14 writes the configured level outside production', () => {
+    expect(effectiveLogLevel('debug', 'test')).toBe('debug');
+    expect(effectiveLogLevel('info', undefined)).toBe('info');
+  });
+});
 
 describe('the structured log', () => {
   afterEach(() => {
