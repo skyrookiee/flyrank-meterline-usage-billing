@@ -363,7 +363,7 @@ function main(): number {
     strategy,
   });
   const commands = documentedCommands({
-    documents: readFiles(repositoryRoot, '.md').map((file) => ({
+    documents: projectDocuments().map((file) => ({
       name: file.path.split(/[\\/]/).pop() ?? file.path,
       text: file.text,
     })),
@@ -847,6 +847,23 @@ function packageScripts(): string[] {
   };
 
   return Object.keys(manifest.scripts ?? {});
+}
+
+                                                                                                 
+function projectDocuments(): { path: string; text: string }[] {
+  const rootFiles = readdirSync(repositoryRoot)
+    .filter((name) => name.endsWith('.md'))
+    .map((name) => join(repositoryRoot, name));
+  const applicationFiles = readdirSync(applicationDirectory)
+    .filter((name) => name.endsWith('.md'))
+    .map((name) => join(applicationDirectory, name));
+
+  return [
+    ...rootFiles.map((path) => ({ path, text: readFileSync(path, 'utf8') })),
+    ...applicationFiles.map((path) => ({ path, text: readFileSync(path, 'utf8') })),
+    ...readFiles(join(repositoryRoot, 'docs'), '.md'),
+    ...readFiles(join(repositoryRoot, 'openspec'), '.md'),
+  ];
 }
 
 process.exitCode = main();

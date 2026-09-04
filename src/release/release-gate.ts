@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync, type Dirent } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
    
@@ -502,7 +502,16 @@ export function deliveryHygiene(
 export function readFiles(directory: string, extension = ''): { path: string; text: string }[] {
   const found: { path: string; text: string }[] = [];
 
-  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+  let entries: Dirent[];
+
+  try {
+    entries = readdirSync(directory, { withFileTypes: true });
+  } catch {
+                                                                         
+    return found;
+  }
+
+  for (const entry of entries) {
     const path = join(directory, entry.name);
     if (entry.isDirectory()) {
       if (entry.name === 'node_modules' || entry.name === 'dist' || entry.name === '.git') {
