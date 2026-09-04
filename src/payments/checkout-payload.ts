@@ -6,6 +6,8 @@
                                                                                              
    
 
+export const CHECKOUT_FIELDS: readonly string[] = ['planCode'];
+
                                                                        
 export interface CheckoutProblem {
   readonly field: string;
@@ -37,7 +39,7 @@ export function validateCheckoutPayload(payload: unknown): CheckoutValidation {
 
   const problems: CheckoutProblem[] = [];
   for (const field of Object.keys(payload)) {
-    if (field !== 'planCode') {
+    if (!CHECKOUT_FIELDS.includes(field)) {
       problems.push({ field, reason: 'The payload does not declare this field.' });
     }
   }

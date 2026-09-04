@@ -10,7 +10,7 @@
              
    
 
-const DECLARED_FIELDS: readonly string[] = ['prompt'];
+export const GENERATE_FIELDS: readonly string[] = ['prompt'];
 
                                                                        
 export interface GenerateProblem {
@@ -45,7 +45,7 @@ export function validateGeneratePayload(payload: unknown): GenerateValidation {
 
   const problems: GenerateProblem[] = [];
   for (const field of Object.keys(payload)) {
-    if (!DECLARED_FIELDS.includes(field)) {
+    if (!GENERATE_FIELDS.includes(field)) {
       problems.push({ field, reason: 'The payload does not declare this field.' });
     }
   }

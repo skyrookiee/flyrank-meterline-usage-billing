@@ -54,6 +54,7 @@ import {
   journeyCodes,
   statedCounts,
   statedIncrementCounts,
+  contractFields,
   ticketIdentifiers,
   validationProbes,
   testsReported,
@@ -337,6 +338,10 @@ function main(): number {
     tickets: tickets.map((ticket) => ({ increment: ticket.increment, text: ticket.text })),
   });
   const sequence = deliverySequence({ plan, ledger });
+  const requestFields = contractFields({
+    contract: readFileSync(join(repositoryRoot, 'docs', '09-api-contract.md'), 'utf8'),
+    fields: declaredPayloadFields(),
+  });
   const documentCounts = statedIncrementCounts({
     documents: currentStateDocuments().map((file) => ({
       name: file.path.split(/[\\/]/).pop() ?? file.path,
@@ -618,6 +623,10 @@ function main(): number {
     "The journeys' codes": {
       passed: refusalCodes.mismatches.length === 0,
       reason: refusalCodes.mismatches.join('; '),
+    },
+    "The contract's request fields": {
+      passed: requestFields.mismatches.length === 0,
+      reason: requestFields.mismatches.join('; '),
     },
     'The delivery sequence': {
       passed: sequence.mismatches.length === 0,
@@ -919,6 +928,32 @@ function suiteIdentifiers(): string[] {
   }
 
   return found;
+}
+
+                                                                                         
+function declaredPayloadFields(): string[] {
+  const sources = [
+    join(applicationDirectory, 'src', 'identity', 'registration-payload.ts'),
+    join(applicationDirectory, 'src', 'identity', 'login-payload.ts'),
+    join(applicationDirectory, 'src', 'ai', 'generate-payload.ts'),
+    join(applicationDirectory, 'src', 'payments', 'checkout-payload.ts'),
+  ];
+  const fields: string[] = [];
+
+  for (const source of sources) {
+    const text = readFileSync(source, 'utf8');
+    const list = /export const [A-Z_]*FIELDS: readonly string\[\] = \[([^\]]*)\]/.exec(text);
+
+    if (list === null) {
+      continue;
+    }
+
+    for (const match of (list[1] ?? '').matchAll(/'([A-Za-z][A-Za-z0-9]*)'/g)) {
+      fields.push(match[1] ?? '');
+    }
+  }
+
+  return fields;
 }
 
 process.exitCode = main();

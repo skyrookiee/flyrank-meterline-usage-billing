@@ -265,6 +265,10 @@ export const REPOSITORY_CHECKS: readonly RepositoryCheck[] = [
     command: 'read the user journeys and the error contract',
   },
   {
+    name: "The contract's request fields",
+    command: 'read the interface contract and the payloads the service declares',
+  },
+  {
     name: 'The published catalogue',
     command: 'read the seeded catalogue and the interface contract',
   },
@@ -4060,6 +4064,78 @@ export function journeyCodes(facts: {
   }
 
   return { codes: named.size, mismatches };
+}
+
+                                                                       
+export interface ContractFields {
+  readonly fields: number;
+                                                                  
+  readonly mismatches: readonly string[];
+}
+
+   
+                                                                                                
+  
+                                                                                                
+                       
+  
+                                                                          
+                                                                          
+   
+export function contractFields(facts: {
+  readonly contract: string;
+  readonly fields: readonly string[];
+}): ContractFields {
+  const mismatches: string[] = [];
+  const stated = new Set<string>();
+
+  for (const section of facts.contract.split(/^### /m).slice(1)) {
+    const heading = section.split(/\r?\n/)[0] ?? '';
+
+    if (!/^\d+\.\d+ `(?:GET|POST|PUT|PATCH|DELETE)/.test(heading)) {
+      continue;
+    }
+
+    let inRequest = false;
+
+    for (const line of section.split(/\r?\n/)) {
+      if (line.startsWith('**Request')) {
+        inRequest = true;
+        continue;
+      }
+
+      if (line.startsWith('**')) {
+        inRequest = false;
+        continue;
+      }
+
+      const match = inRequest ? /^\|\s*`([A-Za-z][A-Za-z0-9]*)`\s*\|/.exec(line) : null;
+
+      if (match !== null) {
+        stated.add(match[1] ?? '');
+      }
+    }
+  }
+
+  const accepted = new Set(facts.fields);
+
+  for (const field of stated) {
+    if (!accepted.has(field)) {
+      mismatches.push(
+        `the interface contract names the request field ${field}, which the service does not accept.`,
+      );
+    }
+  }
+
+  for (const field of accepted) {
+    if (!stated.has(field)) {
+      mismatches.push(
+        `the service accepts the request field ${field}, which the interface contract does not name.`,
+      );
+    }
+  }
+
+  return { fields: stated.size, mismatches };
 }
 
    
