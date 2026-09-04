@@ -51,6 +51,7 @@ import {
   evidenceIdentifiers,
   sprintCounts,
   probeMapping,
+  documentIndex,
   ticketIdentifiers,
   testsReported,
   uncheckedTasks,
@@ -333,6 +334,10 @@ function main(): number {
     tickets: tickets.map((ticket) => ({ increment: ticket.increment, text: ticket.text })),
   });
   const sequence = deliverySequence({ plan, ledger });
+  const index = documentIndex({
+    index: readFileSync(join(repositoryRoot, 'docs', 'README.md'), 'utf8'),
+    documents: numberedDocumentNames(),
+  });
   const probes = probeMapping({
     catalogue,
     validation,
@@ -578,6 +583,10 @@ function main(): number {
     'The probe mapping': {
       passed: probes.mismatches.length === 0,
       reason: probes.mismatches.join('; '),
+    },
+    'The documentation index': {
+      passed: index.mismatches.length === 0,
+      reason: index.mismatches.join('; '),
     },
     'The delivery sequence': {
       passed: sequence.mismatches.length === 0,

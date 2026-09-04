@@ -245,6 +245,10 @@ export const REPOSITORY_CHECKS: readonly RepositoryCheck[] = [
     command: 'read the sprint documents, the increment tickets and the identifier inventory',
   },
   {
+    name: 'The documentation index',
+    command: 'read the documentation index and the document set',
+  },
+  {
     name: 'The probe mapping',
     command: 'read the requirement catalogue and the validation document',
   },
