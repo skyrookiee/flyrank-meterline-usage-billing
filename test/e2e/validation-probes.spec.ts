@@ -24,12 +24,12 @@ describe("the validation document's probe table", () => {
 
   it('E2E-REL-44 reports a row that names an identifier the suite does not hold', () => {
     const probes = validationProbes({
-      validation: '  HP-01   `P2`   The boundary  observed by `E2E-PRB-99` |',
+      validation: '  HP-01   `P2`   The boundary  observed by `E2E-PRB-06` |',
       suite: ['E2E-PRB-02'],
     });
 
     console.log('the mismatches', probes.mismatches);
 
-    expect(probes.mismatches.join(' ')).toContain('E2E-PRB-99');
+    expect(probes.mismatches.join(' ')).toContain('E2E-PRB-06');
   });
 });

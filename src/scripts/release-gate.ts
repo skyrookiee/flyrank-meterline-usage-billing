@@ -345,6 +345,14 @@ function main(): number {
     ledger,
     requirements: requirementCount(catalogue),
   });
+  const probeRows = validationProbes({
+    validation,
+    suite: suiteIdentifiers(),
+  });
+  const refusalCodes = journeyCodes({
+    journeys: readFileSync(join(repositoryRoot, 'docs', '05-user-journeys.md'), 'utf8'),
+    contract,
+  });
   const index = documentIndex({
     index: readFileSync(join(repositoryRoot, 'docs', 'README.md'), 'utf8'),
     documents: numberedDocumentNames(),
@@ -602,6 +610,14 @@ function main(): number {
     "The documents' counts": {
       passed: documentCounts.mismatches.length === 0,
       reason: documentCounts.mismatches.join('; '),
+    },
+    "The validation document's probes": {
+      passed: probeRows.mismatches.length === 0,
+      reason: probeRows.mismatches.join('; '),
+    },
+    "The journeys' codes": {
+      passed: refusalCodes.mismatches.length === 0,
+      reason: refusalCodes.mismatches.join('; '),
     },
     'The delivery sequence': {
       passed: sequence.mismatches.length === 0,

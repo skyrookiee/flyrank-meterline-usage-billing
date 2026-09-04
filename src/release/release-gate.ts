@@ -257,6 +257,14 @@ export const REPOSITORY_CHECKS: readonly RepositoryCheck[] = [
     command: 'read the current-state documents and the delivery ledger',
   },
   {
+    name: "The validation document's probes",
+    command: 'read the validation document and the suite',
+  },
+  {
+    name: "The journeys' codes",
+    command: 'read the user journeys and the error contract',
+  },
+  {
     name: 'The published catalogue',
     command: 'read the seeded catalogue and the interface contract',
   },
@@ -3968,6 +3976,90 @@ function wordsToNumber(phrase: string): number | undefined {
   }
 
   return found ? total : undefined;
+}
+
+                                                                                            
+export interface ValidationProbes {
+  readonly rows: number;
+                                                                           
+  readonly mismatches: readonly string[];
+}
+
+   
+                                                                                       
+  
+                                                                                      
+  
+                                                                           
+                                                                                          
+   
+export function validationProbes(facts: {
+  readonly validation: string;
+  readonly suite: readonly string[];
+}): ValidationProbes {
+  const mismatches: string[] = [];
+  const held = new Set(facts.suite);
+  let rows = 0;
+
+  for (const line of facts.validation.split(/\r?\n/)) {
+    const row = /^\s*HP-\d+\s/.exec(line);
+
+    if (row === null) {
+      continue;
+    }
+
+    rows += 1;
+
+    for (const match of line.matchAll(/\b((?:UT|IT|E2E)-[A-Z]{3}-\d{2})\b/g)) {
+      const identifier = match[1] ?? '';
+
+      if (!held.has(identifier)) {
+        mismatches.push(
+          `the validation document names ${identifier}, which the suite does not hold.`,
+        );
+      }
+    }
+  }
+
+  return { rows, mismatches };
+}
+
+                                                                                        
+export interface JourneyCodes {
+  readonly codes: number;
+                                                        
+  readonly mismatches: readonly string[];
+}
+
+   
+                                                                                         
+  
+                                                                                
+  
+                                                        
+                                                                                
+   
+export function journeyCodes(facts: {
+  readonly journeys: string;
+  readonly contract: string;
+}): JourneyCodes {
+  const mismatches: string[] = [];
+  const defined = new Set(
+    [...facts.contract.matchAll(/`([A-Z][A-Z_]{3,})`/g)].map((match) => match[1] ?? ''),
+  );
+  const named = new Set(
+    [...facts.journeys.matchAll(/`([A-Z][A-Z_]{3,})`/g)].map((match) => match[1] ?? ''),
+  );
+
+  for (const code of named) {
+    if (!defined.has(code)) {
+      mismatches.push(
+        `the user journeys name the code ${code}, which the error contract does not define.`,
+      );
+    }
+  }
+
+  return { codes: named.size, mismatches };
 }
 
    
