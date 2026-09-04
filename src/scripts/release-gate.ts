@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { RULES } from '../config/contract';
 import {
   GATES,
   LIVE_CHECK,
@@ -54,6 +55,7 @@ import {
   journeyCodes,
   statedCounts,
   statedIncrementCounts,
+  configurationContract,
   contractFields,
   demoAccount,
   ticketIdentifiers,
@@ -347,6 +349,10 @@ function main(): number {
     document: readFileSync(join(repositoryRoot, 'docs', '14-testing-strategy.md'), 'utf8'),
     account: demoAccountFacts(),
   });
+  const runbookConfiguration = configurationContract({
+    runbook: readFileSync(join(repositoryRoot, 'docs', '20-handover-and-runbook.md'), 'utf8'),
+    rules: RULES,
+  });
   const documentCounts = statedIncrementCounts({
     documents: currentStateDocuments().map((file) => ({
       name: file.path.split(/[\\/]/).pop() ?? file.path,
@@ -636,6 +642,10 @@ function main(): number {
     'The demonstration account': {
       passed: demonstration.mismatches.length === 0,
       reason: demonstration.mismatches.join('; '),
+    },
+    "The runbook's configuration": {
+      passed: runbookConfiguration.mismatches.length === 0,
+      reason: runbookConfiguration.mismatches.join('; '),
     },
     'The delivery sequence': {
       passed: sequence.mismatches.length === 0,

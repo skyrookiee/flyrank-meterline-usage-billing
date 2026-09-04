@@ -273,6 +273,10 @@ export const REPOSITORY_CHECKS: readonly RepositoryCheck[] = [
     command: 'read the testing strategy and the seed the operator runs',
   },
   {
+    name: "The runbook's configuration",
+    command: 'read the runbook and the configuration the service validates',
+  },
+  {
     name: 'The published catalogue',
     command: 'read the seeded catalogue and the interface contract',
   },
@@ -4212,6 +4216,103 @@ export function demoAccount(facts: {
   }
 
   return { facts: 3, mismatches };
+}
+
+                                                                              
+export interface ConfigurationContract {
+  readonly variables: number;
+                                                                  
+  readonly mismatches: readonly string[];
+}
+
+   
+                                                                                          
+  
+                                                                                            
+                                                                                         
+                                                                               
+  
+                                                                                      
+                                                                          
+  
+                                                                  
+                                                                                             
+   
+export function configurationContract(facts: {
+  readonly runbook: string;
+  readonly rules: readonly {
+    readonly name: string;
+    readonly mandatory: boolean;
+    readonly default?: string;
+  }[];
+}): ConfigurationContract {
+  const mismatches: string[] = [];
+  const rows = new Map<string, string>();
+
+  for (const line of facts.runbook.split(/\r?\n/)) {
+    const match = /^\|\s*`([A-Z0-9_]+)`\s*\|[^|]*\|[^|]*\|\s*([^|]*?)\s*\|\s*$/.exec(line);
+
+    if (match !== null) {
+      rows.set(match[1] ?? '', (match[2] ?? '').replace(/`/g, ''));
+    }
+  }
+
+  for (const rule of facts.rules) {
+    const stated = rows.get(rule.name);
+
+    if (stated === undefined) {
+      mismatches.push(`the runbook documents no ${rule.name}, which the service reads.`);
+      continue;
+    }
+
+    const held = stated === 'unset' ? 'none' : stated;
+
+    if (held !== (rule.default ?? 'none')) {
+      mismatches.push(
+        rule.default === undefined
+          ? `the runbook states that ${rule.name} defaults to ${stated}, and the service has no default for it.`
+          : `the runbook states that ${rule.name} defaults to ${stated}, and the service defaults to ${rule.default}.`,
+      );
+    }
+  }
+
+  const required = facts.rules.filter((rule) => rule.mandatory).map((rule) => rule.name);
+  const sentence = /refuses to start without (\w+) variables: (.+?)\./.exec(
+    facts.runbook.replace(/\s+/g, ' '),
+  );
+
+  if (sentence === null) {
+    mismatches.push(
+      'the runbook states no sentence that names the variables the service requires.',
+    );
+  } else {
+    const named = [...(sentence[2] ?? '').matchAll(/`([A-Z0-9_]+)`/g)].map(
+      (match) => match[1] ?? '',
+    );
+    const count = wordsToNumber((sentence[1] ?? '').toLowerCase());
+
+    for (const name of required) {
+      if (!named.includes(name)) {
+        mismatches.push(
+          `the runbook's sentence does not name ${name}, which the service requires.`,
+        );
+      }
+    }
+
+    for (const name of named) {
+      if (!required.includes(name)) {
+        mismatches.push(
+          `the runbook's sentence names ${name}, which the service does not require.`,
+        );
+      }
+    }
+
+    if (count !== undefined && count !== named.length) {
+      mismatches.push(`the runbook's sentence says ${count} variables and names ${named.length}.`);
+    }
+  }
+
+  return { variables: facts.rules.length, mismatches };
 }
 
    
