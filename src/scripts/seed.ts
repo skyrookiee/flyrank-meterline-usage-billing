@@ -23,11 +23,11 @@ import { ReadLayer } from '../database/read-layer';
                                            
    
 
-const DEMO_ADDRESS = 'demo.owner@example.com';
+export const DEMO_ADDRESS = 'demo.owner@example.com';
 
-const DEMO_TENANT_NAME = 'Meterline Demo';
+export const DEMO_TENANT_NAME = 'Meterline Demo';
 
-const DEMO_PASSWORD = 'meterline-demo-owner-2026';
+export const DEMO_PASSWORD = 'meterline-demo-owner-2026';
 
                                                              
 export interface SeedOutcome {

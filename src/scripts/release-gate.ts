@@ -55,6 +55,7 @@ import {
   statedCounts,
   statedIncrementCounts,
   contractFields,
+  demoAccount,
   ticketIdentifiers,
   validationProbes,
   testsReported,
@@ -342,6 +343,10 @@ function main(): number {
     contract: readFileSync(join(repositoryRoot, 'docs', '09-api-contract.md'), 'utf8'),
     fields: declaredPayloadFields(),
   });
+  const demonstration = demoAccount({
+    document: readFileSync(join(repositoryRoot, 'docs', '14-testing-strategy.md'), 'utf8'),
+    account: demoAccountFacts(),
+  });
   const documentCounts = statedIncrementCounts({
     documents: currentStateDocuments().map((file) => ({
       name: file.path.split(/[\\/]/).pop() ?? file.path,
@@ -627,6 +632,10 @@ function main(): number {
     "The contract's request fields": {
       passed: requestFields.mismatches.length === 0,
       reason: requestFields.mismatches.join('; '),
+    },
+    'The demonstration account': {
+      passed: demonstration.mismatches.length === 0,
+      reason: demonstration.mismatches.join('; '),
     },
     'The delivery sequence': {
       passed: sequence.mismatches.length === 0,
@@ -954,6 +963,23 @@ function declaredPayloadFields(): string[] {
   }
 
   return fields;
+}
+
+                                                                                       
+function demoAccountFacts(): {
+  address: string;
+  tenantName: string;
+  password: string;
+} {
+  const source = readFileSync(join(applicationDirectory, 'src', 'scripts', 'seed.ts'), 'utf8');
+  const read = (name: string): string =>
+    new RegExp(`export const ${name} = '([^']*)'`).exec(source)?.[1] ?? '';
+
+  return {
+    address: read('DEMO_ADDRESS'),
+    tenantName: read('DEMO_TENANT_NAME'),
+    password: read('DEMO_PASSWORD'),
+  };
 }
 
 process.exitCode = main();

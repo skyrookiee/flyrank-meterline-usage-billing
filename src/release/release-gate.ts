@@ -269,6 +269,10 @@ export const REPOSITORY_CHECKS: readonly RepositoryCheck[] = [
     command: 'read the interface contract and the payloads the service declares',
   },
   {
+    name: 'The demonstration account',
+    command: 'read the testing strategy and the seed the operator runs',
+  },
+  {
     name: 'The published catalogue',
     command: 'read the seeded catalogue and the interface contract',
   },
@@ -4136,6 +4140,78 @@ export function contractFields(facts: {
   }
 
   return { fields: stated.size, mismatches };
+}
+
+                                                                                  
+export interface DemoAccount {
+  readonly facts: number;
+                                                                   
+  readonly mismatches: readonly string[];
+}
+
+   
+                                                                                            
+  
+                                                                                            
+                                                                                            
+                                           
+  
+                                                                    
+                                                                                      
+   
+export function demoAccount(facts: {
+  readonly document: string;
+  readonly account: {
+    readonly address: string;
+    readonly tenantName: string;
+    readonly password: string;
+  };
+}): DemoAccount {
+  const mismatches: string[] = [];
+  const section = facts.document
+    .split(/^### /m)
+    .find((part) => /demo tenant/i.test(part.split(/\r?\n/)[0] ?? ''));
+
+  if (section === undefined) {
+    return {
+      facts: 3,
+      mismatches: ['the document states no section that names the demonstration tenant.'],
+    };
+  }
+
+                                                                                          
+  const prose = section.replace(/\s+/g, ' ');
+  const stated = {
+    tenantName: /a tenant named `([^`]+)`/.exec(prose)?.[1],
+    address: /an owner user `([^`]+)`/.exec(prose)?.[1],
+    password: /whose password is `([^`]+)`/.exec(prose)?.[1],
+  };
+
+  if (stated.tenantName !== undefined && stated.tenantName !== facts.account.tenantName) {
+    mismatches.push(
+      `the document states the demonstration tenant ${stated.tenantName}, which the seed does not create.`,
+    );
+  }
+
+  if (stated.address !== undefined && stated.address !== facts.account.address) {
+    mismatches.push(
+      `the document states the demonstration owner ${stated.address}, which the seed does not create.`,
+    );
+  }
+
+  if (stated.password !== undefined && stated.password !== facts.account.password) {
+    mismatches.push(
+      `the document states the demonstration password ${stated.password}, which the seed does not create.`,
+    );
+  }
+
+  for (const [fact, value] of Object.entries(stated)) {
+    if (value === undefined) {
+      mismatches.push(`the document states no ${fact} for the demonstration tenant.`);
+    }
+  }
+
+  return { facts: 3, mismatches };
 }
 
    
