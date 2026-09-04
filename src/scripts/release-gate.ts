@@ -35,7 +35,6 @@ import {
   scenarioMatrix,
   scanForSecrets,
   staleEvidenceNotes,
-  statedCounts,
   statedGateSize,
   ticketContract,
   maturityOrder,
@@ -52,7 +51,11 @@ import {
   sprintCounts,
   probeMapping,
   documentIndex,
+  journeyCodes,
+  statedCounts,
+  statedIncrementCounts,
   ticketIdentifiers,
+  validationProbes,
   testsReported,
   uncheckedTasks,
   verdict,
@@ -334,6 +337,14 @@ function main(): number {
     tickets: tickets.map((ticket) => ({ increment: ticket.increment, text: ticket.text })),
   });
   const sequence = deliverySequence({ plan, ledger });
+  const documentCounts = statedIncrementCounts({
+    documents: currentStateDocuments().map((file) => ({
+      name: file.path.split(/[\\/]/).pop() ?? file.path,
+      text: file.text,
+    })),
+    ledger,
+    requirements: requirementCount(catalogue),
+  });
   const index = documentIndex({
     index: readFileSync(join(repositoryRoot, 'docs', 'README.md'), 'utf8'),
     documents: numberedDocumentNames(),
@@ -864,6 +875,30 @@ function projectDocuments(): { path: string; text: string }[] {
     ...readFiles(join(repositoryRoot, 'docs'), '.md'),
     ...readFiles(join(repositoryRoot, 'openspec'), '.md'),
   ];
+}
+
+                                                                                                
+function currentStateDocuments(): { path: string; text: string }[] {
+  const numbered = readdirSync(join(repositoryRoot, 'docs'))
+    .filter((name) => /^\d\d-.*\.md$/.test(name) && !name.endsWith('-audit.md'))
+    .map((name) => join(repositoryRoot, 'docs', name));
+
+  return [
+    ...numbered.map((path) => ({ path, text: readFileSync(path, 'utf8') })),
+    { path: 'the readme', text: readFileSync(join(repositoryRoot, 'README.md'), 'utf8') },
+  ];
+}
+
+function suiteIdentifiers(): string[] {
+  const found: string[] = [];
+
+  for (const file of readFiles(join(applicationDirectory, 'test'), '.ts')) {
+    for (const match of file.text.matchAll(/\b((?:UT|IT|E2E)-[A-Z]{3}-\d{2})\b/g)) {
+      found.push(match[1] ?? '');
+    }
+  }
+
+  return found;
 }
 
 process.exitCode = main();
