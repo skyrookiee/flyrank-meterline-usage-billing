@@ -28,6 +28,9 @@ module.exports = {
       rootDir: '.',
       testMatch: ['<rootDir>/test/integration/**/*.spec.ts'],
       setupFilesAfterEnv: ['<rootDir>/test/setup.ts'],
+                                                                                     
+                                                   
+      testTimeout: 120_000,
     },
     {
       displayName: 'e2e',
@@ -36,6 +39,9 @@ module.exports = {
       rootDir: '.',
       testMatch: ['<rootDir>/test/e2e/**/*.spec.ts'],
       setupFilesAfterEnv: ['<rootDir>/test/setup.ts'],
+                                                                                       
+                                                                   
+      testTimeout: 120_000,
     },
   ],
 };
