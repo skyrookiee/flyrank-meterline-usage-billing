@@ -44,12 +44,12 @@ describe("the brief's requirement boxes", () => {
 
   it('E2E-REL-56 names a proof no requirement makes', () => {
     const brief = briefRequirements({
-      map: MAP.replace('`E2E-PRB-01`', '`E2E-NOP-01`'),
+      map: MAP.replace('`E2E-MTR-01`', '`E2E-PRB-01`'),
       catalogue: CATALOGUE,
     });
 
     console.log('the mismatches', brief.mismatches);
 
-    expect(brief.mismatches.join(' ')).toContain('E2E-NOP-01');
+    expect(brief.mismatches.join(' ')).toContain('E2E-PRB-01');
   });
 });
