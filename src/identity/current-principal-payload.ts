@@ -1,3 +1,4 @@
+import { UNDECLARED_FIELD_REASON, isPlainObject, undeclaredFields } from '../http/payload';
    
                                  
   
@@ -27,9 +28,9 @@ export type CurrentPrincipalValidation =
    
 export function validateCurrentPrincipalPayload(payload: unknown): CurrentPrincipalValidation {
   const body = isPlainObject(payload) ? payload : {};
-  const problems = Object.keys(body).map((field) => ({
+  const problems = undeclaredFields(body).map((field) => ({
     field,
-    reason: 'The payload does not declare this field.',
+    reason: UNDECLARED_FIELD_REASON,
   }));
 
   if (problems.length > 0) {
@@ -37,8 +38,4 @@ export function validateCurrentPrincipalPayload(payload: unknown): CurrentPrinci
   }
 
   return { ok: true };
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

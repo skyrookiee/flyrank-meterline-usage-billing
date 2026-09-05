@@ -1,3 +1,9 @@
+import {
+  BODY_MUST_BE_AN_OBJECT_REASON,
+  UNDECLARED_FIELD_REASON,
+  isPlainObject,
+  undeclaredFields,
+} from '../http/payload';
    
                            
   
@@ -39,15 +45,13 @@ export function validateGeneratePayload(payload: unknown): GenerateValidation {
   if (!isPlainObject(payload)) {
     return {
       ok: false,
-      problems: [{ field: 'body', reason: 'The request body must be an object.' }],
+      problems: [{ field: 'body', reason: BODY_MUST_BE_AN_OBJECT_REASON }],
     };
   }
 
   const problems: GenerateProblem[] = [];
-  for (const field of Object.keys(payload)) {
-    if (!GENERATE_FIELDS.includes(field)) {
-      problems.push({ field, reason: 'The payload does not declare this field.' });
-    }
+  for (const field of undeclaredFields(payload, GENERATE_FIELDS)) {
+    problems.push({ field, reason: UNDECLARED_FIELD_REASON });
   }
 
   const given = payload['prompt'];
@@ -63,9 +67,4 @@ export function validateGeneratePayload(payload: unknown): GenerateValidation {
     return { ok: false, problems };
   }
   return { ok: true, value: { prompt: given as string } };
-}
-
-                                                           
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

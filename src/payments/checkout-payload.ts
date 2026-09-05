@@ -1,3 +1,9 @@
+import {
+  BODY_MUST_BE_AN_OBJECT_REASON,
+  UNDECLARED_FIELD_REASON,
+  isPlainObject,
+  undeclaredFields,
+} from '../http/payload';
    
                         
   
@@ -33,15 +39,13 @@ export function validateCheckoutPayload(payload: unknown): CheckoutValidation {
   if (!isPlainObject(payload)) {
     return {
       ok: false,
-      problems: [{ field: 'body', reason: 'The request body must be an object.' }],
+      problems: [{ field: 'body', reason: BODY_MUST_BE_AN_OBJECT_REASON }],
     };
   }
 
   const problems: CheckoutProblem[] = [];
-  for (const field of Object.keys(payload)) {
-    if (!CHECKOUT_FIELDS.includes(field)) {
-      problems.push({ field, reason: 'The payload does not declare this field.' });
-    }
+  for (const field of undeclaredFields(payload, CHECKOUT_FIELDS)) {
+    problems.push({ field, reason: UNDECLARED_FIELD_REASON });
   }
 
   const given = payload['planCode'];
@@ -60,9 +64,4 @@ export function validateCheckoutPayload(payload: unknown): CheckoutValidation {
     return { ok: false, problems };
   }
   return { ok: true, value: { planCode } };
-}
-
-                                                           
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

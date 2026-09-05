@@ -1,3 +1,4 @@
+import { UNDECLARED_FIELD_REASON, isPlainObject, undeclaredFields } from '../http/payload';
 import { isAddress } from './address';
 import { checkPasswordForCreation } from './password-policy';
 import { checkTenantName } from './tenant-identifier';
@@ -74,10 +75,8 @@ export function validateRegistrationPayload(payload: unknown): RegistrationValid
     }
   }
 
-  for (const key of Object.keys(body)) {
-    if (!REGISTRATION_FIELDS.includes(key)) {
-      problems.push({ field: key, reason: 'The payload does not declare this field.' });
-    }
+  for (const key of undeclaredFields(body, REGISTRATION_FIELDS)) {
+    problems.push({ field: key, reason: UNDECLARED_FIELD_REASON });
   }
 
   if (problems.length > 0) {
@@ -92,8 +91,4 @@ export function validateRegistrationPayload(payload: unknown): RegistrationValid
       tenantName: (tenantName as string).trim(),
     },
   };
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

@@ -1,3 +1,9 @@
+import {
+  BODY_MUST_BE_AN_OBJECT_REASON,
+  UNDECLARED_FIELD_REASON,
+  isPlainObject,
+  undeclaredFields,
+} from '../http/payload';
    
                         
   
@@ -43,15 +49,13 @@ export function validateMeterPayload(payload: unknown): MeterValidation {
   if (!isPlainObject(payload)) {
     return {
       ok: false,
-      problems: [{ field: 'body', reason: 'The request body must be an object.' }],
+      problems: [{ field: 'body', reason: BODY_MUST_BE_AN_OBJECT_REASON }],
     };
   }
 
   const problems: MeterProblem[] = [];
-  for (const field of Object.keys(payload)) {
-    if (!DECLARED_FIELDS.includes(field)) {
-      problems.push({ field, reason: 'The payload does not declare this field.' });
-    }
+  for (const field of undeclaredFields(payload, DECLARED_FIELDS)) {
+    problems.push({ field, reason: UNDECLARED_FIELD_REASON });
   }
 
   let metadata: Record<string, unknown> | null = null;
@@ -74,9 +78,4 @@ export function validateMeterPayload(payload: unknown): MeterValidation {
     return { ok: false, problems };
   }
   return { ok: true, value: { metadata } };
-}
-
-                                                           
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

@@ -1,3 +1,4 @@
+import { UNDECLARED_FIELD_REASON, isPlainObject, undeclaredFields } from '../http/payload';
 import { isAddress } from './address';
 import { checkPasswordForLogin } from './password-policy';
 
@@ -66,10 +67,8 @@ export function validateLoginPayload(payload: unknown): LoginValidation {
     }
   }
 
-  for (const key of Object.keys(body)) {
-    if (!LOGIN_FIELDS.includes(key)) {
-      problems.push({ field: key, reason: 'The payload does not declare this field.' });
-    }
+  for (const key of undeclaredFields(body, LOGIN_FIELDS)) {
+    problems.push({ field: key, reason: UNDECLARED_FIELD_REASON });
   }
 
   if (problems.length > 0) {
@@ -83,8 +82,4 @@ export function validateLoginPayload(payload: unknown): LoginValidation {
       password: password as string,
     },
   };
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
