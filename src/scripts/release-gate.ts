@@ -58,6 +58,7 @@ import {
   configurationContract,
   contractFields,
   modelTables,
+  moneyFields,
   readinessExamples,
   demoAccount,
   ticketIdentifiers,
@@ -365,6 +366,7 @@ function main(): number {
     runbook: readFileSync(join(repositoryRoot, 'docs', '20-handover-and-runbook.md'), 'utf8'),
     checks: registeredReadinessChecks(),
   });
+  const money = moneyFields({ contract });
   const documentCounts = statedIncrementCounts({
     documents: currentStateDocuments().map((file) => ({
       name: file.path.split(/[\\/]/).pop() ?? file.path,
@@ -666,6 +668,10 @@ function main(): number {
     "The runbook's readiness answers": {
       passed: readiness.mismatches.length === 0,
       reason: readiness.mismatches.join('; '),
+    },
+    "The contract's money fields": {
+      passed: money.mismatches.length === 0,
+      reason: money.mismatches.join('; '),
     },
     'The delivery sequence': {
       passed: sequence.mismatches.length === 0,
