@@ -55,6 +55,7 @@ import {
   journeyCodes,
   statedCounts,
   statedIncrementCounts,
+  briefRequirements,
   configurationContract,
   contractFields,
   modelTables,
@@ -373,6 +374,10 @@ function main(): number {
     manifest: readFileSync(join(repositoryRoot, 'capstone.yaml'), 'utf8'),
     buildLog: readFileSync(join(repositoryRoot, 'BUILDLOG.md'), 'utf8'),
   });
+  const brief = briefRequirements({
+    map: readFileSync(join(repositoryRoot, 'docs', '52-brief-requirements-map.md'), 'utf8'),
+    catalogue,
+  });
   const documentCounts = statedIncrementCounts({
     documents: currentStateDocuments().map((file) => ({
       name: file.path.split(/[\\/]/).pop() ?? file.path,
@@ -682,6 +687,10 @@ function main(): number {
     'The submission pack': {
       passed: pack.mismatches.length === 0,
       reason: pack.mismatches.join('; '),
+    },
+    "The brief's requirement boxes": {
+      passed: brief.mismatches.length === 0,
+      reason: brief.mismatches.join('; '),
     },
     'The delivery sequence': {
       passed: sequence.mismatches.length === 0,

@@ -293,6 +293,10 @@ export const REPOSITORY_CHECKS: readonly RepositoryCheck[] = [
     command: 'read the readme, the manifest and the build log the brief names',
   },
   {
+    name: "The brief's requirement boxes",
+    command: "read the brief's requirement map and the requirement catalogue",
+  },
+  {
     name: 'The published catalogue',
     command: 'read the seeded catalogue and the interface contract',
   },
@@ -4595,6 +4599,69 @@ export function submissionPack(facts: {
   }
 
   return { items: required.length, mismatches };
+}
+
+                                                                                        
+export interface BriefRequirements {
+  readonly rows: number;
+                                                              
+  readonly mismatches: readonly string[];
+}
+
+   
+                                                                       
+  
+                                                                                              
+                                                                                              
+                                                                                               
+                             
+  
+                                                     
+                                                                                 
+   
+export function briefRequirements(facts: {
+  readonly map: string;
+  readonly catalogue: string;
+}): BriefRequirements {
+  const mismatches: string[] = [];
+  const proved = new Map<string, Set<string>>();
+
+  for (const row of matrixRows(facts.catalogue)) {
+    proved.set(row.requirement, new Set(row.identifiers));
+  }
+
+  const rows = facts.map
+    .split(/\r?\n/)
+    .filter((line) => line.startsWith('|') && line.includes('REQ-'));
+
+  for (const line of rows) {
+    const requirements = [...line.matchAll(/`(REQ-[A-Z]+-\d{3})`/g)].map((match) => match[1] ?? '');
+    const identifiers = [...line.matchAll(/`((?:UT|IT|E2E)-[A-Z]{3}-\d{2})`/g)].map(
+      (match) => match[1] ?? '',
+    );
+
+    for (const requirement of requirements) {
+      if (!proved.has(requirement)) {
+        mismatches.push(
+          `the map names ${requirement}, which the requirement catalogue does not hold.`,
+        );
+      }
+    }
+
+    for (const identifier of identifiers) {
+      const proven = requirements.some(
+        (requirement) => proved.get(requirement)?.has(identifier) === true,
+      );
+
+      if (!proven) {
+        mismatches.push(
+          `the map names ${identifier}, which none of the requirements it names proves.`,
+        );
+      }
+    }
+  }
+
+  return { rows: rows.length, mismatches };
 }
 
    
