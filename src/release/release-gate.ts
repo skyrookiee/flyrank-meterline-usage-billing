@@ -285,6 +285,10 @@ export const REPOSITORY_CHECKS: readonly RepositoryCheck[] = [
     command: 'read the runbook and the checks the service registers',
   },
   {
+    name: "The contract's money fields",
+    command: "read the interface contract's examples and the rule they keep",
+  },
+  {
     name: 'The published catalogue',
     command: 'read the seeded catalogue and the interface contract',
   },
@@ -2203,43 +2207,53 @@ export function contractErrorCodes(facts: {
   const answering = answeringCodes(facts.catalogue);
   const named = contractErrorCodeNames(facts.contract);
 
-  for (const code of answering) {
-    if (!named.includes(code)) {
+  for (const code of answering.keys()) {
+    if (!named.has(code)) {
       mismatches.push(
         `the service answers with ${code} and the contract's catalogue does not name it.`,
+      );
+      continue;
+    }
+
+    const held = answering.get(code);
+    const stated = named.get(code);
+
+    if (held !== stated) {
+      mismatches.push(
+        `the contract's catalogue answers ${code} with ${stated} and the service answers it with ${held}.`,
       );
     }
   }
 
-  for (const code of named) {
-    if (!answering.includes(code)) {
+  for (const code of named.keys()) {
+    if (!answering.has(code)) {
       mismatches.push(
         `the contract's catalogue names ${code} and the service does not answer with it.`,
       );
     }
   }
 
-  return { codes: answering.length, mismatches };
+  return { codes: answering.size, mismatches };
 }
 
-                                               
-function answeringCodes(catalogue: string): string[] {
-  const codes: string[] = [];
+                                                                                     
+function answeringCodes(catalogue: string): Map<string, number> {
+  const codes = new Map<string, number>();
 
-  for (const match of catalogue.matchAll(/^\s{2}([A-Z][A-Z_]{3,}):/gm)) {
-    codes.push(match[1] ?? '');
+  for (const match of catalogue.matchAll(/^\s{2}([A-Z][A-Z_]{3,}):\s*(\d{3}),/gm)) {
+    codes.set(match[1] ?? '', Number(match[2]));
   }
 
   return codes;
 }
 
-                                                     
-function contractErrorCodeNames(contract: string): string[] {
+                                                                                           
+function contractErrorCodeNames(contract: string): Map<string, number> {
   const section = sectionOf(contract, '### 3.2 The code catalogue');
-  const codes: string[] = [];
+  const codes = new Map<string, number>();
 
-  for (const match of section.matchAll(/^\|\s*`([A-Z][A-Z_]{3,})`\s*\|/gm)) {
-    codes.push(match[1] ?? '');
+  for (const match of section.matchAll(/^\|\s*`([A-Z][A-Z_]{3,})`\s*\|\s*(\d{3})\s*\|/gm)) {
+    codes.set(match[1] ?? '', Number(match[2]));
   }
 
   return codes;
@@ -4424,6 +4438,89 @@ export function readinessExamples(facts: {
   }
 
   return { examples: examples.length, mismatches };
+}
+
+                                                      
+export interface MoneyFields {
+  readonly fields: number;
+                                                                  
+  readonly mismatches: readonly string[];
+}
+
+   
+                                                                                             
+  
+                                                                                           
+                                                                                           
+                                                                                      
+                   
+  
+                                      
+                                                                                              
+   
+export function moneyFields(facts: { readonly contract: string }): MoneyFields {
+  const mismatches: string[] = [];
+  let fields = 0;
+
+  for (const block of facts.contract.matchAll(/```json\n([\s\S]*?)```/g)) {
+    let parsed: unknown;
+
+    try {
+      parsed = JSON.parse(block[1] ?? '') as unknown;
+    } catch {
+      continue;
+    }
+
+    fields += moneyCount(parsed, false, mismatches);
+  }
+
+  return { fields, mismatches };
+}
+
+   
+                                                                        
+  
+                                              
+                                                         
+                                                   
+                                                        
+   
+function moneyCount(value: unknown, insidePricing: boolean, mismatches: string[]): number {
+  let fields = 0;
+
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      fields += moneyCount(item, insidePricing, mismatches);
+    }
+
+    return fields;
+  }
+
+  if (value === null || typeof value !== 'object') {
+    return fields;
+  }
+
+  const record = value as Record<string, unknown>;
+
+  for (const key of Object.keys(record)) {
+    if (!key.endsWith('Nano')) {
+      continue;
+    }
+
+    fields += 1;
+
+    const twin = key.replace(/Nano$/, 'Usd');
+
+    if (!insidePricing && !(twin in record)) {
+      mismatches.push(`the contract's example names ${key} and no ${twin} beside it.`);
+    }
+  }
+
+  for (const [key, child] of Object.entries(record)) {
+    fields += moneyCount(child, insidePricing || key === 'pricing', mismatches);
+  }
+
+  return fields;
 }
 
    
