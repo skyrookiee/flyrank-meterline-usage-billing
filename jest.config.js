@@ -12,6 +12,10 @@ module.exports = {
                                                                                           
                                                     
   passWithNoTests: true,
+                                                                                            
+                                                                                        
+                    
+  testTimeout: 120_000,
   projects: [
     {
       displayName: 'unit',
@@ -19,7 +23,7 @@ module.exports = {
       testEnvironment: 'node',
       rootDir: '.',
       testMatch: ['<rootDir>/test/unit/**/*.spec.ts'],
-      setupFilesAfterEnv: ['<rootDir>/test/setup.ts'],
+      setupFilesAfterEnv: ['<rootDir>/test/setup.ts', '<rootDir>/test/setup-unit.ts'],
     },
     {
       displayName: 'integration',
@@ -28,9 +32,6 @@ module.exports = {
       rootDir: '.',
       testMatch: ['<rootDir>/test/integration/**/*.spec.ts'],
       setupFilesAfterEnv: ['<rootDir>/test/setup.ts'],
-                                                                                     
-                                                   
-      testTimeout: 120_000,
     },
     {
       displayName: 'e2e',
@@ -39,9 +40,6 @@ module.exports = {
       rootDir: '.',
       testMatch: ['<rootDir>/test/e2e/**/*.spec.ts'],
       setupFilesAfterEnv: ['<rootDir>/test/setup.ts'],
-                                                                                       
-                                                                   
-      testTimeout: 120_000,
     },
   ],
 };
