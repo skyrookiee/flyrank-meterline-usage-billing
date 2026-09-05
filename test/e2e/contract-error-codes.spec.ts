@@ -21,9 +21,9 @@ const CONTRACT = [
                                                
 const CATALOGUE = [
   'export const ERROR_CATALOGUE = {',
-  '  VALIDATION_ERROR: { status: 400, message: "The request failed validation." },',
-  '  UNAUTHORIZED: { status: 401, message: "The token did not verify." },',
-  '  NOT_FOUND: { status: 404, message: "No such row." },',
+  '  VALIDATION_ERROR: 400,',
+  '  UNAUTHORIZED: 401,',
+  '  NOT_FOUND: 404,',
   '} as const;',
 ].join('\n');
 
@@ -51,7 +51,7 @@ describe("the contract's error catalogue", () => {
   it('E2E-REL-18 reports a code the contract names and the service does not answer with', () => {
     const codes = contractErrorCodes({
       contract: CONTRACT,
-      catalogue: CATALOGUE.replace('  NOT_FOUND: { status: 404, message: "No such row." },\n', ''),
+      catalogue: CATALOGUE.replace('  NOT_FOUND: 404,\n', ''),
     });
 
     console.log('the mismatches', codes.mismatches);
