@@ -58,6 +58,7 @@ import {
   configurationContract,
   contractFields,
   modelTables,
+  readinessExamples,
   demoAccount,
   ticketIdentifiers,
   validationProbes,
@@ -360,6 +361,10 @@ function main(): number {
       .map((file) => file.text)
       .join('\n'),
   });
+  const readiness = readinessExamples({
+    runbook: readFileSync(join(repositoryRoot, 'docs', '20-handover-and-runbook.md'), 'utf8'),
+    checks: registeredReadinessChecks(),
+  });
   const documentCounts = statedIncrementCounts({
     documents: currentStateDocuments().map((file) => ({
       name: file.path.split(/[\\/]/).pop() ?? file.path,
@@ -657,6 +662,10 @@ function main(): number {
     "The model's tables": {
       passed: documented.mismatches.length === 0,
       reason: documented.mismatches.join('; '),
+    },
+    "The runbook's readiness answers": {
+      passed: readiness.mismatches.length === 0,
+      reason: readiness.mismatches.join('; '),
     },
     'The delivery sequence': {
       passed: sequence.mismatches.length === 0,
@@ -1001,6 +1010,18 @@ function demoAccountFacts(): {
     tenantName: read('DEMO_TENANT_NAME'),
     password: read('DEMO_PASSWORD'),
   };
+}
+
+                                                                                              
+function registeredReadinessChecks(): string[] {
+  const source = readFileSync(join(applicationDirectory, 'src', 'bootstrap.ts'), 'utf8');
+  const names: string[] = [];
+
+  for (const match of source.matchAll(/health\.register\(\{\s*name: '(\w+)'/g)) {
+    names.push(match[1] ?? '');
+  }
+
+  return names;
 }
 
 process.exitCode = main();

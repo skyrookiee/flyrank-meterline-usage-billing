@@ -281,6 +281,10 @@ export const REPOSITORY_CHECKS: readonly RepositoryCheck[] = [
     command: 'read the domain model and the migrations the service ships',
   },
   {
+    name: "The runbook's readiness answers",
+    command: 'read the runbook and the checks the service registers',
+  },
+  {
     name: 'The published catalogue',
     command: 'read the seeded catalogue and the interface contract',
   },
@@ -4368,6 +4372,58 @@ export function modelTables(facts: {
   }
 
   return { tables: created.size, mismatches };
+}
+
+export interface ReadinessExamples {
+  readonly examples: number;
+                                                                             
+  readonly mismatches: readonly string[];
+}
+
+   
+                                                                                       
+  
+                                                                                            
+                                                                                              
+                                                  
+  
+                                                                             
+                                                                                          
+   
+export function readinessExamples(facts: {
+  readonly runbook: string;
+  readonly checks: readonly string[];
+}): ReadinessExamples {
+  const mismatches: string[] = [];
+  const examples = [...facts.runbook.matchAll(/`(\{[^`]*"checks"[^`]*\})`/g)].map(
+    (match) => match[1] ?? '',
+  );
+
+  for (const example of examples) {
+    const start = example.indexOf('"checks"');
+    const brace = example.indexOf('{', start);
+    const named = [...example.slice(brace + 1).matchAll(/"([a-z][A-Za-z0-9]*)"\s*:\s*\{/g)].map(
+      (match) => match[1] ?? '',
+    );
+
+    for (const check of facts.checks) {
+      if (!named.includes(check)) {
+        mismatches.push(
+          `the runbook's readiness example ${example} does not name the ${check} check, which the service runs.`,
+        );
+      }
+    }
+
+    for (const check of named) {
+      if (!facts.checks.includes(check)) {
+        mismatches.push(
+          `the runbook's readiness example ${example} names the ${check} check, which the service does not run.`,
+        );
+      }
+    }
+  }
+
+  return { examples: examples.length, mismatches };
 }
 
    
