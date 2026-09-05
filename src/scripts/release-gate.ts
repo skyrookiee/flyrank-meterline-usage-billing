@@ -59,6 +59,7 @@ import {
   contractFields,
   modelTables,
   moneyFields,
+  submissionPack,
   readinessExamples,
   demoAccount,
   ticketIdentifiers,
@@ -367,6 +368,11 @@ function main(): number {
     checks: registeredReadinessChecks(),
   });
   const money = moneyFields({ contract });
+  const pack = submissionPack({
+    readme: readFileSync(join(repositoryRoot, 'README.md'), 'utf8'),
+    manifest: readFileSync(join(repositoryRoot, 'capstone.yaml'), 'utf8'),
+    buildLog: readFileSync(join(repositoryRoot, 'BUILDLOG.md'), 'utf8'),
+  });
   const documentCounts = statedIncrementCounts({
     documents: currentStateDocuments().map((file) => ({
       name: file.path.split(/[\\/]/).pop() ?? file.path,
@@ -672,6 +678,10 @@ function main(): number {
     "The contract's money fields": {
       passed: money.mismatches.length === 0,
       reason: money.mismatches.join('; '),
+    },
+    'The submission pack': {
+      passed: pack.mismatches.length === 0,
+      reason: pack.mismatches.join('; '),
     },
     'The delivery sequence': {
       passed: sequence.mismatches.length === 0,
