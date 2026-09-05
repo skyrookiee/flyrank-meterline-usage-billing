@@ -8,6 +8,7 @@ import { MigrationRunner } from '../../src/database/migration-runner';
 import { readMigrations } from '../../src/database/migrations';
 import { AccessTokenService } from '../../src/identity/access-token';
 import { reserveFreePort } from '../helpers/app-process';
+import { permitDestination } from '../helpers/network-guard';
 import { captureLogLines } from '../helpers/log-capture';
 import { startTestDatabase } from '../helpers/postgres';
 import type { TestDatabase } from '../helpers/postgres';
@@ -322,6 +323,13 @@ function summarise(journey: Journey): unknown {
 }
 
 describe('the identity journey', () => {
+  beforeEach(() => {
+                                                                                    
+                                                                                    
+                                                                            
+    permitDestination('localhost', 9100);
+  });
+
   let database: TestDatabase;
   let application: DatabaseClient;
   let service: RunningService;
