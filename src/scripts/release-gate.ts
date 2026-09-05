@@ -149,7 +149,7 @@ function main(): number {
   }));
   const hygiene = deliveryHygiene(ledgerRows(), commits(), [
     ...commits().map((commit) => commit.hash),
-    ...documentationHashes(),
+    ...knownHashes(),
   ]);
   const evidenceTable = evidenceCounts(readFileSync(join(repositoryRoot, 'EVIDENCE.md'), 'utf8'));
   const staleNotes = staleEvidenceNotes(readFileSync(join(repositoryRoot, 'EVIDENCE.md'), 'utf8'));
@@ -901,13 +901,12 @@ function ledgerRows(): { increment: string; commit: string | undefined }[] {
 }
 
    
-                                               
+                                  
   
-                                                                                              
-                                                                                            
-                                                    
+                                                                                           
+                                                                           
    
-function documentationHashes(): string[] {
+function knownHashes(): string[] {
   const run = runCommand('git log --format=%H', repositoryRoot);
   if (run.status !== 0) {
     return [];
@@ -919,8 +918,16 @@ function documentationHashes(): string[] {
     .filter((line) => /^[0-9a-f]{40}$/.test(line));
 }
 
+   
+                                                                             
+  
+                                                                                            
+                                                                                           
+                                                                                        
+                                      
+   
 function commits(): { hash: string; increments: string[] }[] {
-  const run = runCommand('git log --format=%h%x09%s', applicationDirectory);
+  const run = runCommand('git log --format=%h%x09%s -- workspace/', repositoryRoot);
   const found: { hash: string; increments: string[] }[] = [];
 
   for (const line of run.output.split(/\r?\n/)) {
@@ -937,9 +944,9 @@ function commits(): { hash: string; increments: string[] }[] {
   return found;
 }
 
-                                                                         
+                                                                     
 function commitSubjects(): string[] {
-  const run = runCommand('git log --format=%s', applicationDirectory);
+  const run = runCommand('git log --format=%s -- workspace/', repositoryRoot);
 
   return run.output.split(/\r?\n/).filter((line) => line.trim().length > 0);
 }
