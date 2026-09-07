@@ -14,12 +14,23 @@ export interface MoneyFields {
 }
 
    
+                                                                   
+  
+                                                                                       
+                                                                                              
+                                                                                            
+                                                                                          
+                              
+   
+const UNIT_PRICE_PLACES: readonly string[] = ['pricing', 'breakdown'];
+
+   
                                                                                              
   
                                                                                            
                                                                                            
                                                                                       
-                   
+                                                                                    
   
                                       
                                                                                               
@@ -47,16 +58,16 @@ export function moneyFields(facts: { readonly contract: string }): MoneyFields {
                                                                         
   
                                               
-                                                         
+                                                           
                                                    
                                                         
    
-function moneyCount(value: unknown, insidePricing: boolean, mismatches: string[]): number {
+function moneyCount(value: unknown, insideUnitPrice: boolean, mismatches: string[]): number {
   let fields = 0;
 
   if (Array.isArray(value)) {
     for (const item of value) {
-      fields += moneyCount(item, insidePricing, mismatches);
+      fields += moneyCount(item, insideUnitPrice, mismatches);
     }
 
     return fields;
@@ -77,13 +88,13 @@ function moneyCount(value: unknown, insidePricing: boolean, mismatches: string[]
 
     const twin = key.replace(/Nano$/, 'Usd');
 
-    if (!insidePricing && !(twin in record)) {
+    if (!insideUnitPrice && !(twin in record)) {
       mismatches.push(`the contract's example names ${key} and no ${twin} beside it.`);
     }
   }
 
   for (const [key, child] of Object.entries(record)) {
-    fields += moneyCount(child, insidePricing || key === 'pricing', mismatches);
+    fields += moneyCount(child, insideUnitPrice || UNIT_PRICE_PLACES.includes(key), mismatches);
   }
 
   return fields;
