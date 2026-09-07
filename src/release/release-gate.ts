@@ -113,6 +113,8 @@ export type { ConfigurationContract, DemoAccount } from './project-facts';
 export { configurationContract, demoAccount } from './project-facts';
 export type { ModelTables, ReadinessExamples } from './model';
 export { modelTables, readinessExamples } from './model';
+export type { ContractAnswer, ContractResponses, ServedAnswer } from './contract-responses';
+export { answerFields, contractAnswers, contractResponses } from './contract-responses';
 export type { MoneyFields } from './money';
 export { moneyFields } from './money';
 export type { BriefRequirements, SubmissionPack } from './submission-pack';
