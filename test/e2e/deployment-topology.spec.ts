@@ -20,7 +20,7 @@ const FACTS = {
 };
 
 describe('the shape of the deployment', () => {
-  it('E2E-REL-58 keeps every claim the project makes about the deployment', () => {
+  it('E2E-REL-61 keeps every claim the project makes about the deployment', () => {
     const topology = deploymentTopology(FACTS);
 
     console.log('the topology', topology);
@@ -28,28 +28,28 @@ describe('the shape of the deployment', () => {
     expect(topology.mismatches).toEqual([]);
   });
 
-  it('E2E-REL-58 holds one service in the compose file', () => {
+  it('E2E-REL-61 holds one service in the compose file', () => {
     const topology = deploymentTopology(FACTS);
 
     expect(topology.services).toBe(1);
     expect(topology.serviceNames).toEqual(['app']);
   });
 
-  it("E2E-REL-58 injects the operator's environment file and publishes the port", () => {
+  it("E2E-REL-61 injects the operator's environment file and publishes the port", () => {
     const topology = deploymentTopology(FACTS);
 
     expect(topology.injectsEnvironment).toBe(true);
     expect(topology.publishesPort).toBe(true);
   });
 
-  it("E2E-REL-58 holds the database and the project's source in the one image", () => {
+  it("E2E-REL-61 holds the database and the project's source in the one image", () => {
     const topology = deploymentTopology(FACTS);
 
     expect(topology.carriesDatabase).toBe(true);
     expect(topology.carriesSource).toBe(true);
   });
 
-  it('E2E-REL-58 reports a compose file that declares a second service', () => {
+  it('E2E-REL-61 reports a compose file that declares a second service', () => {
     const withASecondService = FACTS.compose.replace(
       'services:\n',
       'services:\n  worker:\n    image: meterline\n',
@@ -65,7 +65,7 @@ describe('the shape of the deployment', () => {
     expect(topology.mismatches.join(' ')).toContain('declares 2 services');
   });
 
-  it("E2E-REL-58 reports an image that does not carry the project's source", () => {
+  it("E2E-REL-61 reports an image that does not carry the project's source", () => {
     const withoutSource = FACTS.dockerfile
       .split('\n')
       .filter((line) => !line.includes('/app/src ./src'))
