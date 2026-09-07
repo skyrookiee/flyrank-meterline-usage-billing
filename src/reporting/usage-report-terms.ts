@@ -1,0 +1,215 @@
+   
+                                            
+  
+                                                                                     
+                                                                                     
+                                                                                   
+               
+   
+
+import { renderUsd } from '../costing/cost-engine';
+import type { PlanTerms } from '../costing/plan-catalogue';
+import { MAX_EXACT_INTEGER } from '../database/exact-integer';
+import { multiplyExact } from '../database/exact-integer';
+import type { ReadColumn } from '../database/row-mapper';
+import type { ReadValues } from '../database/row-mapper';
+import { ServiceError } from '../errors/service-error';
+import type { DimensionUsage } from '../metering/usage-ledger';
+import { remainingAllowance } from '../quota/admission';
+import type { SubscriptionState } from '../quota/subscription';
+
+import type {
+  BudgetReport,
+  DimensionReport,
+  PeriodBounds,
+  PeriodResolution,
+  UsageAggregate,
+} from './usage-report-types';
+
+export const PERIOD_COLUMNS = [
+  { name: 'period_start', kind: 'timestamp' },
+  { name: 'period_end', kind: 'timestamp' },
+] as const satisfies readonly ReadColumn[];
+
+const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?(Z|[+-]\d{2}:\d{2})$/;
+
+   
+                           
+  
+                                                                                              
+                                                                                                 
+                                                                                          
+   
+export function dimensionReport(used: number, limit: number, costNano: number): DimensionReport {
+  return {
+    used,
+    limit,
+    remaining: remainingAllowance(limit, used),
+    costNano,
+    costUsd: renderUsd(costNano),
+  };
+}
+
+   
+                               
+  
+                                                                                                 
+                                                                                                
+                                                                                        
+   
+export function budgetReport(limitNano: number, usedNano: number): BudgetReport {
+  const remainingNano = remainingAllowance(limitNano, usedNano);
+  return {
+    limitNano,
+    limitUsd: renderUsd(limitNano),
+    usedNano,
+    usedUsd: renderUsd(usedNano),
+    remainingNano,
+    remainingUsd: renderUsd(remainingNano),
+  };
+}
+
+   
+                                     
+  
+                                                                                                
+                                                                                            
+                                                            
+   
+export function summarise(rows: readonly DimensionUsage[]): UsageAggregate {
+  let apiCallUsed = 0;
+  let apiCallCost = 0;
+  let aiTokenUsed = 0;
+  let aiTokenCost = 0;
+
+  for (const row of rows) {
+    if (row.dimension === 'api_call') {
+      apiCallUsed += row.quantity;
+      apiCallCost += row.costNano;
+    } else if (row.dimension === 'ai_token') {
+      aiTokenUsed += row.quantity;
+      aiTokenCost += row.costNano;
+    }
+  }
+
+  return {
+    apiCall: { used: apiCallUsed, costNano: apiCallCost },
+    aiToken: { used: aiTokenUsed, costNano: aiTokenCost },
+    totalCostNano: apiCallCost + aiTokenCost,
+  };
+}
+
+   
+                              
+  
+                                                                                          
+                                                                                             
+                                                                                                 
+                                                                                                
+              
+   
+export function resolvePeriod(
+  requested: unknown,
+  current: PeriodBounds | undefined,
+  held: readonly PeriodBounds[],
+): PeriodResolution {
+  if (current === undefined) {
+    return { kind: 'unknown' };
+  }
+  if (requested === undefined || requested === 'current') {
+    return { kind: 'resolved', period: current };
+  }
+  if (typeof requested !== 'string' || !INSTANT.test(requested)) {
+    return { kind: 'invalid' };
+  }
+
+  const start = new Date(requested);
+  if (Number.isNaN(start.getTime())) {
+    return { kind: 'invalid' };
+  }
+
+  const match = held.find((period) => period.start.getTime() === start.getTime());
+  if (match !== undefined) {
+    return { kind: 'resolved', period: match };
+  }
+  if (current.start.getTime() === start.getTime()) {
+    return { kind: 'resolved', period: current };
+  }
+  return { kind: 'unknown' };
+}
+
+   
+                                                 
+  
+                                                                                              
+                                                                                          
+   
+export function additionalCharges(totals: UsageAggregate, plan: PlanTerms): number {
+  if (plan.overagePriceNano === null) {
+    return 0;
+  }
+
+  const beyond =
+    Math.max(0, totals.apiCall.used - plan.apiCallLimit) +
+    Math.max(0, totals.aiToken.used - plan.aiTokenLimit);
+
+  return multiplyExact(beyond, plan.overagePriceNano, 'overage_cost_nano');
+}
+
+   
+                                        
+  
+                                                                                              
+                                                                                                
+                                                                               
+  
+                                                                                              
+                                                                                           
+                                                                                            
+         
+  
+                                                                                            
+                                                                                        
+  
+                                                                                                
+                                                                                               
+   
+export function projectCost(costNano: number, periodMs: number, elapsedMs: number): number {
+  if (costNano <= 0 || elapsedMs <= 0 || periodMs <= 0) {
+    return 0;
+  }
+
+  const projected = (BigInt(costNano) * BigInt(periodMs)) / BigInt(elapsedMs);
+  if (projected > BigInt(MAX_EXACT_INTEGER)) {
+    return MAX_EXACT_INTEGER;
+  }
+
+  return Number(projected);
+}
+
+                                                          
+export function elapsedOf(period: PeriodBounds, now: Date): number {
+  const periodMs = period.end.getTime() - period.start.getTime();
+  return Math.min(periodMs, Math.max(0, now.getTime() - period.start.getTime()));
+}
+
+                                     
+export function boundsOf(subscription: SubscriptionState): PeriodBounds {
+  return { start: subscription.periodStart, end: subscription.periodEnd };
+}
+
+export function toPeriod(values: ReadValues<typeof PERIOD_COLUMNS>): PeriodBounds {
+  return { start: values.period_start, end: values.period_end };
+}
+
+                                                          
+export function invalidPeriod(): ServiceError {
+  return new ServiceError('VALIDATION_ERROR', 'The request failed validation.', {
+    fields: [{ field: 'period', reason: 'The period is not the start of a period.' }],
+  });
+}
+
+                                                        
+export function unknownPeriod(): ServiceError {
+  return new ServiceError('NOT_FOUND', 'The period was not found.');
+}
