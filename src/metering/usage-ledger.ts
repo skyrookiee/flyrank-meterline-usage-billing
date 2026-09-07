@@ -1,11 +1,52 @@
+   
+                    
+  
+                                                                                       
+                                         
+   
+
 import { randomUUID } from 'node:crypto';
 import type { Clock } from '../clock';
 import type { DatabaseClient } from '../database/database-client';
 import type { ReadLayer } from '../database/read-layer';
 import { mapRow } from '../database/row-mapper';
-import type { ReadColumn, ReadValues } from '../database/row-mapper';
 import { ServiceError } from '../errors/service-error';
-import type { UsageDimension } from '../errors/catalogue';
+import {
+  buildEvent,
+  snapshotOf,
+  storedSnapshot,
+  toEvent,
+  toTotals,
+  toDimensionUsage,
+  EVENT_COLUMNS,
+  TOTAL_COLUMNS,
+  DIMENSION_TOTAL_COLUMNS,
+  PERIOD_COLUMNS,
+} from './usage-ledger-rows';
+
+export * from './usage-ledger-types';
+export {
+  buildEvent,
+  snapshotOf,
+  storedSnapshot,
+  toEvent,
+  toTotals,
+  toDimensionUsage,
+  EVENT_COLUMNS,
+  TOTAL_COLUMNS,
+  DIMENSION_TOTAL_COLUMNS,
+  PERIOD_COLUMNS,
+} from './usage-ledger-rows';
+import type {
+  EventPeriod,
+  EventRequest,
+  EventValues,
+  EventIdentity,
+  UsageEvent,
+  WriteOutcome,
+  UsageTotals,
+  DimensionUsage,
+} from './usage-ledger-types';
 
    
                     
@@ -20,110 +61,6 @@ import type { UsageDimension } from '../errors/catalogue';
                                                                         
    
 
-export interface EventPeriod {
-  readonly start: Date;
-  readonly end: Date;
-}
-
-export interface EventRequest {
-  readonly tenantId: string;
-  readonly idempotencyKey: string;
-  readonly requestFingerprint: string;
-  readonly costNano: number;
-  readonly pricingVersion: string;
-  readonly dimension: UsageDimension;
-  readonly quantity: number;
-  readonly provider: string;
-                                                                     
-  readonly providerRequestId: string | null;
-  readonly usageDetail: Record<string, unknown> | null;
-}
-
-export interface EventValues {
-  readonly usageDimension: string;
-  readonly usageType: string;
-  readonly quantity: number;
-  readonly provider: string;
-  readonly providerRequestId: string | null;
-  readonly pricingVersion: string;
-  readonly usageDetail: Record<string, unknown> | null;
-  readonly periodStart: Date;
-  readonly periodEnd: Date;
-}
-
-export interface EventIdentity {
-  readonly id: string;
-  readonly createdAt: Date;
-}
-
-export interface UsageEvent {
-  readonly id: string;
-  readonly tenantId: string;
-  readonly idempotencyKey: string;
-  readonly requestFingerprint: string;
-  readonly usageDimension: string;
-  readonly usageType: string;
-  readonly quantity: number;
-  readonly costNano: number;
-  readonly periodStart: Date;
-  readonly periodEnd: Date;
-  readonly usageDetail: Record<string, unknown> | null;
-  readonly responseSnapshot: string;
-  readonly provider: string;
-  readonly providerRequestId: string | null;
-  readonly pricingVersion: string;
-  readonly createdAt: Date;
-}
-
-export type WriteOutcome =
-  | { readonly outcome: 'inserted'; readonly event: UsageEvent }
-  | { readonly outcome: 'already present'; readonly event: UsageEvent };
-
-export interface UsageTotals {
-  readonly quantity: number;
-  readonly costNano: number;
-}
-
-export interface DimensionUsage extends UsageTotals {
-  readonly dimension: string;
-}
-
-const EVENT_COLUMNS = [
-  { name: 'id', kind: 'uuid' },
-  { name: 'tenant_id', kind: 'uuid' },
-  { name: 'idempotency_key', kind: 'text' },
-  { name: 'request_fingerprint', kind: 'text' },
-  { name: 'usage_dimension', kind: 'text' },
-  { name: 'usage_type', kind: 'text' },
-  { name: 'quantity', kind: 'integer' },
-  { name: 'cost_nano', kind: 'amount' },
-  { name: 'period_start', kind: 'timestamp' },
-  { name: 'period_end', kind: 'timestamp' },
-  { name: 'usage_detail', kind: 'optional_json' },
-  { name: 'response_snapshot', kind: 'text' },
-  { name: 'provider', kind: 'text' },
-  { name: 'provider_request_id', kind: 'optional_text' },
-  { name: 'pricing_version', kind: 'text' },
-  { name: 'created_at', kind: 'timestamp' },
-] as const satisfies readonly ReadColumn[];
-
-const TOTAL_COLUMNS = [
-  { name: 'quantity', kind: 'integer', aggregate: 'sum' },
-  { name: 'cost_nano', kind: 'amount', aggregate: 'sum' },
-] as const satisfies readonly ReadColumn[];
-
-const DIMENSION_TOTAL_COLUMNS = [
-  { name: 'usage_dimension', kind: 'text' },
-  { name: 'quantity', kind: 'integer', aggregate: 'sum' },
-  { name: 'cost_nano', kind: 'amount', aggregate: 'sum' },
-] as const satisfies readonly ReadColumn[];
-
-                                                          
-const PERIOD_COLUMNS = [
-  { name: 'current_period_start', kind: 'timestamp' },
-  { name: 'current_period_end', kind: 'timestamp' },
-] as const satisfies readonly ReadColumn[];
-
 interface PendingEvent extends EventValues {
   readonly id: string;
   readonly tenantId: string;
@@ -132,50 +69,6 @@ interface PendingEvent extends EventValues {
   readonly costNano: number;
   readonly responseSnapshot: string;
   readonly createdAt: Date;
-}
-
-   
-                               
-  
-                                                                                             
-                                                                                                 
-                          
-   
-export function buildEvent(request: EventRequest, period: EventPeriod): EventValues {
-  return {
-    usageDimension: request.dimension,
-    usageType: request.dimension,
-    quantity: request.quantity,
-    provider: request.provider,
-    providerRequestId: request.providerRequestId,
-    pricingVersion: request.pricingVersion,
-    usageDetail: request.usageDetail,
-    periodStart: period.start,
-    periodEnd: period.end,
-  };
-}
-
-   
-                                                
-  
-                                                                                       
-                                                                 
-   
-export function snapshotOf(response: Record<string, unknown>): string {
-  return JSON.stringify(response);
-}
-
-   
-                                      
-  
-                                                                                          
-                                                                                           
-                                                                                              
-                                                                                           
-            
-   
-function storedSnapshot(snapshot: string): string {
-  return JSON.stringify(snapshot);
 }
 
 export class UsageLedger {
@@ -330,37 +223,4 @@ export class UsageLedger {
     }
     return period;
   }
-}
-
-function toEvent(values: ReadValues<typeof EVENT_COLUMNS>): UsageEvent {
-  return {
-    id: values.id,
-    tenantId: values.tenant_id,
-    idempotencyKey: values.idempotency_key,
-    requestFingerprint: values.request_fingerprint,
-    usageDimension: values.usage_dimension,
-    usageType: values.usage_type,
-    quantity: values.quantity,
-    costNano: values.cost_nano,
-    periodStart: values.period_start,
-    periodEnd: values.period_end,
-    usageDetail: values.usage_detail,
-    responseSnapshot: values.response_snapshot,
-    provider: values.provider,
-    providerRequestId: values.provider_request_id,
-    pricingVersion: values.pricing_version,
-    createdAt: values.created_at,
-  };
-}
-
-function toTotals(values: ReadValues<typeof TOTAL_COLUMNS>): UsageTotals {
-  return { quantity: values.quantity, costNano: values.cost_nano };
-}
-
-function toDimensionUsage(values: ReadValues<typeof DIMENSION_TOTAL_COLUMNS>): DimensionUsage {
-  return {
-    dimension: values.usage_dimension,
-    quantity: values.quantity,
-    costNano: values.cost_nano,
-  };
 }
