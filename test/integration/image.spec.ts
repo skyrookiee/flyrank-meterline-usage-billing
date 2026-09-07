@@ -182,6 +182,7 @@ describe('the published image', () => {
     expect(policyViolations(content, developmentDependencies)).toEqual([]);
     expect(entries).toContain('dist');
     expect(entries).toContain('db');
+    expect(entries).toContain('src');
     expect(entries).not.toContain('test');
     expect(entries).not.toContain('.env');
   });

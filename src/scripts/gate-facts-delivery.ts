@@ -15,6 +15,7 @@ import {
   deliverySequence,
   demoAccount,
   eventOutcomes,
+  deploymentTopology,
   imageNameAgreement,
   matrixCoverage,
   modelTables,
@@ -121,6 +122,10 @@ export function deliveryFacts(project: ProjectFacts) {
       },
     ],
   });
+  const topology = deploymentTopology({
+    compose: readFileSync(join(applicationDirectory, 'docker-compose.yml'), 'utf8'),
+    dockerfile: readFileSync(join(applicationDirectory, 'Dockerfile'), 'utf8'),
+  });
   const errorCodes = contractErrorCodes({
     contract,
     catalogue: readFileSync(join(applicationDirectory, 'src', 'errors', 'catalogue.ts'), 'utf8'),
@@ -180,6 +185,7 @@ export function deliveryFacts(project: ProjectFacts) {
     journeys,
     figures,
     image,
+    topology,
     errorCodes,
     surface,
     specifications,

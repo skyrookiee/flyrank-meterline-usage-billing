@@ -59,14 +59,28 @@ describe('the content policy of the published image', () => {
 
     expect(violations).toEqual([
       'the image is missing dist',
+      'the image is missing src',
       'the image is missing package.json',
       'the image is missing db',
     ]);
   });
 
-  it('forbids the entries that carry the sources and the tests', () => {
+  it('forbids the entries that carry the tests and the credentials', () => {
     expect(FORBIDDEN_IMAGE_ENTRIES).toContain('test');
-    expect(FORBIDDEN_IMAGE_ENTRIES).toContain('src');
     expect(FORBIDDEN_IMAGE_ENTRIES).toContain('.env');
+  });
+
+  it("requires the project's own source, so that the container holds the project", () => {
+    expect(REQUIRED_IMAGE_ENTRIES).toContain('src');
+    expect(FORBIDDEN_IMAGE_ENTRIES).not.toContain('src');
+  });
+
+  it('names the source that is missing', () => {
+    const violations = policyViolations(
+      { applicationEntries: ['node_modules'], installedPackages: [] },
+      developmentDependencies,
+    );
+
+    expect(violations).toContain('the image is missing src');
   });
 });

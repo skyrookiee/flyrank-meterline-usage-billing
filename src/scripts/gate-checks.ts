@@ -42,6 +42,7 @@ export function checks(gathered: Facts): Record<string, CheckOutcome> {
     port,
 
     image,
+    topology,
     errorCodes,
     surface,
     matrix,
@@ -122,6 +123,10 @@ export function checks(gathered: Facts): Record<string, CheckOutcome> {
     'The delivery records': {
       passed: records.mismatches.length === 0,
       reason: records.mismatches.join('; '),
+    },
+    "The deployment's shape": {
+      passed: topology.mismatches.length === 0,
+      reason: topology.mismatches.join('; '),
     },
     "The contract's public routes": {
       passed: surface.mismatches.length === 0,

@@ -23,8 +23,13 @@ RUN npm prune --omit=dev
 
 COPY db ./db
 
-                                                                                         
-              
+                                                                                
+ 
+                                                                                            
+                                                                                          
+                                                                                           
+                                                                                          
+                        
 FROM node:22-bookworm AS runtime
 
                                                                                           
@@ -57,6 +62,17 @@ COPY --from=dependencies /app/node_modules ./node_modules
 COPY --from=dependencies /app/dist ./dist
 COPY --from=dependencies /app/package.json ./package.json
 COPY --from=dependencies /app/db ./db
+
+                                                      
+ 
+                                                                                            
+                                                                                     
+                                                                                         
+                                                                                            
+                                                                             
+COPY --from=dependencies /app/src ./src
+COPY --from=dependencies /app/tsconfig.json ./tsconfig.json
+COPY --from=dependencies /app/tsconfig.build.json ./tsconfig.build.json
 
                                                                                          
                                                                                    

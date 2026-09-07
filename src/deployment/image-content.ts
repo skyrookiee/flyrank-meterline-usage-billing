@@ -5,10 +5,16 @@
                                                                                          
                                                                                          
                                                         
+  
+                                                                                             
+                                                                                        
+                                                                                          
+                                             
    
 
 export const REQUIRED_IMAGE_ENTRIES: readonly string[] = [
   'dist',
+  'src',
   'node_modules',
   'package.json',
   'db',
@@ -17,7 +23,6 @@ export const REQUIRED_IMAGE_ENTRIES: readonly string[] = [
                                                              
 export const FORBIDDEN_IMAGE_ENTRIES: readonly string[] = [
   'test',
-  'src',
   'coverage',
   '.env',
   '.env.example',
