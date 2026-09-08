@@ -1,0 +1,45 @@
+   
+                                              
+  
+                                                                                      
+                                                     
+   
+
+import { join } from 'node:path';
+
+   
+                                                                     
+  
+                                                                                          
+                                                                                             
+                                                     
+   
+
+export const MIGRATIONS = join(__dirname, '..', '..', 'db', 'migrations');
+
+export const TENANTS_COLUMNS = [
+  { name: 'id', type: 'uuid', nullable: 'NO', default: 'gen_random_uuid' },
+  { name: 'name', type: 'text', nullable: 'NO', default: null },
+  { name: 'slug', type: 'text', nullable: 'NO', default: null },
+  { name: 'status', type: 'tenant_status', nullable: 'NO', default: 'active' },
+  { name: 'created_at', type: 'timestamptz', nullable: 'NO', default: 'now' },
+  { name: 'updated_at', type: 'timestamptz', nullable: 'NO', default: 'now' },
+];
+
+export const USERS_COLUMNS = [
+  { name: 'id', type: 'uuid', nullable: 'NO', default: 'gen_random_uuid' },
+  { name: 'tenant_id', type: 'uuid', nullable: 'NO', default: null },
+  { name: 'email', type: 'citext', nullable: 'NO', default: null },
+  { name: 'password_hash', type: 'text', nullable: 'NO', default: null },
+  { name: 'role', type: 'text', nullable: 'NO', default: 'owner' },
+  { name: 'created_at', type: 'timestamptz', nullable: 'NO', default: 'now' },
+  { name: 'updated_at', type: 'timestamptz', nullable: 'NO', default: 'now' },
+];
+
+export interface Refusal {
+  readonly code: string;
+  readonly constraint: string | undefined;
+  readonly message: string;
+}
+
+                                                               
