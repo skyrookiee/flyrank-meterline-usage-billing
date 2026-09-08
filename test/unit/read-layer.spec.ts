@@ -163,7 +163,8 @@ describe('the read layer', () => {
       'metering/usage-ledger-rows.ts',
       'metering/usage-ledger.ts',
       'operations/operator-listing.ts',
-      'payments/provider-event-effects.ts',
+      'payments/provider-event-subject.ts',
+      'payments/provider-event-subscription.ts',
     ]);
   });
 });

@@ -24,6 +24,7 @@ import { CheckoutAction } from './payments/checkout-action';
 import { ProviderCustomerBinder } from './payments/provider-customer';
 import { ProviderEventAction } from './payments/provider-event-action';
 import { ProviderEventEffects } from './payments/provider-event-effects';
+import { SubscriptionStore } from './payments/provider-event-subscription';
 import { ProviderEventReceipts } from './payments/provider-event-receipt';
 import { SignatureVerifier } from './payments/signature-verifier';
 import { SubscriptionRead } from './payments/subscription-read';
@@ -97,10 +98,16 @@ export function providers(): Provider[] {
       useFactory: (clock: Clock) => new ProviderEventReceipts(clock),
     },
     {
-      provide: ProviderEventEffects,
+      provide: SubscriptionStore,
       inject: [SERVICE_CONFIGURATION, CLOCK, ReadLayer],
       useFactory: (validated: ServiceConfiguration, clock: Clock, reads: ReadLayer) =>
-        new ProviderEventEffects(validated, clock, reads),
+        new SubscriptionStore(validated, clock, reads),
+    },
+    {
+      provide: ProviderEventEffects,
+      inject: [CLOCK, SubscriptionStore],
+      useFactory: (clock: Clock, store: SubscriptionStore) =>
+        new ProviderEventEffects(clock, store),
     },
     {
       provide: ProviderEventAction,
