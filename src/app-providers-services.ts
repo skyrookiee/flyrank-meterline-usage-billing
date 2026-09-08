@@ -1,0 +1,120 @@
+   
+                                                      
+  
+                                                                                     
+                                                                                             
+                              
+   
+
+import type { Provider } from '@nestjs/common';
+import { AiConcurrency } from './ai/concurrency';
+import { GenerateAction } from './ai/generate-action';
+import { ProviderAdapter } from './ai/provider-adapter';
+import { normaliseUsage } from './ai/usage-normaliser';
+import { CLOCK } from './clock';
+import type { Clock } from './clock';
+import type { ServiceConfiguration } from './config/configuration';
+import { SERVICE_CONFIGURATION } from './config/configuration';
+import { PlanCatalogue } from './costing/plan-catalogue';
+import { DatabaseClient } from './database/database-client';
+import { ReadLayer } from './database/read-layer';
+import { MeteringCommand } from './metering/metering-command';
+import { PaymentAdapter } from './payments/payment-adapter';
+import { CheckoutAction } from './payments/checkout-action';
+import { ProviderCustomerBinder } from './payments/provider-customer';
+import { ProviderEventAction } from './payments/provider-event-action';
+import { ProviderEventEffects } from './payments/provider-event-effects';
+import { ProviderEventReceipts } from './payments/provider-event-receipt';
+import { SignatureVerifier } from './payments/signature-verifier';
+import { SubscriptionRead } from './payments/subscription-read';
+
+   
+                                   
+  
+                                                       
+   
+export function providers(): Provider[] {
+  return [
+    {
+      provide: AiConcurrency,
+      inject: [SERVICE_CONFIGURATION],
+      useFactory: (validated: ServiceConfiguration) =>
+        new AiConcurrency(validated.aiMaxConcurrencyPerTenant),
+    },
+    {
+      provide: ProviderAdapter,
+      inject: [SERVICE_CONFIGURATION],
+      useFactory: (validated: ServiceConfiguration) =>
+        new ProviderAdapter(validated, (section, surface) => {
+          const outcome = normaliseUsage(section, surface);
+          return outcome.accepted ? outcome.report : null;
+        }),
+    },
+    {
+      provide: GenerateAction,
+      inject: [MeteringCommand, ProviderAdapter, AiConcurrency, SERVICE_CONFIGURATION],
+      useFactory: (
+        metering: MeteringCommand,
+        provider: ProviderAdapter,
+        concurrency: AiConcurrency,
+        validated: ServiceConfiguration,
+      ) => new GenerateAction(metering, provider, concurrency, validated),
+    },
+    {
+      provide: PaymentAdapter,
+      inject: [SERVICE_CONFIGURATION],
+      useFactory: (validated: ServiceConfiguration) => new PaymentAdapter(validated),
+    },
+    {
+      provide: ProviderCustomerBinder,
+      inject: [DatabaseClient, ReadLayer],
+      useFactory: (database: DatabaseClient, reads: ReadLayer) =>
+        new ProviderCustomerBinder(database, reads),
+    },
+    {
+      provide: CheckoutAction,
+      inject: [PlanCatalogue, PaymentAdapter, SERVICE_CONFIGURATION, ProviderCustomerBinder],
+      useFactory: (
+        catalogue: PlanCatalogue,
+        provider: PaymentAdapter,
+        validated: ServiceConfiguration,
+        bindings: ProviderCustomerBinder,
+      ) => new CheckoutAction(catalogue, provider, validated, bindings),
+    },
+    {
+      provide: SignatureVerifier,
+      inject: [SERVICE_CONFIGURATION, CLOCK],
+      useFactory: (validated: ServiceConfiguration, clock: Clock) =>
+        new SignatureVerifier(
+          validated.stripeWebhookSecret.value(),
+          validated.stripeWebhookToleranceSeconds,
+          clock,
+        ),
+    },
+    {
+      provide: ProviderEventReceipts,
+      inject: [CLOCK],
+      useFactory: (clock: Clock) => new ProviderEventReceipts(clock),
+    },
+    {
+      provide: ProviderEventEffects,
+      inject: [SERVICE_CONFIGURATION, CLOCK, ReadLayer],
+      useFactory: (validated: ServiceConfiguration, clock: Clock, reads: ReadLayer) =>
+        new ProviderEventEffects(validated, clock, reads),
+    },
+    {
+      provide: ProviderEventAction,
+      inject: [DatabaseClient, ProviderEventReceipts, ProviderEventEffects],
+      useFactory: (
+        database: DatabaseClient,
+        receipts: ProviderEventReceipts,
+        effects: ProviderEventEffects,
+      ) => new ProviderEventAction(database, receipts, effects),
+    },
+    {
+      provide: SubscriptionRead,
+      inject: [ReadLayer],
+      useFactory: (reads: ReadLayer) => new SubscriptionRead(reads),
+    },
+  ];
+}

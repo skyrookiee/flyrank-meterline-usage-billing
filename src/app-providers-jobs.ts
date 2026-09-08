@@ -1,0 +1,102 @@
+   
+                                                    
+  
+                                                                                     
+                                                                                         
+               
+   
+
+import type { Provider } from '@nestjs/common';
+import { JOB_BACKOFF_BASE_MS } from './config/configuration';
+import { JOB_BACKOFF_CEILING_MS } from './config/configuration';
+import { JOB_MAX_ATTEMPTS } from './config/configuration';
+import { DatabaseClient } from './database/database-client';
+import { JobRecords } from './jobs/job-records';
+import { JobRunner } from './jobs/job-runner';
+import { JobScheduler } from './jobs/job-scheduler';
+import { DEFAULT_TICK_MS } from './jobs/job-scheduler';
+import { jobDefinitions } from './jobs/registry';
+import { JOB_DEFINITIONS } from './jobs/registry';
+import type { JobDefinition } from './jobs/registry';
+import { RollupStore } from './jobs/rollup-store';
+import { ReconciliationStore } from './jobs/reconciliation-store';
+import { OperatorListing } from './operations/operator-listing';
+import { writeLog } from './logging/logger';
+import { PostgresJobLock } from './jobs/postgres-job-lock';
+import { ReadLayer } from './database/read-layer';
+import { UsageLedger } from './metering/usage-ledger';
+import { PaymentAdapter } from './payments/payment-adapter';
+
+   
+                                   
+  
+                                                       
+   
+export function providers(): Provider[] {
+  return [
+    {
+      provide: JobRecords,
+      inject: [DatabaseClient],
+      useFactory: (database: DatabaseClient) => new JobRecords(database),
+    },
+    {
+      provide: PostgresJobLock,
+      inject: [DatabaseClient],
+      useFactory: (database: DatabaseClient) => new PostgresJobLock(database),
+    },
+    {
+      provide: JobRunner,
+      inject: [JobRecords, PostgresJobLock],
+      useFactory: (records: JobRecords, lock: PostgresJobLock) =>
+        new JobRunner(records, lock, {
+          maxAttempts: JOB_MAX_ATTEMPTS,
+          backoffBaseMs: JOB_BACKOFF_BASE_MS,
+          backoffCeilingMs: JOB_BACKOFF_CEILING_MS,
+          wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+        }),
+    },
+    {
+      provide: RollupStore,
+      inject: [DatabaseClient],
+      useFactory: (database: DatabaseClient) => new RollupStore(database),
+    },
+    {
+      provide: OperatorListing,
+      inject: [DatabaseClient, ReadLayer],
+      useFactory: (database: DatabaseClient, reads: ReadLayer) =>
+        new OperatorListing(database, reads),
+    },
+    {
+      provide: JOB_DEFINITIONS,
+      inject: [ReadLayer, UsageLedger, RollupStore, ReconciliationStore, PaymentAdapter],
+      useFactory: (
+        reads: ReadLayer,
+        ledger: UsageLedger,
+        store: RollupStore,
+        reconciliation: ReconciliationStore,
+        payments: PaymentAdapter,
+      ) => jobDefinitions(reads, ledger, store, reconciliation, payments),
+    },
+    {
+      provide: ReconciliationStore,
+      inject: [DatabaseClient, ReadLayer],
+      useFactory: (database: DatabaseClient, reads: ReadLayer) =>
+        new ReconciliationStore(database, reads),
+    },
+    {
+      provide: JobScheduler,
+      inject: [JobRunner, JOB_DEFINITIONS],
+      useFactory: (runner: JobRunner, definitions: readonly JobDefinition[]) => {
+        const scheduler = new JobScheduler(runner, {
+          tickMs: DEFAULT_TICK_MS,
+          wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+          report: (event, detail) => writeLog('info', event, detail),
+        });
+        for (const definition of definitions) {
+          scheduler.register(definition);
+        }
+        return scheduler;
+      },
+    },
+  ];
+}

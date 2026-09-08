@@ -1,0 +1,105 @@
+   
+                                                           
+  
+                                                                                        
+                                                                                              
+                
+   
+
+import type { Provider } from '@nestjs/common';
+import { CLOCK } from './clock';
+import type { Clock } from './clock';
+import type { ServiceConfiguration } from './config/configuration';
+import { SERVICE_CONFIGURATION } from './config/configuration';
+import { PlanCatalogue } from './costing/plan-catalogue';
+import { DatabaseClient } from './database/database-client';
+import { ReadLayer } from './database/read-layer';
+import { MeteringCommand } from './metering/metering-command';
+import { QuotaAlertStore } from './metering/quota-alert-store';
+import { UsageLedger } from './metering/usage-ledger';
+import { UsageListing } from './metering/usage-listing';
+import { DEFAULT_OUTPUT_TOKEN_BUDGET } from './quota/admission';
+import { QuotaService } from './quota/quota-service';
+import { UsageReport } from './reporting/usage-report';
+import { Statement } from './reporting/statement';
+
+   
+                                   
+  
+                                                       
+   
+export function providers(): Provider[] {
+  return [
+    {
+      provide: UsageLedger,
+      inject: [DatabaseClient, ReadLayer, CLOCK],
+      useFactory: (database: DatabaseClient, reads: ReadLayer, clock: Clock) =>
+        new UsageLedger(database, reads, clock),
+    },
+    {
+      provide: UsageListing,
+      inject: [ReadLayer],
+      useFactory: (reads: ReadLayer) => new UsageListing(reads),
+    },
+    {
+      provide: PlanCatalogue,
+      inject: [ReadLayer],
+      useFactory: (reads: ReadLayer) => new PlanCatalogue(reads),
+    },
+    {
+      provide: UsageReport,
+      inject: [ReadLayer, UsageLedger, PlanCatalogue],
+      useFactory: (reads: ReadLayer, ledger: UsageLedger, catalogue: PlanCatalogue) =>
+        new UsageReport(reads, ledger, catalogue),
+    },
+    {
+      provide: Statement,
+      inject: [ReadLayer, PlanCatalogue],
+      useFactory: (reads: ReadLayer, catalogue: PlanCatalogue) => new Statement(reads, catalogue),
+    },
+    {
+      provide: QuotaService,
+      inject: [UsageLedger, ReadLayer, PlanCatalogue, CLOCK, SERVICE_CONFIGURATION, DatabaseClient],
+      useFactory: (
+        ledger: UsageLedger,
+        reads: ReadLayer,
+        catalogue: PlanCatalogue,
+        clock: Clock,
+        validated: ServiceConfiguration,
+        database: DatabaseClient,
+      ) =>
+        new QuotaService(
+          ledger,
+          reads,
+          catalogue,
+          clock,
+          validated.maxOutputTokens ?? DEFAULT_OUTPUT_TOKEN_BUDGET,
+          database,
+        ),
+    },
+    {
+      provide: QuotaAlertStore,
+      inject: [DatabaseClient],
+      useFactory: (database: DatabaseClient) => new QuotaAlertStore(database),
+    },
+    {
+      provide: MeteringCommand,
+      inject: [
+        UsageLedger,
+        QuotaService,
+        PlanCatalogue,
+        ReadLayer,
+        DatabaseClient,
+        QuotaAlertStore,
+      ],
+      useFactory: (
+        ledger: UsageLedger,
+        quota: QuotaService,
+        catalogue: PlanCatalogue,
+        reads: ReadLayer,
+        database: DatabaseClient,
+        alerts: QuotaAlertStore,
+      ) => new MeteringCommand(ledger, quota, catalogue, reads, database, alerts),
+    },
+  ];
+}
