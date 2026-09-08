@@ -1,28 +1,26 @@
+   
+                           
+  
+                                                                                       
+                                                                                     
+                                      
+   
+
 import { createHash } from 'node:crypto';
 import type { ServiceConfiguration } from '../config/configuration';
 import { writeLog } from '../logging/logger';
-import { classifyProviderFault, providerFailureMessage } from './failure-taxonomy';
-import type { ProviderFault, ProviderOutcome as ProviderFailureOutcome } from './failure-taxonomy';
-import type { AiProviderPort, CompletionRequest, ProviderOutcome } from './provider-port';
+import { classifyProviderFault } from './failure-taxonomy';
+import { providerFailureMessage } from './failure-taxonomy';
+import type { ProviderOutcome as ProviderFailureOutcome } from './failure-taxonomy';
+import type { AiProviderPort } from './provider-port';
+import type { CompletionRequest } from './provider-port';
+import type { ProviderOutcome } from './provider-port';
 import type { CanonicalUsageReport } from './usage-report';
+import type { ProviderSurface, ProviderUsageSection, Exchange } from './provider-envelope';
+import { readEnvelope, readJson } from './provider-envelope';
+import { errorEnvelopeOf, transportFault } from './provider-transport';
 
-   
-                        
-  
-                                                                                      
-                                                                                     
-                                                                                       
-                                      
-  
-                                                                                           
-                                                                                             
-                                                                                
-   
-
-export type ProviderSurface = 'responses' | 'chat';
-
-                                                               
-export type ProviderUsageSection = Readonly<Record<string, unknown>>;
+export type { ProviderSurface, ProviderUsageSection } from './provider-envelope';
 
    
                                                                                   
@@ -46,21 +44,6 @@ export type UsageNormaliser = (
    
 export function correlationIdentifier(requestId: string, tenantId: string): string {
   return createHash('sha256').update(`${requestId}:${tenantId}`).digest('hex').slice(0, 32);
-}
-
-interface ProviderEnvelope {
-  readonly content: string;
-  readonly reasoningContent: string | null;
-  readonly finishReason: string;
-  readonly model: string | null;
-  readonly providerRequestId: string | null;
-  readonly usage: ProviderUsageSection | null;
-}
-
-interface Exchange {
-  readonly outcome: ProviderOutcome;
-                                                                    
-  readonly absent: boolean;
 }
 
    
@@ -278,209 +261,4 @@ export class ProviderAdapter implements AiProviderPort {
       ...(failure === null ? {} : { cause: failure.cause, providerStatus: failure.providerStatus }),
     });
   }
-}
-
-   
-                                                                  
-  
-                                                                                             
-                                                                                          
-                                                                       
-   
-function transportFault(error: unknown): ProviderFault {
-  if (isTimeout(error)) {
-    return { kind: 'timeout' };
-  }
-  const code = isRecord(error) && isRecord(error['cause']) ? textOf(error['cause']['code']) : null;
-  if (code === 'ECONNREFUSED') {
-    return { kind: 'refused' };
-  }
-  if (code === 'ENOTFOUND' || code === 'EAI_AGAIN') {
-    return { kind: 'unresolvable' };
-  }
-  return { kind: 'handshake' };
-}
-
-   
-                                                                   
-  
-                                                                                          
-                                                                                             
-                  
-   
-async function errorEnvelopeOf(answer: Response): Promise<string | null> {
-  const payload = await readJson(answer);
-  if (!isRecord(payload)) {
-    return null;
-  }
-  const error = payload['error'];
-  if (!isRecord(error)) {
-    return null;
-  }
-  return textOf(error['code']) ?? textOf(error['type']);
-}
-
-const CHAT_FINISH_REASONS: Readonly<Record<string, string>> = {
-  stop: 'stop',
-  length: 'length',
-  content_filter: 'content_filter',
-  tool_calls: 'tool_calls',
-  function_call: 'tool_calls',
-};
-
-function readEnvelope(surface: ProviderSurface, payload: unknown): ProviderEnvelope | null {
-  return surface === 'responses' ? readResponsesEnvelope(payload) : readChatEnvelope(payload);
-}
-
-function readResponsesEnvelope(payload: unknown): ProviderEnvelope | null {
-  if (!isRecord(payload)) {
-    return null;
-  }
-  const output = payload['output'];
-  if (!Array.isArray(output)) {
-    return null;
-  }
-
-  const texts: string[] = [];
-  let reasoning: string | null = null;
-  for (const item of output) {
-    if (!isRecord(item)) {
-      continue;
-    }
-    if (item['type'] === 'message') {
-      texts.push(...textsOf(item['content']));
-    } else if (item['type'] === 'reasoning' && reasoning === null) {
-      reasoning = reasoningOf(item);
-    }
-  }
-
-  const content = texts.join('');
-  if (content === '') {
-    return null;
-  }
-
-  return {
-    content,
-    reasoningContent: reasoning,
-    finishReason: responsesFinishReason(payload),
-    model: textOf(payload['model']),
-    providerRequestId: textOf(payload['id']),
-    usage: usageSectionOf(payload['usage']),
-  };
-}
-
-function readChatEnvelope(payload: unknown): ProviderEnvelope | null {
-  if (!isRecord(payload)) {
-    return null;
-  }
-  const choices = payload['choices'];
-  if (!Array.isArray(choices) || choices.length === 0) {
-    return null;
-  }
-  const choice: unknown = choices[0];
-  if (!isRecord(choice)) {
-    return null;
-  }
-  const message = choice['message'];
-  if (!isRecord(message)) {
-    return null;
-  }
-  const content = textOf(message['content']);
-  if (content === null || content === '') {
-    return null;
-  }
-
-  return {
-    content,
-    reasoningContent: textOf(message['reasoning_content']),
-    finishReason: chatFinishReason(choice['finish_reason']),
-    model: textOf(payload['model']),
-    providerRequestId: textOf(payload['id']),
-    usage: usageSectionOf(payload['usage']),
-  };
-}
-
-function responsesFinishReason(payload: Record<string, unknown>): string {
-  if (textOf(payload['status']) !== 'incomplete') {
-    return 'stop';
-  }
-  const details = payload['incomplete_details'];
-  if (!isRecord(details)) {
-    return 'length';
-  }
-  const reason = textOf(details['reason']);
-  if (reason === 'max_output_tokens') {
-    return 'length';
-  }
-  if (reason === 'content_filter') {
-    return 'content_filter';
-  }
-  return reason ?? 'length';
-}
-
-   
-                                                   
-  
-                                                                                        
-                                                                                          
-   
-function chatFinishReason(raw: unknown): string {
-  const reason = textOf(raw);
-  if (reason === null) {
-    return 'stop';
-  }
-  return CHAT_FINISH_REASONS[reason] ?? reason;
-}
-
-function textsOf(raw: unknown): string[] {
-  if (!Array.isArray(raw)) {
-    return [];
-  }
-  const texts: string[] = [];
-  for (const part of raw) {
-    if (isRecord(part) && typeof part['text'] === 'string') {
-      texts.push(part['text']);
-    }
-  }
-  return texts;
-}
-
-function reasoningOf(item: Record<string, unknown>): string | null {
-  for (const key of ['summary', 'content']) {
-    const texts = textsOf(item[key]);
-    if (texts.length > 0) {
-      return texts.join('');
-    }
-  }
-  return null;
-}
-
-                                                          
-function usageSectionOf(raw: unknown): ProviderUsageSection | null {
-  return isRecord(raw) ? raw : null;
-}
-
-                                                                         
-async function readJson(answer: Response): Promise<unknown> {
-  try {
-    const text = await answer.text();
-    const parsed: unknown = JSON.parse(text);
-    return parsed;
-  } catch {
-    return null;
-  }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-                                                        
-function textOf(value: unknown): string | null {
-  return typeof value === 'string' ? value : null;
-}
-
-                                                              
-function isTimeout(error: unknown): boolean {
-  return isRecord(error) && (error['name'] === 'TimeoutError' || error['name'] === 'AbortError');
 }
