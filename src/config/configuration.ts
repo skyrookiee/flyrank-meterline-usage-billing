@@ -3,6 +3,22 @@ export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 export type ReasoningEffort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 export type AiTransport = 'responses' | 'chat' | 'auto';
 
+   
+                                               
+  
+                                                                                         
+                                                                                 
+   
+export type PaymentProvider = 'stripe' | 'mock';
+
+   
+                                          
+  
+                                                                        
+                              
+   
+export type AiMode = 'simulate' | 'live';
+
 export const SERVICE_CONFIGURATION = 'SERVICE_CONFIGURATION';
 
    
@@ -64,6 +80,7 @@ export interface ServiceConfiguration {
   readonly openaiReasoningEffort: ReasoningEffort | undefined;
   readonly maxOutputTokens: number | undefined;
   readonly aiTransport: AiTransport;
+  readonly aiMode: AiMode;
   readonly aiTimeoutMs: number;
   readonly aiMaxConcurrencyPerTenant: number;
   readonly aiMaxPromptChars: number;
@@ -74,6 +91,9 @@ export interface ServiceConfiguration {
   readonly stripeProtocol: 'http' | 'https';
   readonly stripePlanPriceIdPro: string;
   readonly stripeWebhookToleranceSeconds: number;
+  readonly paymentProvider: PaymentProvider;
+  readonly stripeApiBase: string;
+  readonly stripeApiVersion: string | undefined;
   readonly publicBaseUrl: string;
   readonly paymentTimeoutMs: number;
 }

@@ -1,8 +1,10 @@
 import { accessSync, constants, statSync } from 'node:fs';
 import type {
+  AiMode,
   AiTransport,
   LogLevel,
   NodeEnvironment,
+  PaymentProvider,
   ReasoningEffort,
   ServiceConfiguration,
 } from './configuration';
@@ -69,11 +71,48 @@ export function validateConfiguration(env: NodeJS.ProcessEnv): ValidationResult 
     resolved.set(rule.name, checked.value);
   }
 
+  problems.push(...crossRules(resolved));
+
   if (problems.length > 0) {
     return { ok: false, problems };
   }
 
   return { ok: true, config: buildConfiguration(resolved) };
+}
+
+   
+                                                   
+  
+                                                                                  
+                                                                                     
+                                                                  
+   
+function crossRules(resolved: Map<string, Resolved>): ConfigurationProblem[] {
+  const problems: ConfigurationProblem[] = [];
+
+  const aiMode = resolved.get('AI_MODE');
+  const aiKey = resolved.get('OPENAI_API_KEY');
+  if (aiMode === 'live' && (aiKey === undefined || aiKey === '')) {
+    problems.push({
+      variable: 'OPENAI_API_KEY',
+      reason:
+        'OPENAI_API_KEY is required when AI_MODE is live, because the service cannot call the provider without it.',
+      remedy: 'Set OPENAI_API_KEY, or set AI_MODE to simulate.',
+    });
+  }
+
+  const provider = resolved.get('PAYMENT_PROVIDER');
+  const environment = resolved.get('NODE_ENV');
+  if (provider === 'mock' && environment === 'production') {
+    problems.push({
+      variable: 'PAYMENT_PROVIDER',
+      reason:
+        'PAYMENT_PROVIDER cannot be mock when NODE_ENV is production, because a production service must talk to the provider.',
+      remedy: 'Set PAYMENT_PROVIDER to stripe.',
+    });
+  }
+
+  return problems;
 }
 
                                                              
@@ -184,6 +223,7 @@ function buildConfiguration(resolved: Map<string, Resolved>): ServiceConfigurati
       ReasoningEffort | undefined,
     maxOutputTokens: optionalNumberValue(resolved, 'MAX_OUTPUT_TOKENS'),
     aiTransport: textValue(resolved, 'AI_TRANSPORT') as AiTransport,
+    aiMode: textValue(resolved, 'AI_MODE') as AiMode,
     aiTimeoutMs: numberValue(resolved, 'AI_TIMEOUT_MS'),
     aiMaxConcurrencyPerTenant: numberValue(resolved, 'AI_MAX_CONCURRENCY_PER_TENANT'),
     aiMaxPromptChars: numberValue(resolved, 'AI_MAX_PROMPT_CHARS'),
@@ -194,6 +234,9 @@ function buildConfiguration(resolved: Map<string, Resolved>): ServiceConfigurati
     stripeProtocol: requiredTextValue(resolved, 'STRIPE_PROTOCOL') as 'http' | 'https',
     stripePlanPriceIdPro: requiredTextValue(resolved, 'STRIPE_PLAN_PRICE_ID_PRO'),
     stripeWebhookToleranceSeconds: numberValue(resolved, 'STRIPE_WEBHOOK_TOLERANCE_SECONDS'),
+    paymentProvider: textValue(resolved, 'PAYMENT_PROVIDER') as PaymentProvider,
+    stripeApiBase: requiredTextValue(resolved, 'STRIPE_API_BASE'),
+    stripeApiVersion: textValue(resolved, 'STRIPE_API_VERSION'),
     publicBaseUrl: requiredTextValue(resolved, 'PUBLIC_BASE_URL'),
     paymentTimeoutMs: numberValue(resolved, 'PAYMENT_TIMEOUT_MS'),
   };
