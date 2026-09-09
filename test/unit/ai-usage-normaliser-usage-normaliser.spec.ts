@@ -1,57 +1,20 @@
+   
+                                                            
+  
+                                                                                     
+                        
+   
+
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { normaliseUsage } from '../../src/ai/usage-normaliser';
 import { reportedInputTokens } from '../../src/ai/usage-report';
-import type { ProviderSurface, ProviderUsageSection } from '../../src/ai/provider-adapter';
-
-   
-                        
-  
-                                                                                              
-                                                             
-   
-
-const projectRoot = join(__dirname, '..', '..');
-
-const RESPONSES_SECTION: ProviderUsageSection = {
-  input_tokens: 1240,
-  output_tokens: 312,
-  total_tokens: 1552,
-  input_tokens_details: { cached_tokens: 640 },
-  output_tokens_details: { reasoning_tokens: 118 },
-};
-
-                                                                               
-const CHAT_SECTION: ProviderUsageSection = {
-  prompt_tokens: 1240,
-  completion_tokens: 312,
-  total_tokens: 1552,
-  prompt_tokens_details: { cached_tokens: 640 },
-};
-
-                                                                             
-function accepted(
-  section: ProviderUsageSection | null,
-  surface: ProviderSurface,
-): ReturnType<typeof normaliseUsage> & { readonly accepted: true } {
-  const outcome = normaliseUsage(section, surface);
-  if (!outcome.accepted) {
-    throw new Error(`the report was refused: ${outcome.detail}`);
-  }
-  return outcome;
-}
-
-                                                                             
-function refused(
-  section: ProviderUsageSection | null,
-  surface: ProviderSurface,
-): ReturnType<typeof normaliseUsage> & { readonly accepted: false } {
-  const outcome = normaliseUsage(section, surface);
-  if (outcome.accepted) {
-    throw new Error('the report was accepted');
-  }
-  return outcome;
-}
+import {
+  projectRoot,
+  RESPONSES_SECTION,
+  CHAT_SECTION,
+  accepted,
+  refused,
+} from './ai-usage-normaliser-fixtures';
 
 describe('the usage normaliser', () => {
   it('UT-AIG-06 maps the primary surface onto the four canonical quantities', () => {
