@@ -9,6 +9,9 @@
 import type { Provider } from '@nestjs/common';
 import { AiConcurrency } from './ai/concurrency';
 import { GenerateAction } from './ai/generate-action';
+import { aiProvider } from './ai/provider-factory';
+import { AI_PROVIDER } from './ai/provider-port';
+import type { AiProviderPort } from './ai/provider-port';
 import { ProviderAdapter } from './ai/provider-adapter';
 import { normaliseUsage } from './ai/usage-normaliser';
 import { CLOCK } from './clock';
@@ -19,7 +22,9 @@ import { PlanCatalogue } from './costing/plan-catalogue';
 import { DatabaseClient } from './database/database-client';
 import { ReadLayer } from './database/read-layer';
 import { MeteringCommand } from './metering/metering-command';
-import { PaymentAdapter } from './payments/payment-adapter';
+import { PAYMENT_PROVIDER } from './payments/payment-port';
+import type { PaymentProviderPort } from './payments/payment-port';
+import { paymentProvider } from './payments/provider-factory';
 import { CheckoutAction } from './payments/checkout-action';
 import { ProviderCustomerBinder } from './payments/provider-customer';
 import { ProviderEventAction } from './payments/provider-event-action';
@@ -52,19 +57,24 @@ export function providers(): Provider[] {
         }),
     },
     {
+      provide: AI_PROVIDER,
+      inject: [SERVICE_CONFIGURATION],
+      useFactory: (validated: ServiceConfiguration) => aiProvider(validated),
+    },
+    {
       provide: GenerateAction,
-      inject: [MeteringCommand, ProviderAdapter, AiConcurrency, SERVICE_CONFIGURATION],
+      inject: [MeteringCommand, AI_PROVIDER, AiConcurrency, SERVICE_CONFIGURATION],
       useFactory: (
         metering: MeteringCommand,
-        provider: ProviderAdapter,
+        provider: AiProviderPort,
         concurrency: AiConcurrency,
         validated: ServiceConfiguration,
       ) => new GenerateAction(metering, provider, concurrency, validated),
     },
     {
-      provide: PaymentAdapter,
+      provide: PAYMENT_PROVIDER,
       inject: [SERVICE_CONFIGURATION],
-      useFactory: (validated: ServiceConfiguration) => new PaymentAdapter(validated),
+      useFactory: (validated: ServiceConfiguration) => paymentProvider(validated),
     },
     {
       provide: ProviderCustomerBinder,
@@ -74,10 +84,10 @@ export function providers(): Provider[] {
     },
     {
       provide: CheckoutAction,
-      inject: [PlanCatalogue, PaymentAdapter, SERVICE_CONFIGURATION, ProviderCustomerBinder],
+      inject: [PlanCatalogue, PAYMENT_PROVIDER, SERVICE_CONFIGURATION, ProviderCustomerBinder],
       useFactory: (
         catalogue: PlanCatalogue,
-        provider: PaymentAdapter,
+        provider: PaymentProviderPort,
         validated: ServiceConfiguration,
         bindings: ProviderCustomerBinder,
       ) => new CheckoutAction(catalogue, provider, validated, bindings),

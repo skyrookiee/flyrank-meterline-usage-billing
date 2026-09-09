@@ -14,7 +14,7 @@ import { PostgresJobLock } from '../jobs/postgres-job-lock';
 import { ReconciliationStore } from '../jobs/reconciliation-store';
 import { RollupStore } from '../jobs/rollup-store';
 import { UsageLedger } from '../metering/usage-ledger';
-import { PaymentAdapter } from '../payments/payment-adapter';
+import { paymentProvider } from '../payments/provider-factory';
 
    
                                                     
@@ -54,7 +54,7 @@ async function main(): Promise<number> {
       new UsageLedger(client, reads, SYSTEM_CLOCK),
       new RollupStore(client),
       new ReconciliationStore(client, reads),
-      new PaymentAdapter(config),
+      paymentProvider(config),
     );
     const definition = definitions.find((candidate) => candidate.job.name === name);
     if (definition === undefined) {

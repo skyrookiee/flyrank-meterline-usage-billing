@@ -10,6 +10,14 @@
                                                                                 
    
 
+   
+                                                    
+  
+                                                                                     
+                                                       
+   
+export const PAYMENT_PROVIDER = 'PAYMENT_PROVIDER';
+
 export interface CheckoutSessionRequest {
   readonly tenantId: string;
   readonly planCode: string;
@@ -31,6 +39,20 @@ export interface CheckoutSession {
   readonly customerId: string | null;
 }
 
+export interface PortalRequest {
+  readonly tenantId: string;
+                                                    
+  readonly customerId: string;
+                                                                   
+  readonly returnUrl: string;
+}
+
+export interface PortalSession {
+                                                   
+  readonly sessionId: string;
+  readonly url: string;
+}
+
                                                
 export interface ProviderSubscription {
                                                         
@@ -48,8 +70,9 @@ export interface ProviderSubscription {
    
                 
   
-                                                                                             
-                                                                                             
+                                                                                          
+                                                                                   
+                                                                                    
                                                                                    
    
 export interface PaymentProviderPort {
@@ -57,4 +80,6 @@ export interface PaymentProviderPort {
                                                                                        
   readSubscription(subscriptionId: string): Promise<ProviderSubscription | null>;
   listSubscriptions(): Promise<readonly ProviderSubscription[]>;
+  createPortalSession(request: PortalRequest): Promise<PortalSession>;
+  cancelSubscriptionAtPeriodEnd(subscriptionId: string): Promise<ProviderSubscription>;
 }

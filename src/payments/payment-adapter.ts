@@ -14,6 +14,8 @@ import type { PaymentFault } from './payment-failure';
 import type { CheckoutSession } from './payment-port';
 import type { CheckoutSessionRequest } from './payment-port';
 import type { PaymentProviderPort } from './payment-port';
+import type { PortalRequest } from './payment-port';
+import type { PortalSession } from './payment-port';
 import type { ProviderSubscription } from './payment-port';
 import {
   checkoutBody,
@@ -141,6 +143,47 @@ export class PaymentAdapter implements PaymentProviderPort {
     }
 
     return read.subscriptions;
+  }
+
+     
+                                    
+    
+                                                                                     
+                                                                                        
+     
+  createPortalSession(request: PortalRequest): Promise<PortalSession> {
+    this.#log('createPortalSession', request.tenantId, 'unusable_answer', {
+      reason: 'The stand-in provider has no billing portal.',
+    });
+
+    return Promise.reject(
+      paymentFailure({
+        cause: 'unusable',
+        reason: 'The provider sent no portal URL.',
+        field: 'url',
+      }),
+    );
+  }
+
+     
+                                                              
+    
+                                                                                    
+                             
+     
+  cancelSubscriptionAtPeriodEnd(subscriptionId: string): Promise<ProviderSubscription> {
+    this.#log('cancelSubscriptionAtPeriodEnd', null, 'unusable_answer', {
+      subscriptionId,
+      reason: 'The stand-in provider cannot change a subscription.',
+    });
+
+    return Promise.reject(
+      paymentFailure({
+        cause: 'unusable',
+        reason: 'The provider sent no subscription status.',
+        field: 'status',
+      }),
+    );
   }
 
      

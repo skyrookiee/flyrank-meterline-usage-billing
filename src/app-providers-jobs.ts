@@ -25,7 +25,8 @@ import { writeLog } from './logging/logger';
 import { PostgresJobLock } from './jobs/postgres-job-lock';
 import { ReadLayer } from './database/read-layer';
 import { UsageLedger } from './metering/usage-ledger';
-import { PaymentAdapter } from './payments/payment-adapter';
+import { PAYMENT_PROVIDER } from './payments/payment-port';
+import type { PaymentProviderPort } from './payments/payment-port';
 
    
                                    
@@ -68,13 +69,13 @@ export function providers(): Provider[] {
     },
     {
       provide: JOB_DEFINITIONS,
-      inject: [ReadLayer, UsageLedger, RollupStore, ReconciliationStore, PaymentAdapter],
+      inject: [ReadLayer, UsageLedger, RollupStore, ReconciliationStore, PAYMENT_PROVIDER],
       useFactory: (
         reads: ReadLayer,
         ledger: UsageLedger,
         store: RollupStore,
         reconciliation: ReconciliationStore,
-        payments: PaymentAdapter,
+        payments: PaymentProviderPort,
       ) => jobDefinitions(reads, ledger, store, reconciliation, payments),
     },
     {
