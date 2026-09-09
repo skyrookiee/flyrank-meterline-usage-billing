@@ -1,0 +1,151 @@
+# The continuous integration of Meterline.
+#
+# One workflow runs the whole gate on every push and every pull request: the build, the
+# static checks, the three test projects, and the submission pack check. The suites that
+# need a database start one of their own, in a container of their own, with a port the
+# container runtime chooses, so a run on a shared machine cannot take another project's
+# container name or another project's port.
+
+name: verify
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+# A run is cancelled when a newer commit lands on the same branch, because the newer
+# commit's run is the one that says whether the branch is good.
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: build, checks and the unit suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Check the repository out
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install the dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Build
+        run: npm run build
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Check the formatting
+        run: npm run format:check
+
+      - name: Run the unit suite
+        run: npm run test:unit
+
+  suites:
+    name: the integration and end-to-end suites
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    needs: checks
+
+    steps:
+      - name: Check the repository out
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install the dependencies
+        run: npm ci --no-audit --no-fund
+
+      # Each suite starts a PostgreSQL of its own, in a container whose name carries the
+      # process that started it and whose port the container runtime chooses. Nothing is
+      # published on a fixed port, so a run cannot collide with another project on the
+      # machine, and the deployment's own container is never touched.
+      - name: Run the integration suite
+        run: npm run test:integration
+
+      - name: Run the end-to-end suite
+        run: npm run test:e2e
+
+  pack:
+    name: the submission pack and the secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: checks
+
+    steps:
+      - name: Check the repository out
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install the dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Check the submission pack
+        run: npm run verify:pack
+
+      - name: Scan the history for a credential
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: 'false'
+
+      - name: Audit the production dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+  image:
+    name: the image and the compose file
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: checks
+
+    steps:
+      - name: Check the repository out
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install the dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Check the compose file
+        run: docker compose config --quiet
+
+      - name: Build the image
+        run: docker compose build
+
+      - name: Check the image for a known vulnerability
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: meterline
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+          ignore-unfixed: true
