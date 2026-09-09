@@ -1,0 +1,91 @@
+# The manifest the evaluator reads.
+#
+# Every command in this file is run from the repository root, and every one of them is a
+# command this repository actually defines. The base URL is the address the service is
+# published on: the loopback interface of this machine, on this project's own port, so that
+# it cannot collide with anything else that is running here.
+
+name: meterline
+description: >-
+  Usage metering and billing engine for a multi-tenant SaaS: idempotent usage metering,
+  quota enforcement with honest 402 and 429 answers, exact AI-token pricing with cached
+  and reasoning token rules, and Stripe Test Mode subscription management with
+  signature-verified, deduplicated webhooks.
+
+run: docker compose up -d --build
+seed: npm run demo:seed
+test: npm run verify
+
+base_url: http://127.0.0.1:32180
+
+health: /health
+readiness: /health/ready
+
+# The endpoints an evaluator probes, and what each one is for.
+probes:
+  plans:
+    method: GET
+    path: /v1/plans
+    purpose: The published plan catalogue and the pinned pricing constants.
+  idempotent_metering:
+    method: POST
+    path: /v1/meter
+    headers:
+      Authorization: Bearer <accessToken>
+      Idempotency-Key: <a unique key>
+    purpose: One billable action; the same key sent twice records exactly one event.
+  quota:
+    method: POST
+    path: /v1/meter
+    headers:
+      Authorization: Bearer <accessToken>
+      Idempotency-Key: <another unique key>
+    purpose: >-
+      Drive the tenant to its allowance; the request at the boundary is admitted and the
+      one after it is refused with 402 and an upgrade hint, or 429 and a Retry-After.
+  checkout:
+    method: POST
+    path: /v1/billing/checkout
+    headers:
+      Authorization: Bearer <accessToken>
+      Idempotency-Key: <another unique key>
+    body:
+      planCode: pro
+    purpose: Opens a Stripe Checkout session for the higher plan.
+  webhook:
+    method: POST
+    path: /v1/webhooks/stripe
+    purpose: >-
+      The signed provider event. A forged signature is refused with 400 and changes
+      nothing; the same event delivered twice is processed once.
+  usage:
+    method: GET
+    path: /v1/usage
+    headers:
+      Authorization: Bearer <accessToken>
+    purpose: >-
+      The period's usage, the allowances it was measured against, and the money it cost,
+      recomputed from the published pricing constants.
+  statement:
+    method: GET
+    path: /v1/statements
+    headers:
+      Authorization: Bearer <accessToken>
+    purpose: The line-by-line bill for the period.
+  subscription:
+    method: GET
+    path: /v1/billing/subscription
+    headers:
+      Authorization: Bearer <accessToken>
+    purpose: The mirror of the provider's view of the tenant's subscription.
+
+# The commands that prove the claims in EVIDENCE.md.
+checks:
+  build: npm run build
+  typecheck: npm run typecheck
+  lint: npm run lint
+  format: npm run format:check
+  unit: npm run test:unit
+  integration: npm run test:integration
+  e2e: npm run test:e2e
+  pack: npm run verify:pack
