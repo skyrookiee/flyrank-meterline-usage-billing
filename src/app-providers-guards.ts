@@ -20,6 +20,7 @@ import { RateLimiter } from './http/rate-limit';
 import { ApiKeyService } from './identity/api-key-service';
 import { ApiKeyStore } from './identity/api-key-store';
 import { AuthenticationGuard } from './identity/authentication.guard';
+import { Metrics } from './observability/metrics';
 
    
                                    
@@ -43,6 +44,10 @@ export function providers(): Provider[] {
       inject: [SERVICE_CONFIGURATION],
       useFactory: (validated: ServiceConfiguration) =>
         new RateLimiter(validated.rateLimitPerMinute, validated.rateLimitBurst),
+    },
+    {
+      provide: Metrics,
+      useFactory: () => new Metrics(),
     },
     {
       provide: APP_GUARD,

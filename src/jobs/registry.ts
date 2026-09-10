@@ -10,9 +10,13 @@ import {
 } from './subscription-reconciliation';
 import { currentPeriodOf, ROLLUP_EVERY_MS, UsageRollupJob } from './usage-rollup';
 import type { InvoiceFinalizeJob } from './invoice-finalize';
+import type { RetentionSweepJob } from './retention-sweep';
 
                                                          
 export const INVOICE_EVERY_MS = 60 * 60 * 1000;
+
+                                                             
+export const RETENTION_EVERY_MS = 24 * 60 * 60 * 1000;
 
    
                                 
@@ -38,6 +42,7 @@ export function jobDefinitions(
   reconciliation: ReconciliationStore,
   payments: PaymentProviderPort,
   invoices: InvoiceFinalizeJob,
+  retention: RetentionSweepJob,
 ): JobDefinition[] {
   return [
     {
@@ -51,6 +56,10 @@ export function jobDefinitions(
     {
       job: invoices,
       everyMs: INVOICE_EVERY_MS,
+    },
+    {
+      job: retention,
+      everyMs: RETENTION_EVERY_MS,
     },
   ];
 }

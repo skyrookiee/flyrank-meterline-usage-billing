@@ -5,6 +5,7 @@ import type { ErrorResponseBody } from '../../src/errors/catalogue';
 import { ServiceState } from '../../src/health/service-state';
 import { REQUEST_ID_HEADER } from '../../src/http/request-context';
 import { RequestIdMiddleware } from '../../src/http/request-id.middleware';
+import { Metrics } from '../../src/observability/metrics';
 import {
   acceptRequestId,
   generateRequestId,
@@ -18,7 +19,7 @@ import { captureLogLines, parseLogLines } from '../helpers/log-capture';
 const SAFE_IDENTIFIER = '01J9Z3K7QW8E2M4N6P8R0S2T4V';
 
 function middleware(): RequestIdMiddleware {
-  return new RequestIdMiddleware(new ServiceState());
+  return new RequestIdMiddleware(new ServiceState(), new Metrics());
 }
 
 describe('the request identifier', () => {

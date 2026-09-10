@@ -13,7 +13,8 @@ import {
 } from '../metering/idempotency';
 import { createRequestContext, REQUEST_ID_HEADER, runWithRequest } from './request-context';
 import { acceptRequestId, generateRequestId } from './request-id';
-import { buildRequestLine, writeRequestLine } from './request-line';
+import { buildRequestLine, routeOf, writeRequestLine } from './request-line';
+import { Metrics } from '../observability/metrics';
 
    
                                                                 
@@ -23,7 +24,10 @@ import { buildRequestLine, writeRequestLine } from './request-line';
    
 @Injectable()
 export class RequestIdMiddleware implements NestMiddleware {
-  constructor(private readonly state: ServiceState) {}
+  constructor(
+    private readonly state: ServiceState,
+    private readonly metrics: Metrics,
+  ) {}
 
   use(request: Request, response: Response, next: NextFunction): void {
     const requestId = acceptRequestId(request.header(REQUEST_ID_HEADER)) ?? generateRequestId();
@@ -58,6 +62,14 @@ export class RequestIdMiddleware implements NestMiddleware {
                                      
     response.on('finish', () => {
       writeRequestLine(context, buildRequestLine(request, response.statusCode, startedAt));
+      this.metrics.increment('http_requests_total', {
+        method: request.method,
+        route: routeOf(request),
+        status: String(response.statusCode),
+      });
+      this.metrics.observe('http_request_duration_ms', Date.now() - startedAt, {
+        route: routeOf(request),
+      });
       settle();
     });
     response.on('close', settle);

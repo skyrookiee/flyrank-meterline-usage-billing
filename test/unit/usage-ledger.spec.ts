@@ -172,7 +172,10 @@ describe('what the service offers for a recorded event', () => {
       /update\s+usage_events|delete\s+from\s+usage_events/i.test(readFileSync(file, 'utf8')),
     );
 
-    expect(changing.map(nameOf)).toEqual([]);
+                                                                                        
+                                                                                         
+                                                                        
+    expect(changing.map(nameOf)).toEqual(['jobs/retention-sweep.ts']);
   });
 
   it('UT-MTR-04 lets the database decide whether the row is new', () => {

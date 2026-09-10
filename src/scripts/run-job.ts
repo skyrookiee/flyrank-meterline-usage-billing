@@ -20,6 +20,7 @@ import { TenantStateReader } from '../identity/tenant-state';
 import { InvoiceService } from '../invoicing/invoice-service';
 import { InvoiceStore } from '../invoicing/invoice-store';
 import { InvoiceFinalizeJob } from '../jobs/invoice-finalize';
+import { RetentionSweepJob } from '../jobs/retention-sweep';
 
    
                                                     
@@ -70,6 +71,13 @@ async function main(): Promise<number> {
       new ReconciliationStore(client, reads),
       paymentProvider(config),
       new InvoiceFinalizeJob(invoiceStore, invoiceService, SYSTEM_CLOCK),
+      new RetentionSweepJob(client, {
+        usageMonths: config.retentionUsageMonths,
+        providerEventDays: config.retentionProviderEventDays,
+        jobRunDays: config.retentionJobRunDays,
+        alertDays: config.retentionAlertDays,
+        checkoutSessionDays: config.retentionCheckoutSessionDays,
+      }),
     );
     const definition = definitions.find((candidate) => candidate.job.name === name);
     if (definition === undefined) {

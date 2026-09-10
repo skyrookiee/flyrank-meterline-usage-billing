@@ -12,6 +12,7 @@ export const JOB_NAMES = [
   'usage-rollup',
   'subscription-reconciliation',
   'invoice-finalize',
+  'retention-sweep',
 ] as const;
 
                     

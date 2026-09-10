@@ -106,6 +106,17 @@ export interface ServiceConfiguration {
   readonly companyEmail: string | undefined;
                                      
   readonly companyTaxId: string | undefined;
+  readonly metricsEnabled: boolean;
+                                                   
+  readonly retentionUsageMonths: number;
+                                                      
+  readonly retentionProviderEventDays: number;
+                                             
+  readonly retentionJobRunDays: number;
+                                           
+  readonly retentionAlertDays: number;
+                                                      
+  readonly retentionCheckoutSessionDays: number;
                                                          
   readonly rateLimitPerMinute: number;
   readonly rateLimitBurst: number;

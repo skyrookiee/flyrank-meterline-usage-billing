@@ -6,6 +6,7 @@ import { ErrorContractFilter } from '../../src/errors/error-contract.filter';
 import { ServiceError } from '../../src/errors/service-error';
 import { ServiceState } from '../../src/health/service-state';
 import { RequestIdMiddleware } from '../../src/http/request-id.middleware';
+import { Metrics } from '../../src/observability/metrics';
 import { REQUEST_ID_HEADER } from '../../src/http/request-context';
 import { FakeResponse, fakeRequest, hostFor } from '../helpers/fake-http';
 
@@ -125,7 +126,7 @@ describe('the error contract', () => {
     const response = new FakeResponse();
     const filter = new ErrorContractFilter();
 
-    new RequestIdMiddleware(new ServiceState()).use(
+    new RequestIdMiddleware(new ServiceState(), new Metrics()).use(
       fakeRequest(),
       response as unknown as Response,
       () => {

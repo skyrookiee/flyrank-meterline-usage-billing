@@ -20,6 +20,7 @@ import { OperatorController } from './operations/operator.controller';
 import { LoginController } from './identity/login.controller';
 import { MeController } from './identity/me.controller';
 import { ApiKeyController } from './identity/api-key.controller';
+import { MetricsController } from './observability/metrics.controller';
 import { RegistrationController } from './identity/registration.controller';
 import { MeterController } from './metering/meter.controller';
 import { UsageEventsController } from './metering/usage-events.controller';
@@ -65,6 +66,7 @@ export class AppModule implements NestModule {
         SubscriptionController,
         WebhookController,
         OperatorController,
+        ...(config.metricsEnabled ? [MetricsController] : []),
       ],
       providers: [
         { provide: SERVICE_CONFIGURATION, useValue: config },

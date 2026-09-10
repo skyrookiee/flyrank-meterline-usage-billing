@@ -2,6 +2,7 @@ import type { Response } from 'express';
 import { HealthService } from '../../src/health/health.service';
 import { ServiceState } from '../../src/health/service-state';
 import { RequestIdMiddleware } from '../../src/http/request-id.middleware';
+import { Metrics } from '../../src/observability/metrics';
 import { FakeResponse, fakeRequest } from '../helpers/fake-http';
 
 describe('the draining state', () => {
@@ -21,7 +22,11 @@ describe('the draining state', () => {
     const next = jest.fn();
 
     state.beginDraining();
-    new RequestIdMiddleware(state).use(fakeRequest(), response as unknown as Response, next);
+    new RequestIdMiddleware(state, new Metrics()).use(
+      fakeRequest(),
+      response as unknown as Response,
+      next,
+    );
 
     expect(next).not.toHaveBeenCalled();
     expect(response.statusCode).toBe(503);
@@ -33,7 +38,7 @@ describe('the draining state', () => {
     const next = jest.fn();
 
     state.beginDraining();
-    new RequestIdMiddleware(state).use(
+    new RequestIdMiddleware(state, new Metrics()).use(
       fakeRequest({ path: '/health/ready' }),
       new FakeResponse() as unknown as Response,
       next,
@@ -46,7 +51,11 @@ describe('the draining state', () => {
     const state = new ServiceState();
     const response = new FakeResponse();
 
-    new RequestIdMiddleware(state).use(fakeRequest(), response as unknown as Response, () => {});
+    new RequestIdMiddleware(state, new Metrics()).use(
+      fakeRequest(),
+      response as unknown as Response,
+      () => {},
+    );
 
     expect(state.requestsInFlight()).toBe(1);
 
@@ -59,7 +68,7 @@ describe('the draining state', () => {
     const state = new ServiceState();
 
     state.beginDraining();
-    new RequestIdMiddleware(state).use(
+    new RequestIdMiddleware(state, new Metrics()).use(
       fakeRequest(),
       new FakeResponse() as unknown as Response,
       () => {},

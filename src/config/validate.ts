@@ -245,6 +245,12 @@ function buildConfiguration(resolved: Map<string, Resolved>): ServiceConfigurati
     companyAddress: addressLines(textValue(resolved, 'COMPANY_ADDRESS')),
     companyEmail: textValue(resolved, 'COMPANY_EMAIL'),
     companyTaxId: textValue(resolved, 'COMPANY_TAX_ID'),
+    metricsEnabled: textValue(resolved, 'METRICS_ENABLED') === 'true',
+    retentionUsageMonths: numberValue(resolved, 'RETENTION_USAGE_MONTHS'),
+    retentionProviderEventDays: numberValue(resolved, 'RETENTION_PROVIDER_EVENT_DAYS'),
+    retentionJobRunDays: numberValue(resolved, 'RETENTION_JOB_RUN_DAYS'),
+    retentionAlertDays: numberValue(resolved, 'RETENTION_ALERT_DAYS'),
+    retentionCheckoutSessionDays: numberValue(resolved, 'RETENTION_CHECKOUT_SESSION_DAYS'),
     rateLimitPerMinute: numberValue(resolved, 'RATE_LIMIT_PER_MINUTE'),
     rateLimitBurst: numberValue(resolved, 'RATE_LIMIT_BURST'),
   };

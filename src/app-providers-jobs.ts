@@ -25,7 +25,10 @@ import { writeLog } from './logging/logger';
 import { PostgresJobLock } from './jobs/postgres-job-lock';
 import { ReadLayer } from './database/read-layer';
 import { UsageLedger } from './metering/usage-ledger';
+import { SERVICE_CONFIGURATION } from './config/configuration';
+import type { ServiceConfiguration } from './config/configuration';
 import { InvoiceFinalizeJob } from './jobs/invoice-finalize';
+import { RetentionSweepJob } from './jobs/retention-sweep';
 import { PAYMENT_PROVIDER } from './payments/payment-port';
 import type { PaymentProviderPort } from './payments/payment-port';
 
@@ -69,6 +72,18 @@ export function providers(): Provider[] {
         new OperatorListing(database, reads),
     },
     {
+      provide: RetentionSweepJob,
+      inject: [DatabaseClient, SERVICE_CONFIGURATION],
+      useFactory: (database: DatabaseClient, validated: ServiceConfiguration) =>
+        new RetentionSweepJob(database, {
+          usageMonths: validated.retentionUsageMonths,
+          providerEventDays: validated.retentionProviderEventDays,
+          jobRunDays: validated.retentionJobRunDays,
+          alertDays: validated.retentionAlertDays,
+          checkoutSessionDays: validated.retentionCheckoutSessionDays,
+        }),
+    },
+    {
       provide: JOB_DEFINITIONS,
       inject: [
         ReadLayer,
@@ -77,6 +92,7 @@ export function providers(): Provider[] {
         ReconciliationStore,
         PAYMENT_PROVIDER,
         InvoiceFinalizeJob,
+        RetentionSweepJob,
       ],
       useFactory: (
         reads: ReadLayer,
@@ -85,7 +101,8 @@ export function providers(): Provider[] {
         reconciliation: ReconciliationStore,
         payments: PaymentProviderPort,
         invoices: InvoiceFinalizeJob,
-      ) => jobDefinitions(reads, ledger, store, reconciliation, payments, invoices),
+        retention: RetentionSweepJob,
+      ) => jobDefinitions(reads, ledger, store, reconciliation, payments, invoices, retention),
     },
     {
       provide: ReconciliationStore,
