@@ -159,6 +159,7 @@ describe('the read layer', () => {
       'identity/login.ts',
       'identity/registration.ts',
       'invoicing/invoice-store.ts',
+      'jobs/outbox.ts',
       'jobs/reconciliation-store.ts',
       'jobs/rollup-store.ts',
       'metering/quota-alert-store.ts',

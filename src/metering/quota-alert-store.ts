@@ -1,20 +1,23 @@
-import type { DatabaseClient } from '../database/database-client';
+import type { DatabaseClient, Transaction } from '../database/database-client';
 import type { UsageDimension } from '../errors/catalogue';
 
    
                          
   
-                                                                                            
-                                                                                             
-                                                                                          
-                                            
-  
                                                                                          
-                                                                      
+                                                                                   
+                                                                                        
+          
+  
+                                                                                        
+                                                                            
+                                                                          
    
 
                                                                            
 const ALERT_TYPE = 'quota_threshold';
+
+export const QUOTA_NOTICE_MESSAGE = 'quota_threshold';
 
                                             
 const ALERT_STATEMENT = `
@@ -53,7 +56,7 @@ export interface QuotaAlertWriter {
 }
 
 export class QuotaAlertStore implements QuotaAlertWriter {
-  constructor(private readonly database: Pick<DatabaseClient, 'query'>) {}
+  constructor(private readonly database: DatabaseClient) {}
 
      
                                                                                      
@@ -63,20 +66,46 @@ export class QuotaAlertStore implements QuotaAlertWriter {
                                          
      
   async raise(notice: QuotaNotice): Promise<boolean> {
-    const answer = await this.database.query(ALERT_STATEMENT, [
-      notice.tenantId,
-      ALERT_TYPE,
-      severityOf(notice.threshold),
-      messageOf(notice),
-      notice.dimension,
-      notice.threshold,
-      notice.used,
-      notice.limit,
-      notice.periodStart,
-      notice.periodEnd,
-    ]);
+    return this.database.transaction(async (tx: Transaction) => {
+      const answer = await tx.query(ALERT_STATEMENT, [
+        notice.tenantId,
+        ALERT_TYPE,
+        severityOf(notice.threshold),
+        messageOf(notice),
+        notice.dimension,
+        notice.threshold,
+        notice.used,
+        notice.limit,
+        notice.periodStart,
+        notice.periodEnd,
+      ]);
 
-    return answer.rowCount > 0;
+      if (answer.rowCount === 0) {
+        return false;
+      }
+
+      await tx.query(
+        `INSERT INTO outbox (tenant_id, kind, payload, status, attempts, next_attempt_at)
+         VALUES ($1, $2, $3, 'pending', 0, now())`,
+        [
+          notice.tenantId,
+          QUOTA_NOTICE_MESSAGE,
+          JSON.stringify({
+            tenantId: notice.tenantId,
+            dimension: notice.dimension,
+            threshold: notice.threshold,
+            used: notice.used,
+            limit: notice.limit,
+            periodStart: notice.periodStart.toISOString(),
+            periodEnd: notice.periodEnd.toISOString(),
+            severity: severityOf(notice.threshold),
+            message: messageOf(notice),
+          }),
+        ],
+      );
+
+      return true;
+    });
   }
 }
 
