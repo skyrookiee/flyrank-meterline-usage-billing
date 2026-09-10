@@ -39,6 +39,7 @@ describe('the container health and the restart policy', () => {
       API_HOST_PORT: String(await reserveFreePort()),
       JWT_SECRET: SIGNING_SECRET,
       STRIPE_PROTOCOL: 'http',
+      PAYMENT_PROVIDER: 'stripe',
       STRIPE_HOST: 'localhost',
       STRIPE_PORT: '9100',
       STRIPE_SECRET_KEY: 'meterline-test-payment-key-value-0001',

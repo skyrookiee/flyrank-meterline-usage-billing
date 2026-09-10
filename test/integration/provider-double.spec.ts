@@ -52,6 +52,7 @@ function configurationOf(transport?: string): ServiceConfiguration {
   const environment: NodeJS.ProcessEnv = {
     JWT_SECRET: 'meterline-test-signing-secret-value-0001',
     STRIPE_PROTOCOL: 'http',
+    PAYMENT_PROVIDER: 'mock',
     STRIPE_HOST: 'localhost',
     STRIPE_PORT: '9100',
     STRIPE_SECRET_KEY: 'meterline-test-payment-key-value-0001',
@@ -61,6 +62,7 @@ function configurationOf(transport?: string): ServiceConfiguration {
     DATABASE_URL: 'postgresql://meterline:a-password@127.0.0.1:5432/meterline',
     DATABASE_STATEMENT_TIMEOUT_MS: '15000',
     MIGRATIONS_DIR: join(projectRoot, 'db', 'migrations'),
+    AI_MODE: 'live',
     OPENAI_BASE_URL: BASE_URL,
     OPENAI_API_KEY: CREDENTIAL,
     OPENAI_MODEL: MODEL,

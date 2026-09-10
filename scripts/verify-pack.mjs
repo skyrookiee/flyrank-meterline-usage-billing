@@ -60,17 +60,23 @@ function requireThat(condition, where, what) {
                                                  
   
                                                                                      
-                                                   
+                                                                                    
+                                          
    
 function contractVariables() {
-  const source = read('src/config/contract.ts');
-  const block = source.slice(source.indexOf('export const RULES'));
   const names = new Set();
-  const pattern = /name:\s*'([A-Z0-9_]+)'/g;
-  let match = pattern.exec(block);
-  while (match !== null) {
-    names.add(match[1]);
-    match = pattern.exec(block);
+  for (const file of ['src/config/contract.ts', 'src/config/contract-rules.ts']) {
+    const path = join(ROOT, file);
+    if (!existsSync(path)) {
+      continue;
+    }
+    const source = readFileSync(path, 'utf8');
+    const pattern = /name:\s*'([A-Z0-9_]+)'/g;
+    let match = pattern.exec(source);
+    while (match !== null) {
+      names.add(match[1]);
+      match = pattern.exec(source);
+    }
   }
   return names;
 }

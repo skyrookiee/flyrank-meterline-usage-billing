@@ -91,6 +91,7 @@ describe('the per-tenant concurrency cap', () => {
       env: {
         JWT_SECRET: SIGNING_SECRET,
         STRIPE_PROTOCOL: 'http',
+        PAYMENT_PROVIDER: 'mock',
         STRIPE_HOST: 'localhost',
         STRIPE_PORT: '9100',
         STRIPE_SECRET_KEY: 'meterline-test-payment-key-value-0001',
@@ -102,6 +103,7 @@ describe('the per-tenant concurrency cap', () => {
         DATABASE_URL: database.url,
         DATABASE_STATEMENT_TIMEOUT_MS: '15000',
         MIGRATIONS_DIR: MIGRATIONS,
+        AI_MODE: 'live',
         OPENAI_BASE_URL: providerUrl,
         OPENAI_API_KEY: 'meterline-test-provider-key-value-0001',
         OPENAI_MODEL: 'MiniMax-M3.1-Flash',

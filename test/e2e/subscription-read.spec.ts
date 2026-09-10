@@ -60,6 +60,7 @@ describe('the subscription mirror read, end to end', () => {
       env: {
         JWT_SECRET: SIGNING_SECRET,
         STRIPE_PROTOCOL: 'http',
+        PAYMENT_PROVIDER: 'mock',
         STRIPE_HOST: 'localhost',
         STRIPE_PORT: '9100',
         STRIPE_SECRET_KEY: 'meterline-test-payment-key-value-0001',

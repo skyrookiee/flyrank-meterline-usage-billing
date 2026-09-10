@@ -728,6 +728,7 @@ async function main(): Promise<number> {
   const silent = await startStub(null);
   await compose(['down', '-v', '--remove-orphans']);
   const overrunOverride = writeOverride({
+    AI_MODE: 'live',
     OPENAI_BASE_URL: `http://host.docker.internal:${silent.port}/v1`,
     SHUTDOWN_TIMEOUT_MS: '2000',
   });

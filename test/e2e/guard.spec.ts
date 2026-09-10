@@ -146,6 +146,7 @@ describe('the protected route', () => {
       env: {
         JWT_SECRET: SIGNING_SECRET,
         STRIPE_PROTOCOL: 'http',
+        PAYMENT_PROVIDER: 'mock',
         STRIPE_HOST: 'localhost',
         STRIPE_PORT: '9100',
         STRIPE_SECRET_KEY: 'meterline-test-payment-key-value-0001',
@@ -312,6 +313,7 @@ describe('the guard when the database is unreachable', () => {
       env: {
         JWT_SECRET: SIGNING_SECRET,
         STRIPE_PROTOCOL: 'http',
+        PAYMENT_PROVIDER: 'mock',
         STRIPE_HOST: 'localhost',
         STRIPE_PORT: '9100',
         STRIPE_SECRET_KEY: 'meterline-test-payment-key-value-0001',
@@ -382,6 +384,7 @@ describe('the public route surface', () => {
       env: {
         JWT_SECRET: SIGNING_SECRET,
         STRIPE_PROTOCOL: 'http',
+        PAYMENT_PROVIDER: 'mock',
         STRIPE_HOST: 'localhost',
         STRIPE_PORT: '9100',
         STRIPE_SECRET_KEY: 'meterline-test-payment-key-value-0001',

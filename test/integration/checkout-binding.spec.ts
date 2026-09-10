@@ -191,6 +191,7 @@ function configurationOf(): ServiceConfiguration {
     DATABASE_STATEMENT_TIMEOUT_MS: '15000',
     MIGRATIONS_DIR: MIGRATIONS,
     STRIPE_PROTOCOL: 'http',
+    PAYMENT_PROVIDER: 'mock',
     STRIPE_HOST: 'localhost',
     STRIPE_PORT: '9100',
     STRIPE_SECRET_KEY: 'meterline-test-payment-key-value-0001',

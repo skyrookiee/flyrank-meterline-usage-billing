@@ -18,6 +18,7 @@ const DATABASE_URL = 'postgresql://meterline:a-password@127.0.0.1:5432/meterline
 const COMPLETE_ENVIRONMENT: NodeJS.ProcessEnv = {
   JWT_SECRET: SIGNING_SECRET,
   STRIPE_PROTOCOL: 'http',
+  PAYMENT_PROVIDER: 'mock',
   STRIPE_HOST: 'localhost',
   STRIPE_PORT: '9100',
   STRIPE_SECRET_KEY: 'meterline-test-payment-key-value-0001',

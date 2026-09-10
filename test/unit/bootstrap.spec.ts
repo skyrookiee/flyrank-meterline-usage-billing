@@ -30,6 +30,7 @@ function completeEnvironment(port: number): NodeJS.ProcessEnv {
   return {
     JWT_SECRET: SIGNING_SECRET,
     STRIPE_PROTOCOL: 'http',
+    PAYMENT_PROVIDER: 'mock',
     STRIPE_HOST: 'localhost',
     STRIPE_PORT: '9100',
     STRIPE_SECRET_KEY: 'meterline-test-payment-key-value-0001',
@@ -59,13 +60,34 @@ describe('the wired application', () => {
       'DATABASE_STATEMENT_TIMEOUT_MS',
       'STRIPE_SECRET_KEY',
       'STRIPE_WEBHOOK_SECRET',
-      'STRIPE_HOST',
-      'STRIPE_PORT',
-      'STRIPE_PROTOCOL',
       'STRIPE_PLAN_PRICE_ID_PRO',
       'PUBLIC_BASE_URL',
     ]);
     expect(exit).not.toHaveBeenCalled();
+  });
+
+  it('refuses a live provider with no credential and a stand-in in production', async () => {
+    const port = await reserveFreePort();
+
+    const live = await startService({
+      env: { ...completeEnvironment(port), AI_MODE: 'live', OPENAI_API_KEY: '' },
+      exit: jest.fn(),
+    }).catch((error: unknown) => error);
+
+    expect(live).toBeInstanceOf(StartupRefused);
+    expect((live as StartupRefused).problems.map((problem) => problem.variable)).toContain(
+      'OPENAI_API_KEY',
+    );
+
+    const stand = await startService({
+      env: { ...completeEnvironment(port), PAYMENT_PROVIDER: 'mock', NODE_ENV: 'production' },
+      exit: jest.fn(),
+    }).catch((error: unknown) => error);
+
+    expect(stand).toBeInstanceOf(StartupRefused);
+    expect((stand as StartupRefused).problems.map((problem) => problem.variable)).toContain(
+      'PAYMENT_PROVIDER',
+    );
   });
 
   it('UT-OPS-12 starts with a complete environment and contains every component', async () => {

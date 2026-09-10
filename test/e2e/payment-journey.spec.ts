@@ -194,6 +194,7 @@ describe('the payment journey, end to end', () => {
       env: {
         JWT_SECRET: SIGNING_SECRET,
         STRIPE_PROTOCOL: 'http',
+        PAYMENT_PROVIDER: 'mock',
         STRIPE_HOST: 'localhost',
         STRIPE_PORT: '9100',
         STRIPE_SECRET_KEY: 'meterline-test-payment-key-value-0001',
@@ -205,6 +206,7 @@ describe('the payment journey, end to end', () => {
         DATABASE_URL: database.url,
         DATABASE_STATEMENT_TIMEOUT_MS: '15000',
         MIGRATIONS_DIR: MIGRATIONS,
+        AI_MODE: 'live',
         OPENAI_BASE_URL: 'http://localhost:9101/v1',
         OPENAI_API_KEY: PROVIDER_KEY,
         OPENAI_MODEL: 'meterline-double-model',
@@ -360,6 +362,7 @@ describe('the payment journey, end to end', () => {
         env: {
           JWT_SECRET: SIGNING_SECRET,
           STRIPE_PROTOCOL: 'http',
+          PAYMENT_PROVIDER: 'mock',
           STRIPE_HOST: 'localhost',
           STRIPE_PORT: '9100',
           STRIPE_SECRET_KEY: 'meterline-test-payment-key-value-0001',
@@ -371,6 +374,7 @@ describe('the payment journey, end to end', () => {
           DATABASE_URL: secondDatabase.url,
           DATABASE_STATEMENT_TIMEOUT_MS: '15000',
           MIGRATIONS_DIR: MIGRATIONS,
+          AI_MODE: 'live',
           OPENAI_BASE_URL: 'http://localhost:9101/v1',
           OPENAI_API_KEY: PROVIDER_KEY,
           OPENAI_MODEL: 'meterline-double-model',

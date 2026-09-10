@@ -46,6 +46,7 @@ export async function startFixture(): Promise<void> {
     env: {
       JWT_SECRET: SIGNING_SECRET,
       STRIPE_PROTOCOL: 'http',
+      PAYMENT_PROVIDER: 'mock',
       STRIPE_HOST: 'localhost',
       STRIPE_PORT: '9100',
       STRIPE_SECRET_KEY: 'meterline-test-payment-key-value-0001',
@@ -57,6 +58,7 @@ export async function startFixture(): Promise<void> {
       DATABASE_URL: database.url,
       DATABASE_STATEMENT_TIMEOUT_MS: '15000',
       MIGRATIONS_DIR: MIGRATIONS,
+      AI_MODE: 'live',
       OPENAI_BASE_URL: PROVIDER_BASE,
       OPENAI_API_KEY: PROVIDER_KEY,
       OPENAI_MODEL: MODEL,
