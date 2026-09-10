@@ -96,6 +96,16 @@ export interface ServiceConfiguration {
   readonly stripeApiVersion: string | undefined;
   readonly publicBaseUrl: string;
   readonly paymentTimeoutMs: number;
+                                            
+  readonly invoiceDueDays: number;
+  readonly invoiceCurrency: string;
+                                                        
+  readonly companyName: string;
+                                                                               
+  readonly companyAddress: readonly string[];
+  readonly companyEmail: string | undefined;
+                                     
+  readonly companyTaxId: string | undefined;
 }
 
 export type PublicConfiguration = Omit<

@@ -9,6 +9,7 @@ import { MigrationRunner } from '../../src/database/migration-runner';
 import { readMigrations } from '../../src/database/migrations';
 import { ReadLayer } from '../../src/database/read-layer';
 import { AccessTokenService } from '../../src/identity/access-token';
+import { TenantStateReader } from '../../src/identity/tenant-state';
 import { UsageLedger } from '../../src/metering/usage-ledger';
 import { UsageReport } from '../../src/reporting/usage-report';
 import { reserveFreePort } from '../helpers/app-process';
@@ -63,6 +64,7 @@ describe('the plan that carries an overage price', () => {
       reads,
       new UsageLedger(application, reads, { now: () => new Date() }),
       catalogue,
+      new TenantStateReader(application, reads),
     );
 
     await application.query(

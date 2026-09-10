@@ -168,6 +168,28 @@ export class UsageLedger {
   }
 
      
+                                                         
+    
+                                                                                         
+                                                                                       
+                                                    
+     
+  async eventsOf(tenantId: string, periodStart: Date): Promise<readonly UsageEvent[]> {
+    const rows = await this.reads.listScoped(
+      tenantId,
+      'usage_events',
+      EVENT_COLUMNS,
+      { conditions: [{ column: 'period_start', value: periodStart }] },
+      toEvent,
+    );
+
+    return [...rows].sort((left, right) => {
+      const difference = left.createdAt.getTime() - right.createdAt.getTime();
+      return difference !== 0 ? difference : left.id.localeCompare(right.id);
+    });
+  }
+
+     
                                        
     
                                                                                       

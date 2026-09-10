@@ -27,8 +27,10 @@ import { SubscriptionController } from './payments/subscription.controller';
 import { WebhookController } from './payments/webhook.controller';
 import { UsageReportController } from './reporting/usage-report.controller';
 import { StatementController } from './reporting/statement.controller';
+import { InvoiceController } from './invoicing/invoice.controller';
 import { providers as coreProviders } from './app-providers-core';
 import { providers as guardProviders } from './app-providers-guards';
+import { providers as invoicingProviders } from './app-providers-invoicing';
 import { providers as jobProviders } from './app-providers-jobs';
 import { providers as meteringProviders } from './app-providers-metering';
 import { providers as serviceProviders } from './app-providers-services';
@@ -55,6 +57,7 @@ export class AppModule implements NestModule {
         UsageEventsController,
         UsageReportController,
         StatementController,
+        InvoiceController,
         PlansController,
         CheckoutController,
         SubscriptionController,
@@ -67,6 +70,7 @@ export class AppModule implements NestModule {
         ...meteringProviders(),
         ...serviceProviders(),
         ...jobProviders(),
+        ...invoicingProviders(),
         ...guardProviders(),
       ],
     };

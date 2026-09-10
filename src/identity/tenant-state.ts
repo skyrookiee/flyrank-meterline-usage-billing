@@ -19,6 +19,13 @@ export interface TenantRow {
   readonly name: string;
   readonly slug: string;
   readonly status: string;
+                                                         
+  readonly billingName?: string;
+                                                                                
+  readonly billingAddress?: readonly string[];
+  readonly billingEmail?: string;
+                                     
+  readonly taxId?: string;
 }
 
                                     
@@ -32,6 +39,10 @@ const TENANT_COLUMNS = [
   { name: 'name', kind: 'text' },
   { name: 'slug', kind: 'text' },
   { name: 'status', kind: 'text' },
+  { name: 'billing_name', kind: 'optional_text' },
+  { name: 'billing_address', kind: 'optional_json' },
+  { name: 'billing_email', kind: 'optional_text' },
+  { name: 'tax_id', kind: 'optional_text' },
 ] as const satisfies readonly ReadColumn[];
 
 const SUBSCRIPTION_COLUMNS = [
@@ -56,7 +67,8 @@ export class TenantStateReader {
 
   private async readTenant(tenantId: string): Promise<TenantRow> {
     const answer = await this.database.query(
-      'SELECT id, name, slug, status FROM tenants WHERE id = $1',
+      `SELECT id, name, slug, status, billing_name, billing_address, billing_email, tax_id
+         FROM tenants WHERE id = $1`,
       [tenantId],
     );
 
@@ -70,6 +82,12 @@ export class TenantStateReader {
       name: values.name,
       slug: values.slug,
       status: values.status,
+      ...(values.billing_name === null ? {} : { billingName: values.billing_name }),
+      ...(values.billing_address === null
+        ? {}
+        : { billingAddress: addressLines(values.billing_address) }),
+      ...(values.billing_email === null ? {} : { billingEmail: values.billing_email }),
+      ...(values.tax_id === null ? {} : { taxId: values.tax_id }),
     }));
   }
 
@@ -94,4 +112,12 @@ export class TenantStateReader {
 
     return subscription;
   }
+}
+
+function addressLines(value: Record<string, unknown>): readonly string[] {
+  const lines = value['lines'];
+  if (!Array.isArray(lines)) {
+    return [];
+  }
+  return lines.filter((line): line is string => typeof line === 'string' && line.trim() !== '');
 }

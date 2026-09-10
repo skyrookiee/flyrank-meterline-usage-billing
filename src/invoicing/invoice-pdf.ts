@@ -1,0 +1,504 @@
+import PDFDocument from 'pdfkit';
+import type { InvoiceView } from './invoice-types';
+
+   
+                        
+  
+                                                                                       
+                                                                                         
+                                                                                     
+  
+                                                                                     
+                                                                                           
+   
+
+                                          
+const PAGE_WIDTH = 595.28;
+                                           
+const PAGE_HEIGHT = 841.89;
+                                                       
+const MARGIN = 48;
+                                        
+const TOP_MARGIN = 56;
+                                           
+const BOTTOM_MARGIN = 48;
+                                           
+const CONTENT = PAGE_WIDTH - MARGIN * 2;
+const LINES_PER_PAGE = 30;
+
+const COLOURS = {
+  ink: '#111827',
+  muted: '#6b7280',
+  rule: '#e5e7eb',
+  panel: '#f9fafb',
+  accent: '#1d4ed8',
+  danger: '#b91c1c',
+} as const;
+
+                                                              
+const COLUMNS = {
+  date: 52,
+  event: 58,
+  description: 199,
+  quantity: 42,
+  unit: 62,
+  amount: 60,
+} as const;
+
+   
+                              
+  
+                                                                                        
+                                               
+   
+export async function invoicePdf(invoice: InvoiceView): Promise<Buffer> {
+  const document = new PDFDocument({
+    size: 'A4',
+    margin: MARGIN,
+    info: {
+      Title: `${invoice.number} — ${invoice.billed.name}`,
+      Author: invoice.seller.name,
+      Subject: `Usage invoice for ${invoice.period.code}`,
+      Keywords: 'invoice, usage, billing',
+      CreationDate: new Date(invoice.issuedAt),
+      ModDate: new Date(invoice.issuedAt),
+    },
+    bufferPages: true,
+  });
+
+  const chunks: Buffer[] = [];
+  document.on('data', (chunk: Buffer) => chunks.push(chunk));
+  const done = new Promise<Buffer>((resolve) => {
+    document.on('end', () => resolve(Buffer.concat(chunks)));
+  });
+
+  draw(document, invoice);
+  document.end();
+
+  return done;
+}
+function draw(document: PDFKit.PDFDocument, invoice: InvoiceView): void {
+  let drawn = 0;
+
+  const newPage = (): void => {
+    header(document, invoice);
+    drawn = 0;
+  };
+
+  header(document, invoice);
+
+  const body = (): void => {
+    parties(document, invoice);
+    meta(document, invoice);
+    summary(document, invoice);
+  };
+  body();
+
+                                                                                       
+  tableHeader(document);
+  let carried = 0;
+
+  for (const line of invoice.lines) {
+    if (drawn >= LINES_PER_PAGE) {
+      document.addPage();
+      newPage();
+      tableHeader(document);
+      carried = carried;
+    }
+    tableRow(document, line, drawn % 2 === 1);
+    drawn += 1;
+  }
+
+  totals(document, invoice);
+  appendix(document, invoice);
+
+                                                                                   
+  const range = document.bufferedPageRange();
+  for (let index = range.start; index < range.start + range.count; index += 1) {
+    document.switchToPage(index);
+    footer(document, invoice, index - range.start + 1, range.count);
+  }
+}
+
+function header(document: PDFKit.PDFDocument, invoice: InvoiceView): void {
+  document
+    .font('Helvetica-Bold')
+    .fontSize(18)
+    .fillColor(COLOURS.ink)
+    .text(invoice.seller.name, MARGIN, TOP_MARGIN, { width: CONTENT / 2 });
+
+  document
+    .font('Helvetica-Bold')
+    .fontSize(14)
+    .text('INVOICE', MARGIN + CONTENT / 2, TOP_MARGIN, { width: CONTENT / 2, align: 'right' });
+
+  document
+    .font('Courier')
+    .fontSize(9)
+    .fillColor(COLOURS.muted)
+    .text(invoice.number, MARGIN + CONTENT / 2, TOP_MARGIN + 18, {
+      width: CONTENT / 2,
+      align: 'right',
+    });
+
+  document
+    .font('Helvetica-Bold')
+    .fontSize(8)
+    .fillColor(invoice.status === 'void' ? COLOURS.danger : COLOURS.ink)
+    .text(invoice.status.toUpperCase(), MARGIN + CONTENT / 2, TOP_MARGIN + 31, {
+      width: CONTENT / 2,
+      align: 'right',
+    });
+
+  for (const line of invoice.seller.address) {
+    document
+      .font('Helvetica')
+      .fontSize(7)
+      .fillColor(COLOURS.muted)
+      .text(line, MARGIN, TOP_MARGIN + 22);
+    break;
+  }
+
+  rule(document, TOP_MARGIN + 46);
+  document.y = TOP_MARGIN + 54;
+}
+
+                                              
+function parties(document: PDFKit.PDFDocument, invoice: InvoiceView): void {
+  const half = CONTENT / 2 - 12;
+
+  column(document, MARGIN, 'BILLED TO', [
+    invoice.billed.name,
+    ...invoice.billed.address,
+    ...(invoice.billed.email === undefined ? [] : [invoice.billed.email]),
+    ...(invoice.billed.taxId === undefined ? [] : [`Tax ID ${invoice.billed.taxId}`]),
+  ]);
+
+  column(document, MARGIN + half + 24, 'FROM', [
+    invoice.seller.name,
+    ...invoice.seller.address,
+    ...(invoice.seller.email === undefined ? [] : [invoice.seller.email]),
+    ...(invoice.seller.taxId === undefined ? [] : [`Tax ID ${invoice.seller.taxId}`]),
+  ]);
+
+  document.y += 10;
+}
+
+function column(
+  document: PDFKit.PDFDocument,
+  left: number,
+  heading: string,
+  lines: readonly string[],
+): void {
+  const top = document.y;
+  document.font('Helvetica-Bold').fontSize(7).fillColor(COLOURS.muted).text(heading, left, top);
+  let y = top + 11;
+
+  for (const line of lines) {
+    document
+      .font('Helvetica')
+      .fontSize(9)
+      .fillColor(COLOURS.ink)
+      .text(line, left, y, {
+        width: CONTENT / 2 - 12,
+      });
+    y = document.y + 1;
+  }
+}
+
+function meta(document: PDFKit.PDFDocument, invoice: InvoiceView): void {
+  const top = document.y;
+  const width = CONTENT / 4;
+
+  document.rect(MARGIN, top, CONTENT, 34).fill(COLOURS.panel);
+  document.rect(MARGIN, top, CONTENT, 34).lineWidth(0.5).strokeColor(COLOURS.rule).stroke();
+
+  const facts: readonly (readonly [string, string])[] = [
+    ['ISSUED', invoice.issuedAt.slice(0, 10)],
+    ['DUE', invoice.dueAt.slice(0, 10)],
+    ['PERIOD', invoice.period.code],
+    ['PLAN', `${invoice.plan.name} (${invoice.plan.code})`],
+  ];
+
+  facts.forEach(([label, value], index) => {
+    const left = MARGIN + 12 + index * width;
+    document
+      .font('Helvetica-Bold')
+      .fontSize(7)
+      .fillColor(COLOURS.muted)
+      .text(label, left, top + 8);
+    document
+      .font('Helvetica')
+      .fontSize(9)
+      .fillColor(COLOURS.ink)
+      .text(value, left, top + 18, {
+        width: width - 16,
+      });
+  });
+
+  document.y = top + 44;
+}
+
+function summary(document: PDFKit.PDFDocument, invoice: InvoiceView): void {
+  const top = document.y;
+  const width = (CONTENT - 24) / 4;
+
+  const cards: readonly (readonly [string, string, string, string, boolean])[] = [
+    [
+      'API CALLS',
+      `${invoice.dimensions.apiCall.used}`,
+      `of ${invoice.dimensions.apiCall.limit} · ${invoice.dimensions.apiCall.percentUsed}%`,
+      invoice.dimensions.apiCall.costUsd,
+      false,
+    ],
+    [
+      'AI TOKENS',
+      `${invoice.dimensions.aiToken.used}`,
+      `of ${invoice.dimensions.aiToken.limit} · ${invoice.dimensions.aiToken.percentUsed}%`,
+      invoice.dimensions.aiToken.costUsd,
+      false,
+    ],
+    [
+      'OVERAGE',
+      `${invoice.totals.overageNano}`,
+      'units beyond the allowance',
+      invoice.totals.overageUsd,
+      false,
+    ],
+    [
+      'TOTAL DUE',
+      `${invoice.lines.length}`,
+      'lines on this invoice',
+      invoice.totals.totalUsd,
+      true,
+    ],
+  ];
+
+  cards.forEach(([label, value, sub, amount, grand], index) => {
+    const left = MARGIN + index * (width + 8);
+    document
+      .rect(left, top, width, 58)
+      .lineWidth(grand ? 1.5 : 0.5)
+      .strokeColor(grand ? COLOURS.accent : COLOURS.rule)
+      .stroke();
+    if (grand) {
+      document.rect(left, top, width, 58).fill(COLOURS.panel);
+    }
+
+    document
+      .font('Helvetica-Bold')
+      .fontSize(6.5)
+      .fillColor(COLOURS.muted)
+      .text(label, left + 8, top + 7);
+    document
+      .font('Helvetica-Bold')
+      .fontSize(13)
+      .fillColor(COLOURS.ink)
+      .text(value, left + 8, top + 17);
+    document
+      .font('Helvetica')
+      .fontSize(6.5)
+      .fillColor(COLOURS.muted)
+      .text(sub, left + 8, top + 34);
+    document
+      .font('Courier')
+      .fontSize(9)
+      .fillColor(COLOURS.ink)
+      .text(amount, left + 8, top + 45);
+  });
+
+  document.y = top + 68;
+}
+
+function tableHeader(document: PDFKit.PDFDocument): void {
+  const top = document.y;
+  document.font('Helvetica-Bold').fontSize(6.5).fillColor(COLOURS.muted);
+  document.text('DATE', MARGIN, top, { width: COLUMNS.date });
+  document.text('EVENT', MARGIN + COLUMNS.date, top, { width: COLUMNS.event });
+  document.text('DESCRIPTION', MARGIN + COLUMNS.date + COLUMNS.event, top, {
+    width: COLUMNS.description,
+  });
+  document.text('QTY', MARGIN + COLUMNS.date + COLUMNS.event + COLUMNS.description, top, {
+    width: COLUMNS.quantity,
+    align: 'right',
+  });
+  document.text(
+    'UNIT',
+    MARGIN + COLUMNS.date + COLUMNS.event + COLUMNS.description + COLUMNS.quantity,
+    top,
+    {
+      width: COLUMNS.unit,
+      align: 'right',
+    },
+  );
+  document.text('AMOUNT', MARGIN + CONTENT - COLUMNS.amount, top, {
+    width: COLUMNS.amount,
+    align: 'right',
+  });
+
+  document.y = top + 11;
+  rule(document, document.y);
+  document.y += 6;
+}
+
+function tableRow(
+  document: PDFKit.PDFDocument,
+  line: InvoiceView['lines'][number],
+  shaded: boolean,
+): void {
+  const top = document.y;
+  const height = 12;
+
+  if (shaded) {
+    document.rect(MARGIN, top - 2, CONTENT, height).fill('#f8fafc');
+  }
+
+  document.font('Helvetica').fontSize(7).fillColor(COLOURS.ink);
+  document.text(line.occurredAt.slice(0, 10), MARGIN, top, { width: COLUMNS.date });
+  document.font('Courier').text(line.eventId.slice(0, 8), MARGIN + COLUMNS.date, top, {
+    width: COLUMNS.event,
+  });
+  document.font('Helvetica').text(line.description, MARGIN + COLUMNS.date + COLUMNS.event, top, {
+    width: COLUMNS.description,
+    ellipsis: true,
+    lineBreak: false,
+  });
+  document
+    .font('Courier')
+    .text(String(line.quantity), MARGIN + COLUMNS.date + COLUMNS.event + COLUMNS.description, top, {
+      width: COLUMNS.quantity,
+      align: 'right',
+    });
+  document.text(
+    String(line.unitPriceNano),
+    MARGIN + COLUMNS.date + COLUMNS.event + COLUMNS.description + COLUMNS.quantity,
+    top,
+    {
+      width: COLUMNS.unit,
+      align: 'right',
+    },
+  );
+  document.font('Courier-Bold').text(line.costUsd, MARGIN + CONTENT - COLUMNS.amount, top, {
+    width: COLUMNS.amount,
+    align: 'right',
+  });
+
+  document.y = top + height;
+  document
+    .moveTo(MARGIN, document.y - 3)
+    .lineTo(MARGIN + CONTENT, document.y - 3)
+    .lineWidth(0.25)
+    .strokeColor(COLOURS.rule)
+    .stroke();
+  document.y += 2;
+}
+
+function totals(document: PDFKit.PDFDocument, invoice: InvoiceView): void {
+  const width = 220;
+  const left = MARGIN + CONTENT - width;
+  let y = document.y + 8;
+
+  const row = (label: string, value: string, grand = false): void => {
+    document
+      .font(grand ? 'Helvetica-Bold' : 'Helvetica')
+      .fontSize(grand ? 11 : 8.5)
+      .fillColor(grand ? COLOURS.ink : COLOURS.muted);
+    document.text(label, left, y, { width: width / 2 });
+    document
+      .font('Courier')
+      .fontSize(grand ? 11 : 8.5)
+      .fillColor(COLOURS.ink)
+      .text(value, left + width / 2, y, { width: width / 2, align: 'right' });
+    y += grand ? 18 : 13;
+  };
+
+  row('Subtotal', invoice.totals.subtotalUsd);
+  row('Overage', invoice.totals.overageUsd);
+  row('Tax', invoice.totals.taxUsd);
+  rule(document, y - 3);
+  y += 4;
+  row('Total due', `${invoice.totals.totalUsd} ${invoice.totals.currency}`, true);
+
+  document.y = y + 6;
+}
+
+function appendix(document: PDFKit.PDFDocument, invoice: InvoiceView): void {
+  let y = document.y + 6;
+
+  document.font('Helvetica-Bold').fontSize(7).fillColor(COLOURS.muted).text('PRICES', MARGIN, y);
+  y += 11;
+  document
+    .font('Helvetica')
+    .fontSize(8)
+    .fillColor(COLOURS.ink)
+    .text(
+      `API call ${invoice.pricing.apiCallNano} · fresh input ${invoice.pricing.freshInputTokenNano} · ` +
+        `cached input ${invoice.pricing.cachedInputTokenNano} · output ${invoice.pricing.outputTokenNano} · ` +
+        `version ${invoice.pricing.version} (nano-USD)`,
+      MARGIN,
+      y,
+      { width: CONTENT },
+    );
+  y = document.y + 4;
+  document
+    .font('Helvetica')
+    .fontSize(8)
+    .fillColor(COLOURS.muted)
+    .text(
+      'Every amount on this invoice is the sum of the quantities and the prices above.',
+      MARGIN,
+      y,
+    );
+
+  y = document.y + 12;
+  document
+    .font('Helvetica-Bold')
+    .fontSize(7)
+    .fillColor(COLOURS.muted)
+    .text('VERIFICATION', MARGIN, y);
+  y += 11;
+  document
+    .font('Helvetica')
+    .fontSize(8)
+    .fillColor(COLOURS.ink)
+    .text(
+      `${invoice.verification.lineCount} lines · line sum ${invoice.verification.lineSumUsd} · ` +
+        `total ${invoice.totals.totalUsd} · currency ${invoice.totals.currency}`,
+      MARGIN,
+      y,
+      { width: CONTENT },
+    );
+
+  document.y = document.y + 16;
+}
+
+function footer(
+  document: PDFKit.PDFDocument,
+  invoice: InvoiceView,
+  page: number,
+  pages: number,
+): void {
+  const y = PAGE_HEIGHT - BOTTOM_MARGIN + 12;
+
+  document
+    .font('Helvetica')
+    .fontSize(7)
+    .fillColor(COLOURS.muted)
+    .text(`${invoice.number} · ${invoice.period.code} · ${invoice.totals.currency}`, MARGIN, y, {
+      width: CONTENT / 2,
+    });
+  document.text(`Page ${page} of ${pages}`, MARGIN + CONTENT / 2, y, {
+    width: CONTENT / 2,
+    align: 'right',
+  });
+  document.text(invoice.note, MARGIN, y + 10, { width: CONTENT });
+}
+
+function rule(document: PDFKit.PDFDocument, y: number): void {
+  document
+    .moveTo(MARGIN, y)
+    .lineTo(MARGIN + CONTENT, y)
+    .lineWidth(0.5)
+    .strokeColor(COLOURS.rule)
+    .stroke();
+}

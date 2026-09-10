@@ -35,6 +35,7 @@ export const TENANT_SCOPED_TABLES = [
   'usage_rollups',
   'reconciliation_issues',
   'alerts',
+  'invoices',
 ] as const;
 
                                                

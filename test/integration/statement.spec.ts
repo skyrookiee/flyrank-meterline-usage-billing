@@ -4,7 +4,9 @@ import { DatabaseClient } from '../../src/database/database-client';
 import { MigrationRunner } from '../../src/database/migration-runner';
 import { readMigrations } from '../../src/database/migrations';
 import { ReadLayer } from '../../src/database/read-layer';
+import { TenantStateReader } from '../../src/identity/tenant-state';
 import { UsageLedger } from '../../src/metering/usage-ledger';
+import { StatementLines } from '../../src/reporting/statement-lines';
 import { Statement } from '../../src/reporting/statement';
 import { UsageReport } from '../../src/reporting/usage-report';
 import { startTestDatabase } from '../helpers/postgres';
@@ -51,11 +53,18 @@ describe('the monthly statement', () => {
 
     reads = new ReadLayer(application);
     const catalogue = new PlanCatalogue(reads);
-    statement = new Statement(reads, catalogue);
+    statement = new Statement(
+      reads,
+      catalogue,
+      new UsageLedger(application, reads, { now: () => new Date() }),
+      new StatementLines(reads),
+      new TenantStateReader(application, reads),
+    );
     report = new UsageReport(
       reads,
       new UsageLedger(application, reads, { now: () => new Date() }),
       catalogue,
+      new TenantStateReader(application, reads),
     );
   }, 600_000);
 
@@ -70,7 +79,7 @@ describe('the monthly statement', () => {
     await tokens(owner, 'statement-tokens-1', '2026-10-12T09:15:03.004Z');
     await call(owner, 'statement-call-2', '2026-10-12T09:16:11.500Z');
 
-    const body = await statement.forTenant(owner);
+    const body = await statement.forTenant(owner, {});
 
     console.log('the statement', JSON.stringify(body));
 
@@ -135,7 +144,7 @@ describe('the monthly statement', () => {
     await call(owner, 'statement-agree-1', '2026-10-12T09:14:22.118Z');
     await tokens(owner, 'statement-agree-2', '2026-10-12T09:15:03.004Z');
 
-    const statementBody = await statement.forTenant(owner);
+    const statementBody = await statement.forTenant(owner, {});
     const reportBody = await report.report(owner, {});
 
     console.log('the statement beside the report', JSON.stringify(statementBody));
@@ -153,8 +162,8 @@ describe('the monthly statement', () => {
     await call(first, 'statement-first-1', '2026-10-12T09:14:22.118Z');
     await call(second, 'statement-second-1', '2026-10-12T09:14:22.118Z');
 
-    const firstBody = await statement.forTenant(first);
-    const secondBody = await statement.forTenant(second);
+    const firstBody = await statement.forTenant(first, {});
+    const secondBody = await statement.forTenant(second, {});
 
     expect(firstBody.lines).toHaveLength(1);
     expect(secondBody.lines).toHaveLength(1);
@@ -165,7 +174,7 @@ describe('the monthly statement', () => {
   it('IT-RPT-07 answers an empty period with zero totals', async () => {
     const owner = await tenant('Statement Empty Co');
 
-    const body = await statement.forTenant(owner);
+    const body = await statement.forTenant(owner, {});
 
     console.log('the statement of an empty period', JSON.stringify(body));
 
@@ -185,7 +194,7 @@ describe('the monthly statement', () => {
     await call(owner, 'statement-quiet-1', '2026-10-12T09:14:22.118Z');
 
     const before = await counts();
-    await statement.forTenant(owner);
+    await statement.forTenant(owner, {});
     const after = await counts();
 
     expect(after).toEqual(before);

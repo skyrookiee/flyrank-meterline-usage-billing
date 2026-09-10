@@ -8,7 +8,11 @@
    
 
                                                                        
-export const JOB_NAMES = ['usage-rollup', 'subscription-reconciliation'] as const;
+export const JOB_NAMES = [
+  'usage-rollup',
+  'subscription-reconciliation',
+  'invoice-finalize',
+] as const;
 
                     
 export type JobName = (typeof JOB_NAMES)[number];

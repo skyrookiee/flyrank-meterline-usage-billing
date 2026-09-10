@@ -14,6 +14,7 @@ import { ReadLayer } from '../../src/database/read-layer';
 import { RollupStore } from '../../src/jobs/rollup-store';
 import { currentPeriodOf } from '../../src/jobs/usage-rollup';
 import { UsageRollupJob } from '../../src/jobs/usage-rollup';
+import { TenantStateReader } from '../../src/identity/tenant-state';
 import { UsageLedger } from '../../src/metering/usage-ledger';
 import { UsageReport } from '../../src/reporting/usage-report';
 import { startTestDatabase } from '../helpers/postgres';
@@ -40,7 +41,12 @@ export async function startFixture(): Promise<void> {
 
   reads = new ReadLayer(application);
   ledger = new UsageLedger(application, reads, SYSTEM_CLOCK);
-  report = new UsageReport(reads, ledger, new PlanCatalogue(reads));
+  report = new UsageReport(
+    reads,
+    ledger,
+    new PlanCatalogue(reads),
+    new TenantStateReader(application, reads),
+  );
   job = new UsageRollupJob(new RollupStore(application), ledger, (tenantId) =>
     currentPeriodOf(reads, tenantId),
   );

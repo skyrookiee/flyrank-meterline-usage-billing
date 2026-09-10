@@ -85,8 +85,19 @@ describe('the current-principal query', () => {
       if (text.startsWith('SELECT id, email, role FROM users')) {
         return [{ id: USER, email: 'ada@example.com', role: 'owner' }];
       }
-      if (text.startsWith('SELECT id, name, slug, status FROM tenants')) {
-        return [{ id: TENANT, name: 'Ada Analytics', slug: 'ada-analytics', status: 'active' }];
+      if (text.startsWith('SELECT id, name, slug, status, billing_name')) {
+        return [
+          {
+            id: TENANT,
+            name: 'Ada Analytics',
+            slug: 'ada-analytics',
+            status: 'active',
+            billing_name: null,
+            billing_address: null,
+            billing_email: null,
+            tax_id: null,
+          },
+        ];
       }
       return [
         {

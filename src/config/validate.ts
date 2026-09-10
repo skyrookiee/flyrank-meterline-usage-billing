@@ -239,7 +239,23 @@ function buildConfiguration(resolved: Map<string, Resolved>): ServiceConfigurati
     stripeApiVersion: textValue(resolved, 'STRIPE_API_VERSION'),
     publicBaseUrl: requiredTextValue(resolved, 'PUBLIC_BASE_URL'),
     paymentTimeoutMs: numberValue(resolved, 'PAYMENT_TIMEOUT_MS'),
+    invoiceDueDays: numberValue(resolved, 'INVOICE_DUE_DAYS'),
+    invoiceCurrency: requiredTextValue(resolved, 'INVOICE_CURRENCY'),
+    companyName: requiredTextValue(resolved, 'COMPANY_NAME'),
+    companyAddress: addressLines(textValue(resolved, 'COMPANY_ADDRESS')),
+    companyEmail: textValue(resolved, 'COMPANY_EMAIL'),
+    companyTaxId: textValue(resolved, 'COMPANY_TAX_ID'),
   };
+}
+
+function addressLines(value: string | undefined): readonly string[] {
+  if (value === undefined || value.trim() === '') {
+    return [];
+  }
+  return value
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line !== '');
 }
 
 function textValue(resolved: Map<string, Resolved>, name: string): string | undefined {

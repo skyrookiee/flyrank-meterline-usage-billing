@@ -17,7 +17,7 @@ describe("the job runner's shapes", () => {
   it('UT-OPS-19 offers the shapes through the runner it always did', () => {
     console.log('the job names', JOB_NAMES);
 
-    expect(JOB_NAMES).toEqual(['usage-rollup', 'subscription-reconciliation']);
+    expect(JOB_NAMES).toEqual(['usage-rollup', 'subscription-reconciliation', 'invoice-finalize']);
     expect(JOB_FAILURE_ALERT_TYPE).toBe('job_failure');
     expect(typeof JobRunner).toBe('function');
   });
