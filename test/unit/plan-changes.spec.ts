@@ -28,6 +28,7 @@ const FREE: PlanTerms = {
     version: 'v1',
   },
   overagePriceNano: null,
+  overagePrices: {},
   isActive: true,
 };
 

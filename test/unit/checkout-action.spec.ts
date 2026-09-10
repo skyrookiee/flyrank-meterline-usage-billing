@@ -116,6 +116,9 @@ function actionOf(): { readonly action: CheckoutAction; readonly writes: string[
         rowCount: 1,
       });
     }
+    if (text.includes('FROM plan_overage_prices')) {
+      return Promise.resolve({ rows: [], rowCount: 0 });
+    }
     return Promise.resolve({ rows: [...PLAN_ROWS], rowCount: PLAN_ROWS.length });
   });
 

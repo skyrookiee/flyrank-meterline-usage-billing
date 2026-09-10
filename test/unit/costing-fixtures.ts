@@ -49,6 +49,7 @@ export const FREE: PlanTerms = {
   costBudgetNano: 500000000,
   prices: FREE_PRICES,
   overagePriceNano: null,
+  overagePrices: {},
   isActive: true,
 };
 
@@ -61,6 +62,7 @@ export const PRO: PlanTerms = {
   costBudgetNano: 2000000000,
   prices: PRO_PRICES,
   overagePriceNano: null,
+  overagePrices: {},
   isActive: true,
 };
 
@@ -117,20 +119,33 @@ export async function publishedCatalogue(
   return new PlanCatalogue(new ReadLayer(client)).published();
 }
 
+export async function meteredCatalogue(): Promise<PlanTerms[]> {
+  const client = catalogueOver(SEEDED_ROWS, OVERAGE_ROWS);
+
+  return new PlanCatalogue(new ReadLayer(client)).all();
+}
+
+                                                                                             
+export const OVERAGE_ROWS: readonly Record<string, unknown>[] = [
+  { plan_code: 'pro', dimension: 'api_call', price_nano: 3000000 },
+  { plan_code: 'pro', dimension: 'ai_token', price_nano: 2000 },
+];
+
                                                                              
-export function catalogueOver(rows: readonly Record<string, unknown>[]): DatabaseClient {
+export function catalogueOver(
+  rows: readonly Record<string, unknown>[],
+  overageRows: readonly Record<string, unknown>[] = [],
+): DatabaseClient {
   const client = new DatabaseClient({
     url: 'postgresql://meterline:a-password@127.0.0.1:5432/meterline',
     maxConnections: 1,
     statementTimeoutMs: 1000,
   });
 
-  jest.spyOn(client, 'query').mockImplementation(() =>
-    Promise.resolve({
-      rows: [...rows],
-      rowCount: rows.length,
-    }),
-  );
+  jest.spyOn(client, 'query').mockImplementation((text: string) => {
+    const answer = text.includes('plan_overage_prices') ? overageRows : rows;
+    return Promise.resolve({ rows: [...answer], rowCount: answer.length });
+  });
 
   return client;
 }

@@ -41,6 +41,7 @@ const FREE: PlanTerms = {
     version: 'v1',
   },
   overagePriceNano: null,
+  overagePrices: {},
   isActive: true,
 };
 
@@ -58,6 +59,7 @@ const PRO: PlanTerms = {
     version: 'v1',
   },
   overagePriceNano: null,
+  overagePrices: {},
   isActive: true,
 };
 
@@ -228,7 +230,12 @@ describe('the decision table', () => {
 });
 
 describe('the plan that carries an overage price', () => {
-  const OVERAGE: PlanTerms = { ...FREE, code: 'metered', overagePriceNano: 5000000 };
+  const OVERAGE: PlanTerms = {
+    ...FREE,
+    code: 'metered',
+    overagePriceNano: 5000000,
+    overagePrices: { api_call: 5000000, ai_token: 5000000 },
+  };
 
   it('UT-CST-09 admits the units beyond the allowance and names what they cost', () => {
     const outcome = decideAdmission(
@@ -473,6 +480,17 @@ function service(
   jest.spyOn(client, 'query').mockImplementation((text: string) => {
     if (text.includes('FROM plan_changes')) {
       return Promise.resolve({ rows: [], rowCount: 0 });
+    }
+
+    if (text.includes('FROM plan_overage_prices')) {
+      const rows = CATALOGUE.flatMap((plan) =>
+        Object.entries(plan.overagePrices).map(([dimension, price]) => ({
+          plan_code: plan.code,
+          dimension,
+          price_nano: price,
+        })),
+      );
+      return Promise.resolve({ rows, rowCount: rows.length });
     }
 
     if (text.startsWith('SELECT code')) {

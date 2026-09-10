@@ -48,6 +48,7 @@ const FREE: PlanTerms = {
   costBudgetNano: 500000000,
   prices: FREE_PRICES,
   overagePriceNano: null,
+  overagePrices: {},
   isActive: true,
 };
 

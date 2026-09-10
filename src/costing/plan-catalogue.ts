@@ -60,6 +60,14 @@ export interface PlanTerms {
                                                     
      
   readonly overagePriceNano: number | null;
+     
+                                                               
+    
+                                                                                      
+                                                                                     
+               
+     
+  readonly overagePrices: Readonly<Record<string, number>>;
   readonly isActive: boolean;
 }
 
@@ -107,6 +115,25 @@ const PLAN_COLUMNS = [
   { name: 'is_active', kind: 'boolean' },
 ] as const satisfies readonly ReadColumn[];
 
+const OVERAGE_COLUMNS = [
+  { name: 'plan_code', kind: 'text' },
+  { name: 'dimension', kind: 'text' },
+  { name: 'price_nano', kind: 'amount' },
+] as const satisfies readonly ReadColumn[];
+
+   
+                                                       
+  
+                                                                                       
+                                                                           
+   
+function legacyOveragePrices(plan: PlanTerms): Record<string, number> {
+  if (plan.overagePriceNano === null) {
+    return {};
+  }
+  return { api_call: plan.overagePriceNano, ai_token: plan.overagePriceNano };
+}
+
 export class PlanCatalogue {
   constructor(private readonly reads: Pick<ReadLayer, 'catalogue'>) {}
 
@@ -120,7 +147,39 @@ export class PlanCatalogue {
      
   async all(): Promise<PlanTerms[]> {
     const plans = await this.reads.catalogue(PLAN_COLUMNS, toPlanTerms);
-    return [...plans].sort((left, right) => left.code.localeCompare(right.code));
+    const prices = await this.overagePrices();
+    const withPrices = plans.map((plan) => ({
+      ...plan,
+      overagePrices: prices[plan.code] ?? legacyOveragePrices(plan),
+    }));
+    return [...withPrices].sort((left, right) => left.code.localeCompare(right.code));
+  }
+
+     
+                                                                         
+    
+                                                                                         
+                                                                                           
+                                                                           
+     
+  private async overagePrices(): Promise<Record<string, Record<string, number>>> {
+    const rows = await this.reads.catalogue(
+      OVERAGE_COLUMNS,
+      (values) => ({
+        plan: values.plan_code,
+        dimension: values.dimension,
+        price: values.price_nano,
+      }),
+      'plan_overage_prices',
+    );
+
+    const prices: Record<string, Record<string, number>> = {};
+    for (const row of rows) {
+      const forPlan = prices[row.plan] ?? {};
+      forPlan[row.dimension] = row.price;
+      prices[row.plan] = forPlan;
+    }
+    return prices;
   }
 
      
@@ -195,6 +254,7 @@ function toPlanTerms(values: ReadValues<typeof PLAN_COLUMNS>): PlanTerms {
       version: values.pricing_version,
     },
     overagePriceNano: values.overage_price_nano,
+    overagePrices: {},
     isActive: values.is_active,
   };
 }

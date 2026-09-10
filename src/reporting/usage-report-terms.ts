@@ -146,19 +146,53 @@ export function resolvePeriod(
    
                                                  
   
-                                                                                              
+                                                                                        
                                                                                           
+                                                                                        
+                                                           
    
 export function additionalCharges(totals: UsageAggregate, plan: PlanTerms): number {
-  if (plan.overagePriceNano === null) {
+  const apiPrice = plan.overagePrices['api_call'];
+  const tokenPrice = plan.overagePrices['ai_token'];
+
+  const apiBeyond =
+    apiPrice === undefined
+      ? 0
+      : multiplyExact(
+          Math.max(0, totals.apiCall.used - plan.apiCallLimit),
+          apiPrice,
+          'overage_cost_nano',
+        );
+  const tokenBeyond =
+    tokenPrice === undefined
+      ? 0
+      : multiplyExact(
+          Math.max(0, totals.aiToken.used - plan.aiTokenLimit),
+          tokenPrice,
+          'overage_cost_nano',
+        );
+
+  return apiBeyond + tokenBeyond;
+}
+
+   
+                                                                  
+  
+                                                                                     
+                                                      
+   
+export function additionalChargesOf(
+  totals: UsageAggregate,
+  plan: PlanTerms,
+  dimension: string,
+): number {
+  const price = plan.overagePrices[dimension];
+  if (price === undefined) {
     return 0;
   }
-
-  const beyond =
-    Math.max(0, totals.apiCall.used - plan.apiCallLimit) +
-    Math.max(0, totals.aiToken.used - plan.aiTokenLimit);
-
-  return multiplyExact(beyond, plan.overagePriceNano, 'overage_cost_nano');
+  const used = dimension === 'api_call' ? totals.apiCall.used : totals.aiToken.used;
+  const limit = dimension === 'api_call' ? plan.apiCallLimit : plan.aiTokenLimit;
+  return multiplyExact(Math.max(0, used - limit), price, 'overage_cost_nano');
 }
 
    

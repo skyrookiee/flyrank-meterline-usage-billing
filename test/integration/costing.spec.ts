@@ -38,6 +38,7 @@ const FREE: PlanTerms = {
     version: 'v1',
   },
   overagePriceNano: null,
+  overagePrices: {},
   isActive: true,
 };
 
@@ -55,6 +56,7 @@ const PRO: PlanTerms = {
     version: 'v1',
   },
   overagePriceNano: null,
+  overagePrices: {},
   isActive: true,
 };
 

@@ -41,6 +41,17 @@ export const TENANT_SCOPED_TABLES = [
                                                
 export type TenantScopedTable = (typeof TENANT_SCOPED_TABLES)[number];
 
+   
+                                       
+  
+                                                                                        
+                     
+   
+export const CATALOGUE_TABLES = ['plans', 'plan_overage_prices'] as const;
+
+                                         
+export type CatalogueTable = (typeof CATALOGUE_TABLES)[number];
+
 export interface ReadStatement {
   readonly text: string;
   readonly values: readonly unknown[];
@@ -143,8 +154,11 @@ export class ReadLayer {
   }
 
                                                                                           
-  buildCatalogueStatement(columns: readonly ReadColumn[]): ReadStatement {
-    return { text: `SELECT ${selectList(columns)} FROM plans`, values: [] };
+  buildCatalogueStatement(
+    columns: readonly ReadColumn[],
+    table: CatalogueTable = 'plans',
+  ): ReadStatement {
+    return { text: `SELECT ${selectList(columns)} FROM ${table}`, values: [] };
   }
 
      
@@ -231,8 +245,9 @@ export class ReadLayer {
   async catalogue<C extends readonly ReadColumn[], T>(
     columns: C,
     map: RowMapper<C, T>,
+    table: CatalogueTable = 'plans',
   ): Promise<T[]> {
-    const statement = this.buildCatalogueStatement(columns);
+    const statement = this.buildCatalogueStatement(columns, table);
     const answer = await this.client.query(statement.text, statement.values);
     return answer.rows.map((row) => mapRow(row, columns, map));
   }

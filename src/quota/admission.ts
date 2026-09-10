@@ -134,9 +134,10 @@ export function decideAdmission(facts: AdmissionFacts): AdmissionOutcome {
     if (used + reserved <= limit) {
       continue;
     }
-                                                                                             
-                                                                                             
-    if (facts.plan.overagePriceNano !== null) {
+                                                                                           
+                                                                                        
+                                                                                  
+    if (overagePriceOf(facts, dimension) !== null) {
       continue;
     }
     return allowanceRefusal(facts, dimension, used, limit, reserved);
@@ -157,17 +158,29 @@ export function decideAdmission(facts: AdmissionFacts): AdmissionOutcome {
    
                                                
   
-                                                                                             
-                                                               
+                                                                                           
+                                                                                   
    
 function overageOf(facts: AdmissionFacts): OverageTerms | undefined {
-  if (facts.plan.overagePriceNano === null) {
+  const dimension = facts.request.kind === 'api_call' ? 'api_call' : 'ai_token';
+  const price = overagePriceOf(facts, dimension);
+  if (price === null) {
     return undefined;
   }
 
-  const dimension = facts.request.kind === 'api_call' ? 'api_call' : 'ai_token';
   const used = usedOf(facts.committed, dimension);
   const limit = limitOf(facts, dimension);
 
-  return { price: facts.plan.overagePriceNano, covered: Math.max(0, limit - used) };
+  return { price, covered: Math.max(0, limit - used) };
+}
+
+   
+                                                             
+  
+                                                                                          
+                                                                     
+   
+export function overagePriceOf(facts: AdmissionFacts, dimension: string): number | null {
+  const price = facts.plan.overagePrices[dimension];
+  return price === undefined ? null : price;
 }

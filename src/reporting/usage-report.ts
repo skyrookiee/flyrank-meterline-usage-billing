@@ -14,6 +14,7 @@ import {
   reportLinks,
 } from './report-envelope';
 import {
+  additionalChargesOf,
   dimensionReport,
   budgetReport,
   summarise,
@@ -86,6 +87,9 @@ export class UsageReport {
     const budget = budgetReport(plan.costBudgetNano, totals.aiToken.costNano);
     const tenant = await this.tenants.read(tenantId);
 
+    const apiOverage = additionalChargesOf(totals, plan, 'api_call');
+    const tokenOverage = additionalChargesOf(totals, plan, 'ai_token');
+
     return {
       schemaVersion: REPORT_SCHEMA_VERSION,
       documentType: 'usage-report',
@@ -97,8 +101,8 @@ export class UsageReport {
       tenant: { id: tenantId, name: tenant.tenant.name, currency: REPORT_CURRENCY },
       plan: { code: plan.code, name: plan.name, pricingVersion: plan.prices.version },
       dimensions: {
-        apiCall: { ...apiCall, overageNano: 0, overageUsd: renderUsd(0) },
-        aiToken: { ...aiToken, overageNano: 0, overageUsd: renderUsd(0) },
+        apiCall: { ...apiCall, overageNano: apiOverage, overageUsd: renderUsd(apiOverage) },
+        aiToken: { ...aiToken, overageNano: tokenOverage, overageUsd: renderUsd(tokenOverage) },
       },
       totals: {
         costNano: totals.totalCostNano,
