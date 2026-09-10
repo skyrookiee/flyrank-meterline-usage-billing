@@ -8,6 +8,9 @@ dist/
 
 # Logs and temporary files
 *.log
+*.txt
+!EVIDENCE.md
+!BUILDLOG.md
 coverage/
 .probe-output.txt
 RELEASE-REPORT.md
