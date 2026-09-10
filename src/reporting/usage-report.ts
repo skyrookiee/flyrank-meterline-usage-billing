@@ -1,17 +1,18 @@
-   
-                    
-  
-                                                                                  
-                                                                              
-   
-
 import { renderUsd } from '../costing/cost-engine';
-import type { PlanCatalogue } from '../costing/plan-catalogue';
+import type { PlanCatalogue, PlanTerms } from '../costing/plan-catalogue';
 import { planOf } from '../costing/plan-catalogue';
 import type { ReadLayer } from '../database/read-layer';
+import type { TenantStateReader } from '../identity/tenant-state';
 import type { UsageLedger } from '../metering/usage-ledger';
 import { periodLimits } from '../quota/plan-changes';
 import { findSubscription } from '../quota/subscription';
+import {
+  REPORT_CURRENCY,
+  REPORT_SCHEMA_VERSION,
+  periodCode,
+  percentUsed,
+  reportLinks,
+} from './report-envelope';
 import {
   dimensionReport,
   budgetReport,
@@ -36,6 +37,7 @@ export class UsageReport {
     private readonly reads: ReadLayer,
     private readonly ledger: UsageLedger,
     private readonly catalogue: PlanCatalogue,
+    private readonly tenants: TenantStateReader,
   ) {}
 
      
@@ -79,20 +81,45 @@ export class UsageReport {
       elapsedOf(period, now),
     );
 
+    const apiCall = dimensionReport(totals.apiCall.used, limits.apiCall, totals.apiCall.costNano);
+    const aiToken = dimensionReport(totals.aiToken.used, limits.aiToken, totals.aiToken.costNano);
+    const budget = budgetReport(plan.costBudgetNano, totals.aiToken.costNano);
+    const tenant = await this.tenants.read(tenantId);
+
     return {
-      period: { start: period.start.toISOString(), end: period.end.toISOString() },
-      plan: { code: plan.code, name: plan.name },
-      dimensions: {
-        apiCall: dimensionReport(totals.apiCall.used, limits.apiCall, totals.apiCall.costNano),
-        aiToken: dimensionReport(totals.aiToken.used, limits.aiToken, totals.aiToken.costNano),
+      schemaVersion: REPORT_SCHEMA_VERSION,
+      documentType: 'usage-report',
+      period: {
+        start: period.start.toISOString(),
+        end: period.end.toISOString(),
+        code: periodCode(period),
       },
+      tenant: { id: tenantId, name: tenant.tenant.name, currency: REPORT_CURRENCY },
+      plan: { code: plan.code, name: plan.name, pricingVersion: plan.prices.version },
+      dimensions: {
+        apiCall: { ...apiCall, overageNano: 0, overageUsd: renderUsd(0) },
+        aiToken: { ...aiToken, overageNano: 0, overageUsd: renderUsd(0) },
+      },
+      totals: {
+        costNano: totals.totalCostNano,
+        costUsd: renderUsd(totals.totalCostNano),
+        overageNano: overageCostNano,
+        overageUsd: renderUsd(overageCostNano),
+        projectedNano: projectedCostNano,
+        projectedUsd: renderUsd(projectedCostNano),
+        currency: REPORT_CURRENCY,
+      },
+      budget,
+      links: reportLinks(period),
+      generatedAt: now.toISOString(),
+
       totalCostNano: totals.totalCostNano,
       totalCostUsd: renderUsd(totals.totalCostNano),
-      overageCostNano,
+      overageCostNano: overageCostNano,
       overageCostUsd: renderUsd(overageCostNano),
-      projectedCostNano,
+      projectedCostNano: projectedCostNano,
       projectedCostUsd: renderUsd(projectedCostNano),
-      aiCostBudget: budgetReport(plan.costBudgetNano, totals.aiToken.costNano),
+      aiCostBudget: budget,
     };
   }
 
@@ -112,3 +139,14 @@ export class UsageReport {
     );
   }
 }
+
+   
+                                                
+  
+                                                                                           
+                                       
+   
+export { percentUsed };
+
+                                                                         
+export type { PlanTerms };

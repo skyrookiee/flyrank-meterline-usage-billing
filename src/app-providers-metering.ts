@@ -14,6 +14,7 @@ import { SERVICE_CONFIGURATION } from './config/configuration';
 import { PlanCatalogue } from './costing/plan-catalogue';
 import { DatabaseClient } from './database/database-client';
 import { ReadLayer } from './database/read-layer';
+import { TenantStateReader } from './identity/tenant-state';
 import { MeteringCommand } from './metering/metering-command';
 import { QuotaAlertStore } from './metering/quota-alert-store';
 import { UsageLedger } from './metering/usage-ledger';
@@ -22,6 +23,7 @@ import { DEFAULT_OUTPUT_TOKEN_BUDGET } from './quota/admission';
 import { QuotaService } from './quota/quota-service';
 import { UsageReport } from './reporting/usage-report';
 import { Statement } from './reporting/statement';
+import { StatementLines } from './reporting/statement-lines';
 
    
                                    
@@ -48,14 +50,29 @@ export function providers(): Provider[] {
     },
     {
       provide: UsageReport,
-      inject: [ReadLayer, UsageLedger, PlanCatalogue],
-      useFactory: (reads: ReadLayer, ledger: UsageLedger, catalogue: PlanCatalogue) =>
-        new UsageReport(reads, ledger, catalogue),
+      inject: [ReadLayer, UsageLedger, PlanCatalogue, TenantStateReader],
+      useFactory: (
+        reads: ReadLayer,
+        ledger: UsageLedger,
+        catalogue: PlanCatalogue,
+        tenants: TenantStateReader,
+      ) => new UsageReport(reads, ledger, catalogue, tenants),
+    },
+    {
+      provide: StatementLines,
+      inject: [ReadLayer],
+      useFactory: (reads: ReadLayer) => new StatementLines(reads),
     },
     {
       provide: Statement,
-      inject: [ReadLayer, PlanCatalogue],
-      useFactory: (reads: ReadLayer, catalogue: PlanCatalogue) => new Statement(reads, catalogue),
+      inject: [ReadLayer, PlanCatalogue, UsageLedger, StatementLines, TenantStateReader],
+      useFactory: (
+        reads: ReadLayer,
+        catalogue: PlanCatalogue,
+        ledger: UsageLedger,
+        lines: StatementLines,
+        tenants: TenantStateReader,
+      ) => new Statement(reads, catalogue, ledger, lines, tenants),
     },
     {
       provide: QuotaService,

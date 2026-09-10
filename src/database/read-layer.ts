@@ -66,6 +66,13 @@ export interface PageBoundary {
                                          
   readonly limit: number;
      
+                                                         
+    
+                                                                                          
+                                                                 
+     
+  readonly conditions?: readonly ReadCondition[];
+     
                                                            
     
                                                                                                   
@@ -156,17 +163,34 @@ export class ReadLayer {
     const order = plainName(page.orderColumn);
     const tie = plainName(page.tieColumn);
     const after = page.after;
+    const conditions = (page.conditions ?? []).map((condition) => ({
+      column: plainName(condition.column),
+      value: condition.value,
+    }));
     const scope =
       page.includeUnowned === true ? '(tenant_id = $1 OR tenant_id IS NULL)' : 'tenant_id = $1';
+
+                                                                                            
+                                                                                
+    const afterIndex = 2 + conditions.length;
+    const limitIndex = afterIndex + (after === undefined ? 0 : 2);
 
     return {
       text: [
         `SELECT ${selectList(columns)} FROM ${table} WHERE ${scope}`,
-        ...(after === undefined ? [] : [`AND (${order}, ${tie}) < ($2, $3)`]),
+        ...conditions.map((condition, index) => `AND ${condition.column} = $${index + 2}`),
+        ...(after === undefined
+          ? []
+          : [`AND (${order}, ${tie}) < ($${afterIndex}, $${afterIndex + 1})`]),
         `ORDER BY ${order} DESC, ${tie} DESC`,
-        `LIMIT $${after === undefined ? 2 : 4}`,
+        `LIMIT $${limitIndex}`,
       ].join(' '),
-      values: [tenantId, ...(after === undefined ? [] : [after.order, after.tie]), page.limit],
+      values: [
+        tenantId,
+        ...conditions.map((condition) => condition.value),
+        ...(after === undefined ? [] : [after.order, after.tie]),
+        page.limit,
+      ],
     };
   }
 

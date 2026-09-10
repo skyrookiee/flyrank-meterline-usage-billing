@@ -323,4 +323,80 @@ describe('the interface contract', () => {
     expect(body.totalCostUsd).toBe('0.002000');
     expect(body.lines[0]?.costUsd).toBe('0.002000');
   });
+
+  it('E2E-CTR-01 publishes the report in the versioned shape', async () => {
+    const answer = await request(server)
+      .get('/v1/usage')
+      .set('Authorization', `Bearer ${session.accessToken}`);
+    const body = answer.body as Record<string, unknown>;
+
+    console.log('the report', JSON.stringify(body));
+
+    expect(body['schemaVersion']).toBe('2.0');
+    expect(body['documentType']).toBe('usage-report');
+
+    const tenant = body['tenant'] as Record<string, unknown>;
+    expect(tenant['currency']).toBe('USD');
+    expect(tenant['name']).toEqual(expect.any(String));
+
+    const plan = body['plan'] as Record<string, unknown>;
+    expect(plan['pricingVersion']).toBe('v1');
+
+    const period = body['period'] as Record<string, unknown>;
+    expect(period['code']).toMatch(/^\d{4}-\d{2}$/);
+
+    const dimensions = body['dimensions'] as Record<string, Record<string, unknown>>;
+    expect(dimensions['apiCall']?.['percentUsed']).toEqual(expect.any(Number));
+    expect(dimensions['apiCall']?.['overageNano']).toEqual(expect.any(Number));
+
+    const totals = body['totals'] as Record<string, unknown>;
+    expect(totals['currency']).toBe('USD');
+    expect(totals['costNano']).toBe(2_000_000);
+
+    const budget = body['budget'] as Record<string, unknown>;
+    expect(budget['percentUsed']).toEqual(expect.any(Number));
+
+    const links = body['links'] as Record<string, unknown>;
+    expect(links['self']).toEqual(expect.any(String));
+    expect(links['statement']).toEqual(expect.any(String));
+
+    expect(body['totalCostNano']).toBe(2_000_000);
+    expect(body['totalCostUsd']).toBe('0.002000');
+    expect(body['aiCostBudget']).toBeDefined();
+  });
+
+  it('E2E-CTR-01 pages the statement and filters it by dimension', async () => {
+    const page = await request(server)
+      .get('/v1/statements?limit=1')
+      .set('Authorization', `Bearer ${session.accessToken}`);
+    const body = page.body as {
+      readonly lines: readonly unknown[];
+      readonly nextCursor?: string;
+      readonly hasMore: boolean;
+    };
+
+    console.log('the first page', JSON.stringify(body));
+
+    expect(page.status).toBe(200);
+    expect(body.lines).toHaveLength(1);
+    expect(body.hasMore).toBe(false);
+    expect(body.nextCursor).toBeUndefined();
+
+    const filtered = await request(server)
+      .get('/v1/statements?dimension=ai_token')
+      .set('Authorization', `Bearer ${session.accessToken}`);
+    const filteredBody = filtered.body as { readonly lines: readonly unknown[] };
+
+    console.log('the filtered statement', JSON.stringify(filteredBody));
+
+    expect(filtered.status).toBe(200);
+    expect(filteredBody.lines).toHaveLength(0);
+
+    const refused = await request(server)
+      .get('/v1/statements?dimension=no-such-dimension')
+      .set('Authorization', `Bearer ${session.accessToken}`);
+
+    expect(refused.status).toBe(400);
+    expect((refused.body as FailureBody).error.code).toBe('VALIDATION_ERROR');
+  });
 });

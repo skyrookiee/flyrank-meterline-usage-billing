@@ -1,12 +1,19 @@
-import type { AiBreakdown, AiTokenDetail } from '../costing/cost-engine';
-import { costAiTokens, renderUsd } from '../costing/cost-engine';
-import type { PlanCatalogue, PriceSet, PublishedPricing } from '../costing/plan-catalogue';
+import { renderUsd } from '../costing/cost-engine';
+import type { PlanCatalogue, PublishedPricing } from '../costing/plan-catalogue';
 import { planOf, publishedPricing } from '../costing/plan-catalogue';
 import type { ReadLayer } from '../database/read-layer';
-import type { ReadColumn, ReadValues } from '../database/row-mapper';
 import { ServiceError } from '../errors/service-error';
+import type { TenantStateReader } from '../identity/tenant-state';
+import type { UsageLedger } from '../metering/usage-ledger';
 import { periodLimits } from '../quota/plan-changes';
 import { findSubscription } from '../quota/subscription';
+import { REPORT_CURRENCY, REPORT_SCHEMA_VERSION, percentUsed, periodCode } from './report-envelope';
+import type { StatementLines } from './statement-lines';
+import type { StatementBody, StatementQuery } from './statement-types';
+import { resolvePeriod, boundsOf, summarise } from './usage-report-terms';
+import type { PeriodBounds } from './usage-report-types';
+
+export * from './statement-types';
 
    
                          
@@ -20,199 +27,143 @@ import { findSubscription } from '../quota/subscription';
   
                                                                      
    
-
-export interface StatementLine {
-  readonly eventId: string;
-  readonly dimension: string;
-  readonly quantity: number;
-                                         
-  readonly costNano: number;
-  readonly costUsd: string;
-  readonly pricingVersion: string;
-  readonly createdAt: string;
-  readonly breakdown?: AiBreakdown;
-}
-
-export interface StatementDimension {
-  readonly used: number;
-  readonly limit: number;
-                                              
-  readonly costNano: number;
-  readonly costUsd: string;
-}
-
-export interface StatementBody {
-  readonly period: { readonly start: string; readonly end: string };
-                                                
-  readonly plan: { readonly code: string; readonly name: string };
-  readonly dimensions: {
-    readonly apiCall: StatementDimension;
-    readonly aiToken: StatementDimension;
-  };
-  readonly lines: readonly StatementLine[];
-                                                    
-  readonly totalCostNano: number;
-  readonly totalCostUsd: string;
-  readonly pricing: PublishedPricing;
-}
-
-interface StatementEvent {
-  readonly id: string;
-  readonly dimension: string;
-  readonly quantity: number;
-  readonly costNano: number;
-  readonly pricingVersion: string;
-  readonly createdAt: Date;
-  readonly detail: Record<string, unknown> | null;
-}
-
-                                                        
-const EVENT_COLUMNS = [
-  { name: 'id', kind: 'uuid' },
-  { name: 'usage_dimension', kind: 'text' },
-  { name: 'quantity', kind: 'integer' },
-  { name: 'cost_nano', kind: 'amount' },
-  { name: 'pricing_version', kind: 'text' },
-  { name: 'created_at', kind: 'timestamp' },
-  { name: 'usage_detail', kind: 'optional_json' },
-] as const satisfies readonly ReadColumn[];
-
 export class Statement {
   constructor(
     private readonly reads: ReadLayer,
     private readonly catalogue: PlanCatalogue,
+    private readonly ledger: UsageLedger,
+    private readonly lines: StatementLines,
+    private readonly tenants: TenantStateReader,
   ) {}
 
      
-                                                   
+                                           
     
                                                                                                 
                                                             
      
-  async forTenant(tenantId: string): Promise<StatementBody> {
+  async forTenant(tenantId: string, query: StatementQuery): Promise<StatementBody> {
     const subscription = await findSubscription(this.reads, tenantId);
     if (subscription === undefined) {
       throw new ServiceError('NOT_FOUND', 'The subscription was not found.');
     }
 
+    const resolution = resolvePeriod(
+      query.period,
+      boundsOf(subscription),
+      await this.heldPeriods(tenantId),
+    );
+    if (resolution.kind === 'invalid') {
+      throw new ServiceError('VALIDATION_ERROR', 'The request failed validation.', {
+        fields: [{ field: 'period', reason: 'The period is not the start of a period.' }],
+      });
+    }
+    if (resolution.kind === 'unknown') {
+      throw new ServiceError('NOT_FOUND', 'The period was not found.');
+    }
+
+    const period = resolution.period;
     const catalogue = await this.catalogue.all();
     const plan = planOf(catalogue, subscription.planCode);
     const limits = await periodLimits(this.reads, tenantId, subscription, plan, catalogue);
-    const lines = (await this.events(tenantId, subscription.periodStart)).map((event) =>
-      toLine(event, plan.prices),
-    );
+    const dimension = dimensionOf(query.dimension);
 
-    const apiCall = lines.filter((line) => line.dimension === 'api_call');
-    const aiToken = lines.filter((line) => line.dimension === 'ai_token');
-    const totalCostNano = lines.reduce((total, line) => total + line.costNano, 0);
+    const page = await this.lines.page(tenantId, period.start, dimension, plan.prices, {
+      limit: query.limit,
+      cursor: query.cursor,
+    });
+
+                                                                                          
+                                                      
+    const totals = summarise(await this.ledger.periodUsage(tenantId, period.start));
+    const tenant = await this.tenants.read(tenantId);
 
     return {
+      schemaVersion: REPORT_SCHEMA_VERSION,
+      documentType: 'statement',
       period: {
-        start: subscription.periodStart.toISOString(),
-        end: subscription.periodEnd.toISOString(),
+        start: period.start.toISOString(),
+        end: period.end.toISOString(),
+        code: periodCode(period),
       },
-      plan: { code: plan.code, name: plan.name },
+      tenant: { id: tenantId, name: tenant.tenant.name, currency: REPORT_CURRENCY },
+      plan: { code: plan.code, name: plan.name, pricingVersion: plan.prices.version },
       dimensions: {
-        apiCall: dimensionTotals(apiCall, limits.apiCall),
-        aiToken: dimensionTotals(aiToken, limits.aiToken),
+        apiCall: dimensionTotals(totals.apiCall.used, limits.apiCall, totals.apiCall.costNano),
+        aiToken: dimensionTotals(totals.aiToken.used, limits.aiToken, totals.aiToken.costNano),
       },
-      lines,
-      totalCostNano,
-      totalCostUsd: renderUsd(totalCostNano),
+      lines: page.lines,
+      ...(page.nextCursor === undefined ? {} : { nextCursor: page.nextCursor }),
+      hasMore: page.hasMore,
+      totalCostNano: totals.totalCostNano,
+      totalCostUsd: renderTotal(totals.totalCostNano),
       pricing: publishedPricing(plan.prices),
+      generatedAt: new Date().toISOString(),
     };
   }
 
      
-                                                     
+                                                    
     
-                                                                                              
-                                                                                               
-                                                                                            
+                                                                                                
+                     
      
-  private async events(tenantId: string, periodStart: Date): Promise<StatementEvent[]> {
+  private async heldPeriods(tenantId: string): Promise<readonly PeriodBounds[]> {
     const rows = await this.reads.listScoped(
       tenantId,
       'usage_events',
-      EVENT_COLUMNS,
-      { conditions: [{ column: 'period_start', value: periodStart }] },
-      toEvent,
+      [
+        { name: 'period_start', kind: 'timestamp' },
+        { name: 'period_end', kind: 'timestamp' },
+      ],
+      { groupBy: ['period_start', 'period_end'] },
+      (values) => ({ start: values.period_start, end: values.period_end }) as PeriodBounds,
     );
-
-    return rows.sort(byMoment);
+    return rows;
   }
 }
 
-function toEvent(values: ReadValues<typeof EVENT_COLUMNS>): StatementEvent {
-  return {
-    id: values.id,
-    dimension: values.usage_dimension,
-    quantity: values.quantity,
-    costNano: values.cost_nano,
-    pricingVersion: values.pricing_version,
-    createdAt: values.created_at,
-    detail: values.usage_detail,
-  };
-}
-
-                                                                                
-function byMoment(left: StatementEvent, right: StatementEvent): number {
-  const difference = left.createdAt.getTime() - right.createdAt.getTime();
-  return difference !== 0 ? difference : left.id.localeCompare(right.id);
-}
-
-function toLine(event: StatementEvent, prices: PriceSet): StatementLine {
-  const breakdown = event.dimension === 'ai_token' ? breakdownOf(event.detail, prices) : undefined;
-
-  return {
-    eventId: event.id,
-    dimension: event.dimension,
-    quantity: event.quantity,
-    costNano: event.costNano,
-    costUsd: renderUsd(event.costNano),
-    pricingVersion: event.pricingVersion,
-    createdAt: event.createdAt.toISOString(),
-    ...(breakdown === undefined ? {} : { breakdown }),
-  };
-}
-
-   
-                                                
-  
-                                                                                         
-                                                                                          
-   
-function breakdownOf(
-  detail: Record<string, unknown> | null,
-  prices: PriceSet,
-): AiBreakdown | undefined {
-  if (detail === null) {
+                                                                                      
+function dimensionOf(raw: unknown): string | undefined {
+  if (raw === undefined) {
     return undefined;
   }
-  return costAiTokens(tokensOf(detail), prices).breakdown;
+  if (raw === 'api_call' || raw === 'ai_token') {
+    return raw;
+  }
+  throw new ServiceError('VALIDATION_ERROR', 'The request failed validation.', {
+    fields: [{ field: 'dimension', reason: 'The dimension is not one the service meters.' }],
+  });
 }
 
-function tokensOf(detail: Record<string, unknown>): AiTokenDetail {
+function dimensionTotals(
+  used: number,
+  limit: number,
+  costNano: number,
+): {
+  used: number;
+  limit: number;
+  percentUsed: number;
+  costNano: number;
+  costUsd: string;
+} {
   return {
-    inputTokens: numberOf(detail['inputTokens']),
-    cachedInputTokens: numberOf(detail['cachedInputTokens']),
-    outputTokens: numberOf(detail['outputTokens']),
-    ...(typeof detail['reasoningTokens'] === 'number'
-      ? { reasoningTokens: detail['reasoningTokens'] }
-      : {}),
+    used,
+    limit,
+    percentUsed: percentUsed(used, limit),
+    costNano,
+    costUsd: renderTotal(costNano),
   };
 }
 
-function numberOf(value: unknown): number {
-  if (typeof value !== 'number') {
-    throw new ServiceError('INTERNAL_ERROR', 'The usage detail could not be read.');
-  }
-  return value;
+   
+                                  
+  
+                                                                                      
+                                                             
+   
+function renderTotal(nano: number): string {
+  return renderUsd(nano);
 }
 
-function dimensionTotals(lines: readonly StatementLine[], limit: number): StatementDimension {
-  const used = lines.reduce((total, line) => total + line.quantity, 0);
-  const costNano = lines.reduce((total, line) => total + line.costNano, 0);
-
-  return { used, limit, costNano, costUsd: renderUsd(costNano) };
-}
+export type { PublishedPricing };

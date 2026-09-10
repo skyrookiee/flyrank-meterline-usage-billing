@@ -1,4 +1,4 @@
-import { Controller, Get, Inject, Req } from '@nestjs/common';
+import { Controller, Get, Inject, Query, Req } from '@nestjs/common';
 import type { Request } from 'express';
 import { CLOCK } from '../clock';
 import type { Clock } from '../clock';
@@ -12,8 +12,9 @@ import { Statement } from './statement';
                                                                                            
                                                                   
   
-                                                                                              
-                                                                            
+                                                                                       
+                                                                                            
+                                                                                     
    
 @Controller('v1/statements')
 export class StatementController {
@@ -25,8 +26,14 @@ export class StatementController {
   @Get()
   async current(
     @Req() request: Request,
-  ): Promise<StatementBody & { readonly generatedAt: string }> {
-    const body = await this.statement.forTenant(principalOf(request).tenantId);
+    @Query() query: Record<string, unknown>,
+  ): Promise<StatementBody> {
+    const body = await this.statement.forTenant(principalOf(request).tenantId, {
+      period: query['period'],
+      dimension: query['dimension'],
+      limit: query['limit'],
+      cursor: query['cursor'],
+    });
     return { ...body, generatedAt: this.clock.now().toISOString() };
   }
 }

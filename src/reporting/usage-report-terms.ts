@@ -17,6 +17,7 @@ import { ServiceError } from '../errors/service-error';
 import type { DimensionUsage } from '../metering/usage-ledger';
 import { remainingAllowance } from '../quota/admission';
 import type { SubscriptionState } from '../quota/subscription';
+import { percentUsed } from './report-envelope';
 
 import type {
   BudgetReport,
@@ -45,8 +46,11 @@ export function dimensionReport(used: number, limit: number, costNano: number): 
     used,
     limit,
     remaining: remainingAllowance(limit, used),
+    percentUsed: percentUsed(used, limit),
     costNano,
     costUsd: renderUsd(costNano),
+    overageNano: 0,
+    overageUsd: renderUsd(0),
   };
 }
 
@@ -66,6 +70,7 @@ export function budgetReport(limitNano: number, usedNano: number): BudgetReport 
     usedUsd: renderUsd(usedNano),
     remainingNano,
     remainingUsd: renderUsd(remainingNano),
+    percentUsed: percentUsed(usedNano, limitNano),
   };
 }
 
