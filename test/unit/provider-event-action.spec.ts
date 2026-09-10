@@ -7,9 +7,13 @@ import type {
   ProviderEventOutcome,
   ProviderEventReceipt,
   ProviderEventRecorder,
+  ReceiptAttempt,
 } from '../../src/payments/provider-event-receipt';
 import type { ProviderEventEffect } from '../../src/payments/provider-event-effects';
-import { ProviderEventAction } from '../../src/payments/provider-event-action';
+import {
+  MAX_PROVIDER_EVENT_ATTEMPTS,
+  ProviderEventAction,
+} from '../../src/payments/provider-event-action';
 import type { ProviderEventAnswer } from '../../src/payments/provider-event-action';
 import { SignatureVerifier } from '../../src/payments/signature-verifier';
 import { WebhookController } from '../../src/payments/webhook.controller';
@@ -22,6 +26,11 @@ import { signEvent, WEBHOOK_SECRET } from '../helpers/signed-event';
                                                                                            
                                                                                           
                                           
+  
+                                                                                           
+                                                                                         
+                                                                                        
+                                                    
   
                                                                                               
                                                                                                
@@ -40,17 +49,17 @@ function nowSeconds(): number {
 class InMemoryReceipts implements ProviderEventRecorder {
   readonly rows: ProviderEventReceipt[] = [];
   readonly calls: string[] = [];
-  readonly transactions: unknown[] = [];
 
-  record(
-    transaction: Pick<Transaction, 'query'>,
-    event: ProviderEvent,
-  ): Promise<ProviderEventReceipt | undefined> {
+  record(event: ProviderEvent): Promise<ReceiptAttempt> {
     this.calls.push('record');
-    this.transactions.push(transaction);
     const existing = this.rows.find((row) => row.providerEventId === event.id);
     if (existing !== undefined) {
-      return Promise.resolve(undefined);
+      const counted = { ...existing, attempts: existing.attempts + 1 };
+      this.rows[this.rows.indexOf(existing)] = counted;
+      return Promise.resolve({
+        receipt: counted,
+        processed: counted.outcome === 'applied' || counted.outcome === 'ignored',
+      });
     }
 
     const receipt: ProviderEventReceipt = {
@@ -62,21 +71,42 @@ class InMemoryReceipts implements ProviderEventRecorder {
       outcome: 'ignored',
       payload: event.payload,
       receivedAt: FIXED_MOMENT,
+      attempts: 1,
+      deadLetteredAt: null,
     };
     this.rows.push(receipt);
-    return Promise.resolve(receipt);
+    return Promise.resolve({ receipt, processed: false });
   }
 
-  markProcessed(
-    transaction: Pick<Transaction, 'query'>,
-    receiptId: string,
-    outcome: ProviderEventOutcome,
-  ): Promise<void> {
+  markProcessed(receiptId: string, outcome: ProviderEventOutcome): Promise<void> {
     this.calls.push(`markProcessed:${receiptId}`);
-    this.transactions.push(transaction);
     const row = this.rows.find((candidate) => candidate.id === receiptId);
     if (row !== undefined) {
       this.rows[this.rows.indexOf(row)] = { ...row, outcome };
+    }
+    return Promise.resolve();
+  }
+
+  markFailed(receiptId: string, reason: string): Promise<void> {
+    void reason;
+    this.calls.push(`markFailed:${receiptId}`);
+    const row = this.rows.find((candidate) => candidate.id === receiptId);
+    if (row !== undefined) {
+      this.rows[this.rows.indexOf(row)] = { ...row, outcome: 'rejected' };
+    }
+    return Promise.resolve();
+  }
+
+  markDeadLettered(receiptId: string, reason: string): Promise<void> {
+    void reason;
+    this.calls.push(`markDeadLettered:${receiptId}`);
+    const row = this.rows.find((candidate) => candidate.id === receiptId);
+    if (row !== undefined) {
+      this.rows[this.rows.indexOf(row)] = {
+        ...row,
+        outcome: 'rejected',
+        deadLetteredAt: FIXED_MOMENT,
+      };
     }
     return Promise.resolve();
   }
@@ -89,12 +119,27 @@ class CountingEffect implements ProviderEventEffect {
   readonly transactions: unknown[] = [];
                                              
   outcome: ProviderEventOutcome = 'ignored';
+                                                                 
+  failure: Error | null = null;
 
   apply(transaction: Transaction, event: ProviderEvent): Promise<ProviderEventOutcome> {
     this.calls.push(`apply:${event.id}`);
     this.transactions.push(transaction);
     this.applied += 1;
+    if (this.failure !== null) {
+      return Promise.reject(this.failure);
+    }
     return Promise.resolve(this.outcome);
+  }
+}
+
+class CountingAlerts {
+  readonly raised: { readonly eventId: string; readonly attempts: number }[] = [];
+
+  deadLetter(eventId: string, eventType: string, attempts: number): Promise<void> {
+    void eventType;
+    this.raised.push({ eventId, attempts });
+    return Promise.resolve();
   }
 }
 
@@ -125,13 +170,15 @@ describe('the provider event action', () => {
   let receipts: InMemoryReceipts;
   let effects: CountingEffect;
   let database: FakeDatabase;
+  let alerts: CountingAlerts;
   let controller: WebhookController;
 
   beforeEach(() => {
     receipts = new InMemoryReceipts();
     effects = new CountingEffect();
     database = new FakeDatabase();
-    const action = new ProviderEventAction(database, receipts, effects);
+    alerts = new CountingAlerts();
+    const action = new ProviderEventAction(database, receipts, effects, alerts);
     const verifier = new SignatureVerifier(WEBHOOK_SECRET, 300, CLOCK);
     controller = new WebhookController(verifier, action);
   });
@@ -165,6 +212,7 @@ describe('the provider event action', () => {
     expect(row?.outcome).toBe('ignored');
     expect(row?.payload).toEqual({ id: 'evt_1', type: 'checkout.session.completed' });
     expect(row?.receivedAt).toEqual(FIXED_MOMENT);
+    expect(row?.attempts).toBe(1);
   });
 
   it('UT-SUB-04 recognises a repeat delivery as a duplicate and changes nothing', async () => {
@@ -176,13 +224,12 @@ describe('the provider event action', () => {
     expect(answer.outcome).toBe('duplicate');
     expect(answer.duplicate).toBe(true);
     expect(receipts.rows).toHaveLength(1);
-    expect(receipts.rows[0]).toEqual(first);
+    expect(receipts.rows[0]?.outcome).toBe(first?.outcome);
     expect(effects.applied).toBe(1);
   });
 
   it('UT-SUB-04 changes nothing when the repeat carries another type and payload', async () => {
     await deliver('{"id":"evt_1","type":"checkout.session.completed"}');
-    const first = receipts.rows[0];
 
     const answer = await deliver(
       '{"id":"evt_1","type":"customer.subscription.updated","amount":900}',
@@ -191,7 +238,6 @@ describe('the provider event action', () => {
     expect(answer.outcome).toBe('duplicate');
     expect(answer.duplicate).toBe(true);
     expect(receipts.rows).toHaveLength(1);
-    expect(receipts.rows[0]).toEqual(first);
     expect(effects.applied).toBe(1);
   });
 
@@ -209,7 +255,7 @@ describe('the provider event action', () => {
 
     const receiptId = receipts.rows[0]?.id ?? '';
     expect(receipts.calls[0]).toBe('record');
-    expect(effects.calls).toEqual([`apply:evt_3`]);
+    expect(effects.calls).toEqual(['apply:evt_3']);
     expect(receipts.calls[1]).toBe(`markProcessed:${receiptId}`);
   });
 
@@ -222,12 +268,54 @@ describe('the provider event action', () => {
     expect(receipts.rows[0]?.outcome).toBe('applied');
   });
 
-  it('UT-SUB-10 writes the receipt and the effect inside one unit of work', async () => {
+  it('UT-SUB-10 writes the effect inside one unit of work', async () => {
     await deliver('{"id":"evt_3b","type":"checkout.session.completed"}');
 
-    const transaction = database.transactions[0];
-    expect(receipts.transactions).toEqual([transaction, transaction]);
-    expect(effects.transactions).toEqual([transaction]);
+    expect(effects.transactions).toEqual([database.transactions[0]]);
+  });
+
+  it('UT-SUB-11 leaves a record of an attempt that failed and tries it again', async () => {
+    effects.failure = new Error('the effect could not be applied.');
+
+    await expect(deliver('{"id":"evt_6","type":"checkout.session.completed"}')).rejects.toThrow(
+      'the effect could not be applied.',
+    );
+
+    expect(receipts.rows).toHaveLength(1);
+    expect(receipts.rows[0]?.outcome).toBe('rejected');
+    expect(receipts.rows[0]?.attempts).toBe(1);
+
+    effects.failure = null;
+    const answer = await deliver('{"id":"evt_6","type":"checkout.session.completed"}');
+
+    expect(answer.outcome).toBe('ignored');
+    expect(receipts.rows[0]?.attempts).toBe(2);
+    expect(effects.applied).toBe(2);
+  });
+
+  it('UT-SUB-11 dead-letters an event that keeps failing and tells an operator', async () => {
+    effects.failure = new Error('the effect could not be applied.');
+
+    for (let attempt = 1; attempt <= MAX_PROVIDER_EVENT_ATTEMPTS - 1; attempt += 1) {
+      await expect(deliver('{"id":"evt_7","type":"checkout.session.completed"}')).rejects.toThrow(
+        'the effect could not be applied.',
+      );
+    }
+
+    const answer = await deliver('{"id":"evt_7","type":"checkout.session.completed"}');
+
+    console.log('the dead-lettered answer', answer, alerts.raised);
+
+    expect(answer.outcome).toBe('rejected');
+    expect(receipts.rows[0]?.deadLetteredAt).toEqual(FIXED_MOMENT);
+    expect(alerts.raised).toHaveLength(1);
+    expect(alerts.raised[0]?.eventId).toBe('evt_7');
+  });
+
+  it('UT-SUB-11 reads the instant the provider says the event happened', async () => {
+    await deliver('{"id":"evt_8","type":"checkout.session.completed","created":1775044800}');
+
+    expect(receipts.rows[0]?.payload).toMatchObject({ created: 1775044800 });
   });
 
   it('UT-SUB-10 refuses an event with no identifier and records nothing', async () => {

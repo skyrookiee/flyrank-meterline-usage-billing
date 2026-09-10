@@ -84,6 +84,7 @@ export class StatementLines {
         orderColumn: 'created_at',
         tieColumn: 'id',
         limit: size + 1,
+        ascending: true,
         ...(cursor === undefined
           ? {}
           : { after: { order: new Date(cursor.createdAt), tie: cursor.id } }),

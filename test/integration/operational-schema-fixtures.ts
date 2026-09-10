@@ -30,6 +30,10 @@ export const PROVIDER_EVENTS_COLUMNS = [
   { name: 'payload', type: 'jsonb', nullable: 'NO', default: null },
   { name: 'received_at', type: 'timestamptz', nullable: 'NO', default: 'now' },
   { name: 'processed_at', type: 'timestamptz', nullable: 'YES', default: null },
+  { name: 'provider_created_at', type: 'timestamptz', nullable: 'YES', default: null },
+  { name: 'attempts', type: 'int4', nullable: 'NO', default: '1' },
+  { name: 'last_error', type: 'text', nullable: 'YES', default: null },
+  { name: 'dead_lettered_at', type: 'timestamptz', nullable: 'YES', default: null },
 ];
 
 export const JOB_RUNS_COLUMNS = [

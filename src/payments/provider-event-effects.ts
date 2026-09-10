@@ -60,6 +60,13 @@ export class ProviderEventEffects implements ProviderEventEffect {
       return 'ignored';
     }
 
+                                                                                     
+                                                                                           
+                                                                 
+    if (this.isStale(row, event)) {
+      return 'stale';
+    }
+
     const next = await this.nextRow(event.type, row, subject);
     if (next === null) {
       return 'ignored';
@@ -69,11 +76,26 @@ export class ProviderEventEffects implements ProviderEventEffect {
       return 'ignored';
     }
 
-    await this.store.write(transaction, row.id, next);
+    await this.store.write(transaction, row.id, next, event);
     if (next.planCode !== row.planCode) {
       await this.store.recordPlanChange(transaction, row, next);
     }
     return 'applied';
+  }
+
+     
+                                                                                
+    
+                                                                                    
+                                                                                          
+                                                                                      
+                                              
+     
+  private isStale(row: SubscriptionRow, event: ProviderEvent): boolean {
+    if (event.createdAt === null || row.lastProviderEventAt === null) {
+      return false;
+    }
+    return event.createdAt.getTime() < row.lastProviderEventAt.getTime();
   }
 
      

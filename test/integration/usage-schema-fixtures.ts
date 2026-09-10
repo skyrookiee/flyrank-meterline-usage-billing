@@ -58,6 +58,8 @@ export const SUBSCRIPTIONS_COLUMNS = [
   { name: 'cancel_at_period_end', type: 'bool', nullable: 'NO', default: 'false' },
   { name: 'created_at', type: 'timestamptz', nullable: 'NO', default: 'now' },
   { name: 'updated_at', type: 'timestamptz', nullable: 'NO', default: 'now' },
+  { name: 'last_provider_event_at', type: 'timestamptz', nullable: 'YES', default: null },
+  { name: 'last_provider_event_id', type: 'text', nullable: 'YES', default: null },
 ];
 
 export const USAGE_EVENTS_COLUMNS = [

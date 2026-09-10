@@ -85,6 +85,15 @@ export interface PageBoundary {
      
   readonly conditions?: readonly ReadCondition[];
      
+                                                        
+    
+                                                                                        
+                                                                                     
+                                                                                        
+                          
+     
+  readonly ascending?: boolean;
+     
                                                            
     
                                                                                                   
@@ -189,6 +198,9 @@ export class ReadLayer {
                                                                                 
     const afterIndex = 2 + conditions.length;
     const limitIndex = afterIndex + (after === undefined ? 0 : 2);
+    const ascending = page.ascending === true;
+    const comparison = ascending ? '>' : '<';
+    const direction = ascending ? 'ASC' : 'DESC';
 
     return {
       text: [
@@ -196,8 +208,8 @@ export class ReadLayer {
         ...conditions.map((condition, index) => `AND ${condition.column} = $${index + 2}`),
         ...(after === undefined
           ? []
-          : [`AND (${order}, ${tie}) < ($${afterIndex}, $${afterIndex + 1})`]),
-        `ORDER BY ${order} DESC, ${tie} DESC`,
+          : [`AND (${order}, ${tie}) ${comparison} ($${afterIndex}, $${afterIndex + 1})`]),
+        `ORDER BY ${order} ${direction}, ${tie} ${direction}`,
         `LIMIT $${limitIndex}`,
       ].join(' '),
       values: [

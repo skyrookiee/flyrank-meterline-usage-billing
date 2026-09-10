@@ -15,6 +15,11 @@ import { ReconciliationStore } from '../jobs/reconciliation-store';
 import { RollupStore } from '../jobs/rollup-store';
 import { UsageLedger } from '../metering/usage-ledger';
 import { paymentProvider } from '../payments/provider-factory';
+import { PlanCatalogue } from '../costing/plan-catalogue';
+import { TenantStateReader } from '../identity/tenant-state';
+import { InvoiceService } from '../invoicing/invoice-service';
+import { InvoiceStore } from '../invoicing/invoice-store';
+import { InvoiceFinalizeJob } from '../jobs/invoice-finalize';
 
    
                                                     
@@ -49,12 +54,22 @@ async function main(): Promise<number> {
 
   try {
     const reads = new ReadLayer(client);
+    const invoiceStore = new InvoiceStore(client, reads);
+    const invoiceService = new InvoiceService(
+      invoiceStore,
+      reads,
+      new UsageLedger(client, reads, SYSTEM_CLOCK),
+      new PlanCatalogue(reads),
+      new TenantStateReader(client, reads),
+      config,
+    );
     const definitions = jobDefinitions(
       reads,
       new UsageLedger(client, reads, SYSTEM_CLOCK),
       new RollupStore(client),
       new ReconciliationStore(client, reads),
       paymentProvider(config),
+      new InvoiceFinalizeJob(invoiceStore, invoiceService, SYSTEM_CLOCK),
     );
     const definition = definitions.find((candidate) => candidate.job.name === name);
     if (definition === undefined) {

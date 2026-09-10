@@ -8,31 +8,46 @@ import type { ProviderEventEffect } from './provider-event-effects';
    
                              
   
-                                                                                            
-                                                                                           
+                                                                                    
+                                                                                         
+                                                     
   
-                                                                                          
                                                                                         
                                                                                            
-                                                          
+                                                                               
+  
+                                                                                          
+                                                                                           
+                                                                                           
+                                     
    
 
 export interface ProviderEventAnswer {
   readonly received: boolean;
-                                                 
+                                                     
   readonly eventId: string;
   readonly outcome: ProviderEventOutcome | 'duplicate';
   readonly duplicate: boolean;
 }
 
+                                                                      
+export const MAX_PROVIDER_EVENT_ATTEMPTS = 8;
+
                                          
 type UnitOfWork = Pick<DatabaseClient, 'transaction'>;
+
+                                                                                 
+export interface ProviderEventAlertWriter {
+                                                 
+  deadLetter(eventId: string, eventType: string, attempts: number, reason: string): Promise<void>;
+}
 
 export class ProviderEventAction {
   constructor(
     private readonly database: UnitOfWork,
     private readonly receipts: ProviderEventRecorder,
     private readonly effects: ProviderEventEffect,
+    private readonly alerts?: ProviderEventAlertWriter,
   ) {}
 
      
@@ -44,19 +59,47 @@ export class ProviderEventAction {
   async receive(rawBody: Buffer): Promise<ProviderEventAnswer> {
     const event = readProviderEvent(rawBody);
 
-    return this.database.transaction(async (transaction) => {
-      const receipt = await this.receipts.record(transaction, event);
+    const attempt = await this.receipts.record(event);
+    if (attempt.processed) {
+      return { received: true, eventId: event.id, outcome: 'duplicate', duplicate: true };
+    }
 
-      if (receipt === undefined) {
-        return { received: true, eventId: event.id, outcome: 'duplicate', duplicate: true };
-      }
-
-      const outcome = await this.effects.apply(transaction, event);
-      await this.receipts.markProcessed(transaction, receipt.id, outcome);
+    try {
+      const outcome = await this.database.transaction(async (transaction) =>
+        this.effects.apply(transaction, event),
+      );
+      await this.receipts.markProcessed(attempt.receipt.id, outcome);
 
       return { received: true, eventId: event.id, outcome, duplicate: false };
-    });
+    } catch (error) {
+      const reason = describe(error);
+      await this.receipts.markFailed(attempt.receipt.id, reason);
+
+      if (attempt.receipt.attempts >= MAX_PROVIDER_EVENT_ATTEMPTS) {
+        await this.receipts.markDeadLettered(attempt.receipt.id, reason);
+        await this.alerts?.deadLetter(event.id, event.type, attempt.receipt.attempts, reason);
+
+                                                                                         
+                                                         
+        return { received: true, eventId: event.id, outcome: 'rejected', duplicate: false };
+      }
+
+      throw error;
+    }
   }
+}
+
+   
+                                            
+  
+                                                                                          
+                           
+   
+function describe(error: unknown): string {
+  if (error instanceof Error) {
+    return error.message;
+  }
+  return 'the failure was not described';
 }
 
    
@@ -82,7 +125,11 @@ export function readProviderEvent(rawBody: Buffer): ProviderEvent {
     });
   }
 
-  const document = parsed as { readonly id?: unknown; readonly type?: unknown };
+  const document = parsed as {
+    readonly id?: unknown;
+    readonly type?: unknown;
+    readonly created?: unknown;
+  };
   const id = typeof document.id === 'string' && document.id !== '' ? document.id : null;
   const type = typeof document.type === 'string' && document.type !== '' ? document.type : null;
 
@@ -99,5 +146,12 @@ export function readProviderEvent(rawBody: Buffer): ProviderEvent {
     });
   }
 
-  return { id, type, payload: parsed as Record<string, unknown> };
+  const created = typeof document.created === 'number' ? new Date(document.created * 1000) : null;
+
+  return {
+    id,
+    type,
+    createdAt: created === null || Number.isNaN(created.getTime()) ? null : created,
+    payload: parsed as Record<string, unknown>,
+  };
 }

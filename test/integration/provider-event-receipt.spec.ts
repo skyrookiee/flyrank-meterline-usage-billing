@@ -78,7 +78,11 @@ describe('the provider event receipt', () => {
     await new MigrationRunner(application, readMigrations(MIGRATIONS)).apply();
 
     effects = new CountingEffect();
-    action = new ProviderEventAction(application, new ProviderEventReceipts(CLOCK), effects);
+    action = new ProviderEventAction(
+      application,
+      new ProviderEventReceipts(CLOCK, application),
+      effects,
+    );
   }, 600_000);
 
   afterAll(async () => {
@@ -88,7 +92,11 @@ describe('the provider event receipt', () => {
 
   beforeEach(() => {
     effects = new CountingEffect();
-    action = new ProviderEventAction(application, new ProviderEventReceipts(CLOCK), effects);
+    action = new ProviderEventAction(
+      application,
+      new ProviderEventReceipts(CLOCK, application),
+      effects,
+    );
   });
 
   function bodyOf(eventId: string, type = 'checkout.session.completed'): string {
@@ -150,22 +158,26 @@ describe('the provider event receipt', () => {
     expect(effects.applied).toBe(1);
   });
 
-  it('IT-SUB-03 leaves neither the receipt nor the effect when the effect fails', async () => {
+  it('IT-SUB-03 leaves a record of an attempt that failed, and tries it again', async () => {
     effects.failure = new Error('the effect could not be applied.');
 
     await expect(action.receive(Buffer.from(bodyOf('evt_it_3'), 'utf8'))).rejects.toThrow(
       'the effect could not be applied.',
     );
 
-    expect(await receiptsOf('evt_it_3')).toHaveLength(0);
-    expect(effects.applied).toBe(0);
+                                                                                       
+                                                                                        
+                                
+    const failed = await receiptsOf('evt_it_3');
+    expect(failed).toHaveLength(1);
+    expect(failed[0]?.outcome).toBe('rejected');
 
-                                                                                          
     effects.failure = null;
     const answer = await action.receive(Buffer.from(bodyOf('evt_it_3'), 'utf8'));
 
     expect(answer.outcome).toBe('ignored');
     expect(answer.duplicate).toBe(false);
+    expect(effects.applied).toBe(1);
     expect(await receiptsOf('evt_it_3')).toHaveLength(1);
   });
 

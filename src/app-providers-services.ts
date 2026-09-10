@@ -104,8 +104,9 @@ export function providers(): Provider[] {
     },
     {
       provide: ProviderEventReceipts,
-      inject: [CLOCK],
-      useFactory: (clock: Clock) => new ProviderEventReceipts(clock),
+      inject: [CLOCK, DatabaseClient],
+      useFactory: (clock: Clock, database: DatabaseClient) =>
+        new ProviderEventReceipts(clock, database),
     },
     {
       provide: SubscriptionStore,

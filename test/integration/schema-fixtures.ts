@@ -24,6 +24,10 @@ export const TENANTS_COLUMNS = [
   { name: 'status', type: 'tenant_status', nullable: 'NO', default: 'active' },
   { name: 'created_at', type: 'timestamptz', nullable: 'NO', default: 'now' },
   { name: 'updated_at', type: 'timestamptz', nullable: 'NO', default: 'now' },
+  { name: 'billing_email', type: 'text', nullable: 'YES', default: null },
+  { name: 'billing_name', type: 'text', nullable: 'YES', default: null },
+  { name: 'billing_address', type: 'jsonb', nullable: 'YES', default: null },
+  { name: 'tax_id', type: 'text', nullable: 'YES', default: null },
 ];
 
 export const USERS_COLUMNS = [

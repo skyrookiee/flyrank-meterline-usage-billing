@@ -19,6 +19,8 @@ export const SUBSCRIPTION_COLUMNS = [
   { name: 'current_period_start', kind: 'timestamp' },
   { name: 'current_period_end', kind: 'timestamp' },
   { name: 'cancel_at_period_end', kind: 'boolean' },
+  { name: 'last_provider_event_at', kind: 'optional_timestamp' },
+  { name: 'last_provider_event_id', kind: 'optional_text' },
 ] as const satisfies readonly ReadColumn[];
 
 export const PLAN_CODE_COLUMNS = [
@@ -37,6 +39,8 @@ export interface SubscriptionRow {
   readonly periodStart: Date;
   readonly periodEnd: Date;
   readonly cancelAtPeriodEnd: boolean;
+  readonly lastProviderEventAt: Date | null;
+  readonly lastProviderEventId: string | null;
 }
 
 export function toSubscription(values: ReadValues<typeof SUBSCRIPTION_COLUMNS>): SubscriptionRow {
@@ -50,5 +54,7 @@ export function toSubscription(values: ReadValues<typeof SUBSCRIPTION_COLUMNS>):
     periodStart: values.current_period_start,
     periodEnd: values.current_period_end,
     cancelAtPeriodEnd: values.cancel_at_period_end,
+    lastProviderEventAt: values.last_provider_event_at,
+    lastProviderEventId: values.last_provider_event_id,
   };
 }

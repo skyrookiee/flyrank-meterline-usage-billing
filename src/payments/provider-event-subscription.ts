@@ -7,6 +7,7 @@
    
 
 import type { Clock } from '../clock';
+import type { ProviderEvent } from './provider-event-receipt';
 import type { ServiceConfiguration } from '../config/configuration';
 import { PAID_PLAN_CODE } from '../costing/plan-catalogue';
 import type { Transaction } from '../database/database-client';
@@ -175,6 +176,7 @@ export class SubscriptionStore {
     transaction: Transaction,
     subscriptionId: string,
     next: SubscriptionRow,
+    event?: ProviderEvent,
   ): Promise<void> {
     await transaction.query(
       `UPDATE subscriptions
@@ -185,7 +187,9 @@ export class SubscriptionStore {
               current_period_start = $6,
               current_period_end = $7,
               cancel_at_period_end = $8,
-              updated_at = $9
+              last_provider_event_at = COALESCE($9, last_provider_event_at),
+              last_provider_event_id = COALESCE($10, last_provider_event_id),
+              updated_at = $11
         WHERE id = $1`,
       [
         subscriptionId,
@@ -196,6 +200,8 @@ export class SubscriptionStore {
         next.periodStart,
         next.periodEnd,
         next.cancelAtPeriodEnd,
+        event?.createdAt ?? null,
+        event?.id ?? null,
         this.clock.now(),
       ],
     );
