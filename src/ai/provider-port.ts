@@ -11,6 +11,14 @@ import type { CanonicalUsageReport } from './usage-report';
                                                                                       
    
 
+   
+                                               
+  
+                                                                                     
+                                                       
+   
+export const AI_PROVIDER = 'AI_PROVIDER';
+
 export interface ProviderMessage {
   readonly role: 'system' | 'user' | 'assistant';
   readonly content: string;
