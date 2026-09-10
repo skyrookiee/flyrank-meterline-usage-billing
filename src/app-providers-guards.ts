@@ -1,16 +1,24 @@
    
                                                           
   
-                                                                                       
-                                                                                          
-                                     
+                                                                                        
+                                                                                        
+                                                            
    
 
 import type { Provider } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
 import { APP_GUARD } from '@nestjs/core';
+import { SERVICE_CONFIGURATION } from './config/configuration';
+import type { ServiceConfiguration } from './config/configuration';
+import { DatabaseClient } from './database/database-client';
+import { ReadLayer } from './database/read-layer';
 import { ErrorContractFilter } from './errors/error-contract.filter';
 import { RequestIdMiddleware } from './http/request-id.middleware';
+import { RateLimitGuard } from './http/rate-limit.guard';
+import { RateLimiter } from './http/rate-limit';
+import { ApiKeyService } from './identity/api-key-service';
+import { ApiKeyStore } from './identity/api-key-store';
 import { AuthenticationGuard } from './identity/authentication.guard';
 
    
@@ -21,8 +29,28 @@ import { AuthenticationGuard } from './identity/authentication.guard';
 export function providers(): Provider[] {
   return [
     {
+      provide: ApiKeyStore,
+      inject: [DatabaseClient, ReadLayer],
+      useFactory: (database: DatabaseClient, reads: ReadLayer) => new ApiKeyStore(database, reads),
+    },
+    {
+      provide: ApiKeyService,
+      inject: [ApiKeyStore],
+      useFactory: (store: ApiKeyStore) => new ApiKeyService(store),
+    },
+    {
+      provide: RateLimiter,
+      inject: [SERVICE_CONFIGURATION],
+      useFactory: (validated: ServiceConfiguration) =>
+        new RateLimiter(validated.rateLimitPerMinute, validated.rateLimitBurst),
+    },
+    {
       provide: APP_GUARD,
       useClass: AuthenticationGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: RateLimitGuard,
     },
     RequestIdMiddleware,
     ErrorContractFilter,

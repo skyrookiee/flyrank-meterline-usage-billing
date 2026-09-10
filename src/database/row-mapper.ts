@@ -21,7 +21,8 @@ export type ColumnKind =
   | 'json'
   | 'optional_text'
   | 'optional_json'
-  | 'optional_timestamp';
+  | 'optional_timestamp'
+  | 'text_array';
 
                                                                 
 export interface ReadColumn {
@@ -43,6 +44,7 @@ interface ValueByKind {
   readonly optional_text: string | null;
   readonly optional_json: Record<string, unknown> | null;
   readonly optional_timestamp: Date | null;
+  readonly text_array: string[];
 }
 
 export type ColumnValue<K extends ColumnKind> = ValueByKind[K];
@@ -140,7 +142,22 @@ function guard(row: Readonly<Record<string, unknown>>, column: ReadColumn): unkn
         throw new RowShapeError(column.name, 'is not a timestamp');
       }
       return value;
+    case 'text_array':
+      return arrayOf(value, column.name);
   }
+}
+
+                                                                      
+function arrayOf(value: unknown, name: string): string[] {
+  if (!Array.isArray(value)) {
+    throw new RowShapeError(name, 'is not an array');
+  }
+  return value.map((item) => {
+    if (typeof item !== 'string') {
+      throw new RowShapeError(name, 'is not an array of text');
+    }
+    return item;
+  });
 }
 
 function isOptional(kind: ColumnKind): boolean {

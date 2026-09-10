@@ -65,6 +65,7 @@ export interface ErrorDetails {
   readonly periodStart?: string;
   readonly periodEnd?: string;
   readonly resetAt?: string;
+  readonly retryAfterSeconds?: number;
 }
 
 export interface ErrorResponseBody {

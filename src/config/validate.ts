@@ -245,6 +245,8 @@ function buildConfiguration(resolved: Map<string, Resolved>): ServiceConfigurati
     companyAddress: addressLines(textValue(resolved, 'COMPANY_ADDRESS')),
     companyEmail: textValue(resolved, 'COMPANY_EMAIL'),
     companyTaxId: textValue(resolved, 'COMPANY_TAX_ID'),
+    rateLimitPerMinute: numberValue(resolved, 'RATE_LIMIT_PER_MINUTE'),
+    rateLimitBurst: numberValue(resolved, 'RATE_LIMIT_BURST'),
   };
 }
 

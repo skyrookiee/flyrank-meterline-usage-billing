@@ -20,7 +20,13 @@ import { ServiceError } from '../errors/service-error';
                                                                          
    
 
-export type UserRole = 'owner' | 'member';
+   
+                                    
+  
+                                                                                        
+                                                                                  
+   
+export type UserRole = 'owner' | 'member' | 'service';
 
 export interface AccessTokenClaims {
   readonly sub: string;

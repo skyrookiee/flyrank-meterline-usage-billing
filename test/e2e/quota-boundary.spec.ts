@@ -164,6 +164,10 @@ describe('the quota boundary journey', () => {
         DATABASE_URL: database.url,
         DATABASE_STATEMENT_TIMEOUT_MS: '30000',
         MIGRATIONS_DIR: MIGRATIONS,
+                                                                                      
+                                                        
+        RATE_LIMIT_PER_MINUTE: '100000',
+        RATE_LIMIT_BURST: '100000',
       },
       exit: jest.fn(),
     });
@@ -370,6 +374,10 @@ describe('the quota boundary journey', () => {
         DATABASE_URL: second.url,
         DATABASE_STATEMENT_TIMEOUT_MS: '30000',
         MIGRATIONS_DIR: MIGRATIONS,
+                                                                                      
+                                                        
+        RATE_LIMIT_PER_MINUTE: '100000',
+        RATE_LIMIT_BURST: '100000',
       },
       exit: jest.fn(),
     });

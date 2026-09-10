@@ -155,6 +155,7 @@ describe('the read layer', () => {
                                                                                        
     expect(binding.map(nameOf).sort()).toEqual([
       'database/read-layer.ts',
+      'identity/api-key-store.ts',
       'identity/login.ts',
       'identity/registration.ts',
       'invoicing/invoice-store.ts',

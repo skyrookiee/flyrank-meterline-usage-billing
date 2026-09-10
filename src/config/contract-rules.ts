@@ -280,6 +280,22 @@ export const RULES: readonly VariableRule[] = [
     secret: false,
   },
   {
+    name: 'RATE_LIMIT_PER_MINUTE',
+    mandatory: false,
+    default: '3000',
+    kind: 'integer',
+    min: 1,
+    secret: false,
+  },
+  {
+    name: 'RATE_LIMIT_BURST',
+    mandatory: false,
+    default: '300',
+    kind: 'integer',
+    min: 1,
+    secret: false,
+  },
+  {
     name: 'INVOICE_DUE_DAYS',
     mandatory: false,
     default: '14',

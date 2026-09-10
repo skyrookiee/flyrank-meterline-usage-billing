@@ -19,6 +19,7 @@ import { RequestIdMiddleware } from './http/request-id.middleware';
 import { OperatorController } from './operations/operator.controller';
 import { LoginController } from './identity/login.controller';
 import { MeController } from './identity/me.controller';
+import { ApiKeyController } from './identity/api-key.controller';
 import { RegistrationController } from './identity/registration.controller';
 import { MeterController } from './metering/meter.controller';
 import { UsageEventsController } from './metering/usage-events.controller';
@@ -52,6 +53,7 @@ export class AppModule implements NestModule {
         RegistrationController,
         LoginController,
         MeController,
+        ApiKeyController,
         MeterController,
         GenerateController,
         UsageEventsController,

@@ -4,6 +4,8 @@ import { ServiceError } from '../errors/service-error';
 import { routeOf } from '../http/request-line';
 import { writeLog } from '../logging/logger';
 import { AccessTokenService, invalidToken } from './access-token';
+import { ApiKeyService } from './api-key-service';
+import { isApiKey } from './api-key-store';
 import { attachPrincipal, principalOfToken } from './principal';
 import { isPublicRoute } from './public-routes';
 
@@ -29,9 +31,12 @@ import { isPublicRoute } from './public-routes';
    
 @Injectable()
 export class AuthenticationGuard implements CanActivate {
-  constructor(private readonly tokens: AccessTokenService) {}
+  constructor(
+    private readonly tokens: AccessTokenService,
+    private readonly keys?: ApiKeyService,
+  ) {}
 
-  canActivate(context: ExecutionContext): boolean {
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<Request>();
 
     if (isPublicRoute(request.method, request.path)) {
@@ -41,6 +46,23 @@ export class AuthenticationGuard implements CanActivate {
     const token = readBearerToken(request);
     if (token === undefined) {
       throw this.refuse(request);
+    }
+
+                                                                                         
+                                                                           
+    if (this.keys !== undefined && isApiKey(token)) {
+      const key = await this.keys.resolve(token);
+      if (key === undefined) {
+        throw this.refuse(request);
+      }
+      attachPrincipal(request, {
+        userId: key.id,
+        tenantId: key.tenantId,
+        role: 'service',
+        issuedAt: Math.floor(key.createdAt.getTime() / 1000),
+        expiresAt: Number.MAX_SAFE_INTEGER,
+      });
+      return true;
     }
 
     try {

@@ -106,6 +106,9 @@ export interface ServiceConfiguration {
   readonly companyEmail: string | undefined;
                                      
   readonly companyTaxId: string | undefined;
+                                                         
+  readonly rateLimitPerMinute: number;
+  readonly rateLimitBurst: number;
 }
 
 export type PublicConfiguration = Omit<
