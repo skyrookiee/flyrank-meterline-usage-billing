@@ -12,13 +12,14 @@ import { PAID_PLAN_CODE } from '../costing/plan-catalogue';
 import type { Transaction } from '../database/database-client';
 import { mapRow } from '../database/row-mapper';
 import type { ReadLayer } from '../database/read-layer';
-import type { CustomerMatch, Subject, SubscriptionRow } from './provider-event-subject';
+import type { CustomerMatch, Subject } from './provider-event-subject';
+import type { SubscriptionRow } from './provider-event-row';
 import {
   PLAN_CODE_COLUMNS,
   SUBSCRIPTION_COLUMNS,
   SUBSCRIPTION_NAMES,
   toSubscription,
-} from './provider-event-subject';
+} from './provider-event-row';
 
    
                                                      

@@ -13,11 +13,14 @@ import { oneMonthLater } from '../period';
 import type { ProviderEvent } from './provider-event-receipt';
 import type { ProviderEventOutcome } from './provider-event-receipt';
 import type { SubscriptionStore } from './provider-event-subscription';
-import type { Subject, SubscriptionRow } from './provider-event-subject';
+import type { Subject } from './provider-event-subject';
+import type { SubscriptionRow } from './provider-event-row';
 import {
   CHECKOUT_COMPLETED,
-  SUBSCRIPTION_UPDATED,
+  LEGACY_SUBSCRIPTION_DELETED,
+  LEGACY_SUBSCRIPTION_UPDATED,
   SUBSCRIPTION_DELETED,
+  SUBSCRIPTION_UPDATED,
   readSubject,
   periodOf,
   periodHeld,
@@ -87,8 +90,10 @@ export class ProviderEventEffects implements ProviderEventEffect {
       case CHECKOUT_COMPLETED:
         return this.checkoutCompletion(row, subject);
       case SUBSCRIPTION_UPDATED:
+      case LEGACY_SUBSCRIPTION_UPDATED:
         return this.subscriptionUpdate(row, subject);
       case SUBSCRIPTION_DELETED:
+      case LEGACY_SUBSCRIPTION_DELETED:
         return this.deletion(row);
       default:
         return null;

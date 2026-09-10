@@ -6,51 +6,36 @@
                                               
    
 
-import type { ReadColumn } from '../database/row-mapper';
-import type { ReadValues } from '../database/row-mapper';
 import type { ProviderEvent } from './provider-event-receipt';
+import type { SubscriptionRow } from './provider-event-row';
+import { firstItemOf, isRecord, metadataOf, periodOfObject } from './provider-event-object';
 
                                              
 export const CHECKOUT_COMPLETED = 'checkout.session.completed';
 
-                                                    
-export const SUBSCRIPTION_UPDATED = 'subscription.updated';
+   
+                                                
+  
+                                                                                     
+                         
+   
+export const SUBSCRIPTION_UPDATED = 'customer.subscription.updated';
 
                                                     
-export const SUBSCRIPTION_DELETED = 'subscription.deleted';
+export const SUBSCRIPTION_DELETED = 'customer.subscription.deleted';
+
+   
+                                                             
+  
+                                                                                    
+                                                                                 
+                                                                       
+   
+export const LEGACY_SUBSCRIPTION_UPDATED = 'subscription.updated';
+export const LEGACY_SUBSCRIPTION_DELETED = 'subscription.deleted';
 
                                                        
 export const STATUSES = ['active', 'past_due', 'canceled'] as const;
-
-export const SUBSCRIPTION_COLUMNS = [
-  { name: 'id', kind: 'uuid' },
-  { name: 'tenant_id', kind: 'uuid' },
-  { name: 'plan_code', kind: 'text' },
-  { name: 'status', kind: 'text' },
-  { name: 'provider_customer_id', kind: 'optional_text' },
-  { name: 'provider_subscription_id', kind: 'optional_text' },
-  { name: 'current_period_start', kind: 'timestamp' },
-  { name: 'current_period_end', kind: 'timestamp' },
-  { name: 'cancel_at_period_end', kind: 'boolean' },
-] as const satisfies readonly ReadColumn[];
-
-export const PLAN_CODE_COLUMNS = [
-  { name: 'code', kind: 'text' },
-] as const satisfies readonly ReadColumn[];
-
-export const SUBSCRIPTION_NAMES = SUBSCRIPTION_COLUMNS.map((column) => column.name).join(', ');
-
-export interface SubscriptionRow {
-  readonly id: string;
-  readonly tenantId: string;
-  readonly planCode: string;
-  readonly status: string;
-  readonly providerCustomerId: string | null;
-  readonly providerSubscriptionId: string | null;
-  readonly periodStart: Date;
-  readonly periodEnd: Date;
-  readonly cancelAtPeriodEnd: boolean;
-}
 
                                                                                       
 export interface Subject {
@@ -94,25 +79,33 @@ export function readSubject(event: ProviderEvent): Subject {
     return emptySubject();
   }
 
-  const metadata = recordOf(object['metadata']);
+  const metadata = metadataOf(object);
+  const period = periodOfObject(object);
+
   return {
-    providerSubscriptionId:
-      event.type === CHECKOUT_COMPLETED ? textOf(object['subscription']) : textOf(object['id']),
+    providerSubscriptionId: isCheckout(event.type)
+      ? textOf(object['subscription'])
+      : textOf(object['id']),
     providerCustomerId: textOf(object['customer']),
     planCode:
       metadata === null ? null : (textOf(metadata['plan_code']) ?? textOf(metadata['planCode'])),
     priceId: priceOf(object),
     status: statusOf(object),
-    periodStart: instantOf(object['current_period_start']),
-    periodEnd: instantOf(object['current_period_end']),
+    periodStart: period.start,
+    periodEnd: period.end,
     cancelAtPeriodEnd:
       object['cancel_at_period_end'] === true
         ? true
         : object['cancel_at_period_end'] === false
           ? false
           : null,
-    sessionTenantId: sessionTenantOf(metadata),
+    sessionTenantId: sessionTenantOf(object, metadata),
   };
+}
+
+                                                                     
+function isCheckout(type: string): boolean {
+  return type === CHECKOUT_COMPLETED;
 }
 
                                     
@@ -133,22 +126,51 @@ export function emptySubject(): Subject {
    
                                                                  
   
-                                                                                                 
-                                                                                         
+                                                                                    
+                                                                                      
+                                                                                       
                                                                           
    
-export function sessionTenantOf(metadata: Record<string, unknown> | null): string | null {
-  if (metadata === null) {
-    return null;
+export function sessionTenantOf(
+  object: Record<string, unknown>,
+  metadata: Record<string, unknown> | null,
+): string | null {
+  if (metadata !== null) {
+    const tenantId = textOf(metadata['tenantId']);
+    if (tenantId !== null && textOf(metadata['planCode']) !== null) {
+      return tenantId;
+    }
   }
-  const tenantId = textOf(metadata['tenantId']);
-  if (tenantId === null || textOf(metadata['planCode']) === null) {
-    return null;
+
+                                                                                        
+                                                                                        
+                              
+  const reference = textOf(object['client_reference_id']);
+  if (reference !== null && metadata !== null && textOf(metadata['planCode']) !== null) {
+    return reference;
   }
-  return tenantId;
+
+  return null;
 }
 
+   
+                                      
+  
+                                                                                      
+                                                                   
+   
 export function priceOf(object: Record<string, unknown>): string | null {
+  const item = firstItemOf(object);
+  if (item !== null) {
+    const price = item['price'];
+    if (isRecord(price)) {
+      const identifier = textOf(price['id']);
+      if (identifier !== null) {
+        return identifier;
+      }
+    }
+  }
+
   const items: unknown = object['line_items'];
   if (!Array.isArray(items)) {
     return null;
@@ -226,24 +248,6 @@ export function changed(row: SubscriptionRow, next: SubscriptionRow): boolean {
   );
 }
 
-export function toSubscription(values: ReadValues<typeof SUBSCRIPTION_COLUMNS>): SubscriptionRow {
-  return {
-    id: values.id,
-    tenantId: values.tenant_id,
-    planCode: values.plan_code,
-    status: values.status,
-    providerCustomerId: values.provider_customer_id,
-    providerSubscriptionId: values.provider_subscription_id,
-    periodStart: values.current_period_start,
-    periodEnd: values.current_period_end,
-    cancelAtPeriodEnd: values.cancel_at_period_end,
-  };
-}
-
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
                                                        
 export function recordOf(value: unknown): Record<string, unknown> | null {
   return isRecord(value) ? value : null;
@@ -252,16 +256,4 @@ export function recordOf(value: unknown): Record<string, unknown> | null {
                                                         
 export function textOf(value: unknown): string | null {
   return typeof value === 'string' && value !== '' ? value : null;
-}
-
-                                                                  
-export function instantOf(value: unknown): Date | null {
-  if (typeof value === 'number' && Number.isFinite(value)) {
-    return new Date(value * 1000);
-  }
-  if (typeof value === 'string' && value !== '') {
-    const parsed = new Date(value);
-    return Number.isNaN(parsed.getTime()) ? null : parsed;
-  }
-  return null;
 }
