@@ -164,6 +164,7 @@ describe('the read layer', () => {
       'metering/usage-ledger-rows.ts',
       'metering/usage-ledger.ts',
       'operations/operator-listing.ts',
+      'payments/checkout-store.ts',
       'payments/provider-event-row.ts',
       'payments/provider-event-subscription.ts',
     ]);

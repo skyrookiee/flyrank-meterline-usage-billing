@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import { validateConfiguration } from '../../src/config/validate';
 import type { ServiceConfiguration } from '../../src/config/configuration';
 import { PlanCatalogue } from '../../src/costing/plan-catalogue';
+import { CheckoutStore } from '../../src/payments/checkout-store';
 import { DatabaseClient } from '../../src/database/database-client';
 import { MigrationRunner } from '../../src/database/migration-runner';
 import { readMigrations } from '../../src/database/migrations';
@@ -49,6 +50,7 @@ describe("the checkout's tenant binding", () => {
       new PaymentAdapter(configuration),
       configuration,
       new ProviderCustomerBinder(application, reads),
+      new CheckoutStore(application, reads),
     );
 
     first = await tenant('first');
@@ -72,7 +74,7 @@ describe("the checkout's tenant binding", () => {
   });
 
   it("writes the provider's identifier on the tenant that asked, and on no other", async () => {
-    await action.checkout(first, { planCode: 'pro' }, undefined);
+    await action.checkout(first, { planCode: 'pro' }, 'binding-key-0001');
 
     expect(await customerIdOf(first)).toBe('cus_meterline_double_0001');
     expect(await customerIdOf(second)).toBeNull();
@@ -81,7 +83,7 @@ describe("the checkout's tenant binding", () => {
   it('changes no other column of the row and creates no row of its own', async () => {
     const before = await subscriptionRow(first);
 
-    await action.checkout(first, { planCode: 'pro' }, undefined);
+    await action.checkout(first, { planCode: 'pro' }, 'binding-key-0001');
 
     const after = await subscriptionRow(first);
     expect(after.plan_code).toBe(before.plan_code);
@@ -99,7 +101,7 @@ describe("the checkout's tenant binding", () => {
     const before = await subscriptionRow(first);
     provider.failWith({ kind: 'status', status: 500 });
 
-    await expect(action.checkout(first, { planCode: 'pro' }, undefined)).rejects.toThrow();
+    await expect(action.checkout(first, { planCode: 'pro' }, 'binding-key-0002')).rejects.toThrow();
 
     expect(await subscriptionRow(first)).toEqual(before);
   });

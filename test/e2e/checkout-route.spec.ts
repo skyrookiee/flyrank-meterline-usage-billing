@@ -52,6 +52,7 @@ interface FailureBody {
 }
 
 describe('the checkout route', () => {
+  let checkouts = 0;
   let service: RunningService;
   let server: Server;
   let database: TestDatabase;
@@ -204,12 +205,42 @@ describe('the checkout route', () => {
     expect(await subscriptionRow(session.tenant.id)).toEqual(before);
   });
 
-                                                   
-  function checkout(planCode: string): request.Test {
+  it('opens no second session for a retry of the same request', async () => {
+    const first = await checkout('pro', 'checkout-retry-0001');
+    const second = await checkout('pro', 'checkout-retry-0001');
+
+    console.log('the first checkout', first.body, 'the retry', second.body);
+
+    expect(first.status).toBe(201);
+    expect(second.status).toBe(201);
+    expect((first.body as { sessionId: string }).sessionId).toBe(
+      (second.body as { sessionId: string }).sessionId,
+    );
+    expect((second.body as { replayed: boolean }).replayed).toBe(true);
+    expect(provider.calls).toBe(1);
+  });
+
+  it('refuses a key that was used for a different request', async () => {
+    await checkout('pro', 'checkout-conflict-0001');
+
+    const other = await request(server)
+      .post('/v1/billing/checkout')
+      .set('Authorization', `Bearer ${session.accessToken}`)
+      .set('Idempotency-Key', 'checkout-conflict-0001')
+      .send({ planCode: 'pro', metadata: { different: true } });
+
+    console.log('the answer to the conflicted key', other.body);
+
+    expect(other.status).toBe(400);
+  });
+
+                                                                   
+  function checkout(planCode: string, key?: string): request.Test {
+    checkouts += 1;
     return request(server)
       .post('/v1/billing/checkout')
       .set('Authorization', `Bearer ${session.accessToken}`)
-      .set('Idempotency-Key', `checkout-${planCode}`)
+      .set('Idempotency-Key', key ?? `checkout-${planCode}-${checkouts}`)
       .send({ planCode });
   }
 

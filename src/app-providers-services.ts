@@ -27,6 +27,7 @@ import type { PaymentProviderPort } from './payments/payment-port';
 import { paymentProvider } from './payments/provider-factory';
 import { CheckoutAction } from './payments/checkout-action';
 import { ProviderCustomerBinder } from './payments/provider-customer';
+import { CheckoutStore } from './payments/checkout-store';
 import { ProviderEventAction } from './payments/provider-event-action';
 import { ProviderEventEffects } from './payments/provider-event-effects';
 import { SubscriptionStore } from './payments/provider-event-subscription';
@@ -83,14 +84,27 @@ export function providers(): Provider[] {
         new ProviderCustomerBinder(database, reads),
     },
     {
+      provide: CheckoutStore,
+      inject: [DatabaseClient, ReadLayer],
+      useFactory: (database: DatabaseClient, reads: ReadLayer) =>
+        new CheckoutStore(database, reads),
+    },
+    {
       provide: CheckoutAction,
-      inject: [PlanCatalogue, PAYMENT_PROVIDER, SERVICE_CONFIGURATION, ProviderCustomerBinder],
+      inject: [
+        PlanCatalogue,
+        PAYMENT_PROVIDER,
+        SERVICE_CONFIGURATION,
+        ProviderCustomerBinder,
+        CheckoutStore,
+      ],
       useFactory: (
         catalogue: PlanCatalogue,
         provider: PaymentProviderPort,
         validated: ServiceConfiguration,
         bindings: ProviderCustomerBinder,
-      ) => new CheckoutAction(catalogue, provider, validated, bindings),
+        sessions: CheckoutStore,
+      ) => new CheckoutAction(catalogue, provider, validated, bindings, sessions),
     },
     {
       provide: SignatureVerifier,

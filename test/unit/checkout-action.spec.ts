@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { validateConfiguration } from '../../src/config/validate';
 import type { ServiceConfiguration } from '../../src/config/configuration';
+import { CheckoutStore } from '../../src/payments/checkout-store';
 import { PlanCatalogue } from '../../src/costing/plan-catalogue';
 import { DatabaseClient } from '../../src/database/database-client';
 import { ReadLayer } from '../../src/database/read-layer';
@@ -119,6 +120,9 @@ function actionOf(): { readonly action: CheckoutAction; readonly writes: string[
     if (text.includes('FROM plan_overage_prices')) {
       return Promise.resolve({ rows: [], rowCount: 0 });
     }
+    if (text.includes('FROM checkout_sessions')) {
+      return Promise.resolve({ rows: [], rowCount: 0 });
+    }
     return Promise.resolve({ rows: [...PLAN_ROWS], rowCount: PLAN_ROWS.length });
   });
 
@@ -128,6 +132,7 @@ function actionOf(): { readonly action: CheckoutAction; readonly writes: string[
     new PaymentAdapter(configuration),
     configuration,
     new ProviderCustomerBinder(client, new ReadLayer(client)),
+    new CheckoutStore(client, new ReadLayer(client)),
   );
 
   return { action, writes };
@@ -178,12 +183,13 @@ describe('the checkout action', () => {
     it('sells the plan the operator configured a price for', async () => {
       const { action } = actionOf();
 
-      const answer = await action.checkout(TENANT, { planCode: 'pro' }, undefined);
+      const answer = await action.checkout(TENANT, { planCode: 'pro' }, 'caller-key-0001');
 
       expect(answer).toEqual({
         sessionId: 'cs_meterline_double_0001',
         checkoutUrl: 'https://checkout.meterline.local/session/cs_meterline_double_0001',
         planCode: 'pro',
+        replayed: false,
       });
       expect(double.calls).toBe(1);
     });
@@ -204,33 +210,40 @@ describe('the checkout action', () => {
       expect(request?.body['metadata']).toEqual({ tenantId: TENANT, planCode: 'pro' });
     });
 
-    it('generates an idempotency key when the caller supplies none', async () => {
+    it('refuses a checkout that names no key, and asks the provider for nothing', async () => {
       const { action } = actionOf();
 
-      await action.checkout(TENANT, { planCode: 'pro' }, undefined);
+      const failure = await failureOf(() =>
+        action.checkout(TENANT, { planCode: 'pro' }, undefined),
+      );
 
-      const key = double.lastRequest?.headers['idempotency-key'];
-      expect(typeof key).toBe('string');
-      expect(key?.length ?? 0).toBeGreaterThan(0);
+      expect(failure.code).toBe('MISSING_IDEMPOTENCY_KEY');
+      expect(double.calls).toBe(0);
     });
 
-    it('records the provider customer identifier and nothing else', async () => {
+    it('records the provider customer identifier and the session, and nothing else', async () => {
       const { action, writes } = actionOf();
 
-      await action.checkout(TENANT, { planCode: 'pro' }, undefined);
+      await action.checkout(TENANT, { planCode: 'pro' }, 'caller-key-0001');
 
-      expect(writes).toHaveLength(1);
+      expect(writes).toHaveLength(2);
       expect(writes[0]?.[0]).toBe(
         'UPDATE subscriptions SET provider_customer_id = $2 WHERE id = $1',
       );
       expect(writes[0]?.[1]).toBe('8f2c1d90-1c4b-4b6f-9a3d-2c1b0a9f8e7d');
       expect(writes[0]?.[2]).toBe('cus_meterline_double_0001');
+
+                                                                                        
+                           
+      expect(writes[1]?.[0]).toContain('INSERT INTO checkout_sessions');
+      expect(writes[1]?.[2]).toBe('caller-key-0001');
+      expect(writes[1]?.[4]).toBe('cs_meterline_double_0001');
     });
 
     it('grants nothing: the tenant keeps the plan it had', async () => {
       const { action, writes } = actionOf();
 
-      await action.checkout(TENANT, { planCode: 'pro' }, undefined);
+      await action.checkout(TENANT, { planCode: 'pro' }, 'caller-key-0001');
 
       for (const write of writes) {
         expect(write[0]).not.toContain('plan_code');
@@ -246,7 +259,7 @@ describe('the checkout action', () => {
       double.failWith({ kind: 'status', status: 500 });
 
       const failure = await failureOf(() =>
-        action.checkout(TENANT, { planCode: 'pro' }, undefined),
+        action.checkout(TENANT, { planCode: 'pro' }, 'caller-key-0001'),
       );
 
       expect(failure.code).toBe('PAYMENT_PROVIDER_ERROR');

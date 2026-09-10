@@ -23,6 +23,11 @@ export class CheckoutController {
   async create(@Req() request: Request, @Body() body: unknown): Promise<CheckoutAnswer> {
     const context = currentRequestContext();
 
-    return this.checkout.checkout(principalOf(request).tenantId, body, context?.idempotencyKey);
+    return this.checkout.checkout(
+      principalOf(request).tenantId,
+      body,
+      context?.idempotencyKey,
+      context?.fingerprint,
+    );
   }
 }
