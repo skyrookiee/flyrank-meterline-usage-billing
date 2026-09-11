@@ -28,6 +28,7 @@ import { paymentProvider } from './payments/provider-factory';
 import { CheckoutAction } from './payments/checkout-action';
 import { ProviderCustomerBinder } from './payments/provider-customer';
 import { CheckoutStore } from './payments/checkout-store';
+import { BillingAction } from './payments/billing-action';
 import { ProviderEventAction } from './payments/provider-event-action';
 import { ProviderEventEffects } from './payments/provider-event-effects';
 import { SubscriptionStore } from './payments/provider-event-subscription';
@@ -147,6 +148,15 @@ export function providers(): Provider[] {
       provide: SubscriptionRead,
       inject: [ReadLayer],
       useFactory: (reads: ReadLayer) => new SubscriptionRead(reads),
+    },
+    {
+      provide: BillingAction,
+      inject: [PAYMENT_PROVIDER, ReadLayer, SERVICE_CONFIGURATION],
+      useFactory: (
+        provider: PaymentProviderPort,
+        reads: ReadLayer,
+        validated: ServiceConfiguration,
+      ) => new BillingAction(provider, reads, `${validated.publicBaseUrl}/billing`),
     },
   ];
 }

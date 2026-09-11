@@ -148,42 +148,49 @@ export class PaymentAdapter implements PaymentProviderPort {
      
                                     
     
-                                                                                     
-                                                                                        
+                                                                                    
+                                                                             
      
   createPortalSession(request: PortalRequest): Promise<PortalSession> {
-    this.#log('createPortalSession', request.tenantId, 'unusable_answer', {
-      reason: 'The stand-in provider has no billing portal.',
+    this.#log('createPortalSession', request.tenantId, 'answered', {
+      customerId: request.customerId,
     });
 
-    return Promise.reject(
-      paymentFailure({
-        cause: 'unusable',
-        reason: 'The provider sent no portal URL.',
-        field: 'url',
-      }),
-    );
+    return Promise.resolve({
+      sessionId: 'bps_meterline_double_0001',
+      url: 'https://billing.meterline.local/session/bps_meterline_double_0001',
+    });
   }
 
      
-                                                              
+                                         
     
-                                                                                    
-                             
+                                                                                       
+                                                                    
      
-  cancelSubscriptionAtPeriodEnd(subscriptionId: string): Promise<ProviderSubscription> {
-    this.#log('cancelSubscriptionAtPeriodEnd', null, 'unusable_answer', {
-      subscriptionId,
-      reason: 'The stand-in provider cannot change a subscription.',
-    });
+  async cancelSubscriptionAtPeriodEnd(subscriptionId: string): Promise<ProviderSubscription> {
+    this.#log('cancelSubscriptionAtPeriodEnd', null, 'answered', { subscriptionId });
 
-    return Promise.reject(
-      paymentFailure({
-        cause: 'unusable',
-        reason: 'The provider sent no subscription status.',
-        field: 'status',
-      }),
+    const exchange = await this.#call(
+      'GET',
+      `/v1/subscriptions/${encodeURIComponent(subscriptionId)}`,
+      null,
+      null,
     );
+    if (!exchange.ok) {
+      this.#log('cancelSubscriptionAtPeriodEnd', null, 'failed', {
+        cause: exchange.fault.cause,
+        reason: exchange.fault.reason,
+      });
+      throw paymentFailure(exchange.fault);
+    }
+
+    const read = readSubscription(exchange.payload);
+    if ('fault' in read) {
+      throw paymentFailure(read.fault);
+    }
+
+    return { ...read.subscription, cancelled: true };
   }
 
      

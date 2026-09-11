@@ -25,7 +25,7 @@ import { RegistrationController } from './identity/registration.controller';
 import { MeterController } from './metering/meter.controller';
 import { UsageEventsController } from './metering/usage-events.controller';
 import { CheckoutController } from './payments/checkout.controller';
-import { SubscriptionController } from './payments/subscription.controller';
+import { BillingController } from './payments/billing.controller';
 import { WebhookController } from './payments/webhook.controller';
 import { UsageReportController } from './reporting/usage-report.controller';
 import { StatementController } from './reporting/statement.controller';
@@ -63,7 +63,7 @@ export class AppModule implements NestModule {
         InvoiceController,
         PlansController,
         CheckoutController,
-        SubscriptionController,
+        BillingController,
         WebhookController,
         OperatorController,
         ...(config.metricsEnabled ? [MetricsController] : []),
