@@ -25,6 +25,27 @@ const PASSWORD = 'correct horse battery staple';
 const projectRoot = join(__dirname, '..', '..');
 const MIGRATIONS = join(projectRoot, 'db', 'migrations');
 
+interface ContractPath {
+  readonly get?: { readonly responses?: unknown };
+  readonly post?: { readonly responses?: unknown };
+  readonly delete?: { readonly responses?: unknown };
+}
+
+interface Contract {
+  readonly openapi: string;
+  readonly info: { readonly title: string };
+  readonly paths: Record<string, ContractPath>;
+  readonly components: {
+    readonly schemas: {
+      readonly Error: {
+        readonly properties: {
+          readonly error: { readonly properties: { readonly code: { readonly enum: string[] } } };
+        };
+      };
+    };
+  };
+}
+
 describe('the contract of the service', () => {
   let service: RunningService;
   let server: Server;
@@ -69,24 +90,24 @@ describe('the contract of the service', () => {
     database?.stop();
   });
 
+  async function contract(): Promise<Contract> {
+    const answer = await request(server).get('/openapi.json');
+    return answer.body as Contract;
+  }
+
   it('IN-OP-01 is published without a credential', async () => {
     const answer = await request(server).get('/openapi.json');
+    const document = answer.body as unknown as Contract;
 
-    console.log(
-      'the contract',
-      answer.status,
-      Object.keys(answer.body?.paths ?? {}).length,
-      'paths',
-    );
+    console.log('the contract', answer.status, Object.keys(document.paths).length, 'paths');
 
     expect(answer.status).toBe(200);
-    expect(answer.body.openapi).toBe('3.0.3');
-    expect(answer.body.info.title).toBe('Meterline');
+    expect(document.openapi).toBe('3.0.3');
+    expect(document.info.title).toBe('Meterline');
   });
 
   it('IN-OP-01 describes the routes the service serves', async () => {
-    const answer = await request(server).get('/openapi.json');
-    const paths = Object.keys(answer.body.paths ?? {}) as string[];
+    const paths = Object.keys((await contract()).paths);
 
     for (const path of [
       '/v1/meter',
@@ -104,15 +125,7 @@ describe('the contract of the service', () => {
   });
 
   it('IN-OP-01 answers with something other than "no such route" on every path', async () => {
-    const answer = await request(server).get('/openapi.json');
-    const paths = answer.body.paths as Record<
-      string,
-      {
-        get?: { responses?: unknown };
-        post?: { responses?: unknown };
-        delete?: { responses?: unknown };
-      }
-    >;
+    const paths = (await contract()).paths;
 
     for (const [path, item] of Object.entries(paths)) {
       const concrete = path
@@ -124,7 +137,6 @@ describe('the contract of the service', () => {
       const method = item.get !== undefined ? 'get' : item.post !== undefined ? 'post' : 'delete';
       const asked = await request(server)[method](concrete);
       const body = asked.body as { error?: { message?: string } };
-
       console.log('the answer of', method, concrete, asked.status, body.error?.message);
 
                                                                                       
@@ -133,25 +145,9 @@ describe('the contract of the service', () => {
     }
   });
 
-  it('IN-OP-01 answers the routes that are not reads with their own method', async () => {
-    const answer = await request(server).get('/openapi.json');
-    const paths = answer.body.paths as Record<string, unknown>;
-
-    expect(Object.keys(paths)).toContain('/v1/auth/register');
-    expect(Object.keys(paths)).toContain('/v1/billing/checkout');
-    expect(Object.keys(paths)).toContain('/v1/webhooks/stripe');
-  });
-
   it('IN-OP-01 carries the error codes the service answers with', async () => {
-    const answer = await request(server).get('/openapi.json');
-    const components = answer.body.components as {
-      schemas: {
-        Error: {
-          properties: { error: { properties: { code: { enum: string[] } } } };
-        };
-      };
-    };
-    const codes = components.schemas.Error.properties.error.properties.code.enum;
+    const document = await contract();
+    const codes = document.components.schemas.Error.properties.error.properties.code.enum;
 
     console.log('the error codes', codes);
 
