@@ -1,6 +1,7 @@
 import { Controller, Delete, Get, Param, Post, Req, Body } from '@nestjs/common';
 import type { Request } from 'express';
 import { ServiceError } from '../errors/service-error';
+import { currentRequestContext } from '../http/request-context';
 import { principalOf } from './principal';
 import { ApiKeyService } from './api-key-service';
 import type { ApiKeySummary } from './api-key-service';
@@ -39,7 +40,16 @@ export class ApiKeyController {
     const name = nameOf(body);
     const scopes = scopesOf(body);
 
-    return this.keys.create(principal.tenantId, name, scopes);
+    return this.keys.create(
+      principal.tenantId,
+      name,
+      scopes,
+      {
+        type: 'owner',
+        id: principal.userId,
+      },
+      currentRequestContext()?.requestId,
+    );
   }
 
                                                        
@@ -53,7 +63,12 @@ export class ApiKeyController {
       throw new ServiceError('FORBIDDEN', 'Only an owner may revoke a key.');
     }
 
-    await this.keys.revoke(principal.tenantId, id);
+    await this.keys.revoke(
+      principal.tenantId,
+      id,
+      { type: 'owner', id: principal.userId },
+      currentRequestContext()?.requestId,
+    );
     return { revoked: true };
   }
 }

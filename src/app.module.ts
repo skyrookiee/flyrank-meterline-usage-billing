@@ -17,6 +17,7 @@ import { PlansController } from './costing/plans.controller';
 import { HealthModule } from './health/health.module';
 import { RequestIdMiddleware } from './http/request-id.middleware';
 import { OperatorController } from './operations/operator.controller';
+import { AuditController } from './operations/audit.controller';
 import { LoginController } from './identity/login.controller';
 import { MeController } from './identity/me.controller';
 import { ApiKeyController } from './identity/api-key.controller';
@@ -68,6 +69,7 @@ export class AppModule implements NestModule {
         OpenApiController,
         WebhookController,
         OperatorController,
+        AuditController,
         ...(config.metricsEnabled ? [MetricsController] : []),
       ],
       providers: [

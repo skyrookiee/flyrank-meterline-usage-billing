@@ -38,6 +38,7 @@ export const TENANT_SCOPED_TABLES = [
   'invoices',
   'checkout_sessions',
   'api_keys',
+  'audit_events',
 ] as const;
 
                                                

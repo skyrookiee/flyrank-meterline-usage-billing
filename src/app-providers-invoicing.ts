@@ -10,6 +10,7 @@ import { TenantStateReader } from './identity/tenant-state';
 import { InvoiceFinalizeJob } from './jobs/invoice-finalize';
 import { InvoiceService } from './invoicing/invoice-service';
 import { InvoiceStore } from './invoicing/invoice-store';
+import { AuditStore } from './operations/audit-store';
 import { UsageLedger } from './metering/usage-ledger';
 
    
@@ -35,6 +36,7 @@ export function providers(): Provider[] {
         PlanCatalogue,
         TenantStateReader,
         SERVICE_CONFIGURATION,
+        AuditStore,
       ],
       useFactory: (
         store: InvoiceStore,
@@ -43,7 +45,8 @@ export function providers(): Provider[] {
         catalogue: PlanCatalogue,
         tenants: TenantStateReader,
         configuration: ServiceConfiguration,
-      ) => new InvoiceService(store, reads, ledger, catalogue, tenants, configuration),
+        audit: AuditStore,
+      ) => new InvoiceService(store, reads, ledger, catalogue, tenants, configuration, audit),
     },
     {
       provide: InvoiceFinalizeJob,

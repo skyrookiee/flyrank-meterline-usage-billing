@@ -129,10 +129,13 @@ describe('the read layer', () => {
     );
 
                                                                                                   
-                                                                                                 
+                                                                                      
                                                                                                
-                                                           
-    expect(optional.map(nameOf)).toEqual(['operations/operator-listing.ts']);
+                                                                                         
+    expect(optional.map(nameOf).sort()).toEqual([
+      'operations/audit-store.ts',
+      'operations/operator-listing.ts',
+    ]);
   });
 
   it('establishes the tenant predicate in one place', () => {
@@ -165,6 +168,7 @@ describe('the read layer', () => {
       'metering/quota-alert-store.ts',
       'metering/usage-ledger-rows.ts',
       'metering/usage-ledger.ts',
+      'operations/audit-store.ts',
       'operations/operator-listing.ts',
       'payments/checkout-store.ts',
       'payments/provider-event-row.ts',

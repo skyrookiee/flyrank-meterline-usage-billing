@@ -10,6 +10,7 @@ import { pageSizeOf } from '../http/page-size';
 import type { UsageLedger } from '../metering/usage-ledger';
 import { periodLimits } from '../quota/plan-changes';
 import { findSubscription } from '../quota/subscription';
+import type { AuditStore } from '../operations/audit-store';
 import { periodCode } from '../reporting/report-envelope';
 import { resolvePeriod, boundsOf } from '../reporting/usage-report-terms';
 import { invoiceNumber, shortTenant } from './invoice-number';
@@ -35,6 +36,7 @@ export class InvoiceService {
     private readonly catalogue: PlanCatalogue,
     private readonly tenants: TenantStateReader,
     private readonly configuration: ServiceConfiguration,
+    private readonly audit?: AuditStore,
   ) {}
 
      
@@ -92,6 +94,20 @@ export class InvoiceService {
       issuedAt,
       dueAt,
       lines,
+    });
+
+    await this.audit?.record({
+      tenantId,
+      actorType: 'service',
+      action: 'invoice.finalized',
+      targetType: 'invoice',
+      targetId: written.number,
+      after: {
+        periodStart: periodStart.toISOString(),
+        periodEnd: subscription.periodEnd.toISOString(),
+        totalNano: subtotalNano + overageNano + taxNano,
+        lines: lines.length,
+      },
     });
 
     return this.read(tenantId, written.number);

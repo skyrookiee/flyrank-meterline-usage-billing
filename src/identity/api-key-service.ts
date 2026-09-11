@@ -1,4 +1,5 @@
 import { ServiceError } from '../errors/service-error';
+import type { AuditStore } from '../operations/audit-store';
 import type { ApiKeyStore } from './api-key-store';
 import type { ApiKeyRow, IssuedApiKey } from './api-key-store';
 import { digestOf } from './api-key-store';
@@ -10,9 +11,18 @@ import { digestOf } from './api-key-store';
                                                                                  
    
 export class ApiKeyService {
-  constructor(private readonly store: ApiKeyStore) {}
+  constructor(
+    private readonly store: ApiKeyStore,
+    private readonly audit?: AuditStore,
+  ) {}
 
-  async create(tenantId: string, name: string, scopes: readonly string[]): Promise<IssuedApiKey> {
+  async create(
+    tenantId: string,
+    name: string,
+    scopes: readonly string[],
+    actor?: { readonly type: 'owner' | 'member' | 'service'; readonly id?: string },
+    requestId?: string,
+  ): Promise<IssuedApiKey> {
     const trimmed = name.trim();
     if (trimmed === '') {
       throw new ServiceError('VALIDATION_ERROR', 'The request failed validation.', {
@@ -25,7 +35,20 @@ export class ApiKeyService {
       });
     }
 
-    return this.store.create(tenantId, trimmed, scopes);
+    const issued = await this.store.create(tenantId, trimmed, scopes);
+
+    await this.audit?.record({
+      tenantId,
+      actorType: actor?.type ?? 'owner',
+      actorId: actor?.id ?? null,
+      action: 'api_key.created',
+      targetType: 'api_key',
+      targetId: issued.prefix,
+      after: { name: trimmed, scopes: [...scopes] },
+      requestId: requestId ?? null,
+    });
+
+    return issued;
   }
 
                                                                 
@@ -44,11 +67,26 @@ export class ApiKeyService {
   }
 
                                           
-  async revoke(tenantId: string, id: string): Promise<void> {
+  async revoke(
+    tenantId: string,
+    id: string,
+    actor?: { readonly type: 'owner' | 'member' | 'service'; readonly id?: string },
+    requestId?: string,
+  ): Promise<void> {
     const revoked = await this.store.revoke(tenantId, id);
     if (!revoked) {
       throw new ServiceError('NOT_FOUND', 'The key was not found.');
     }
+
+    await this.audit?.record({
+      tenantId,
+      actorType: actor?.type ?? 'owner',
+      actorId: actor?.id ?? null,
+      action: 'api_key.revoked',
+      targetType: 'api_key',
+      targetId: id,
+      requestId: requestId ?? null,
+    });
   }
 
                                                                         

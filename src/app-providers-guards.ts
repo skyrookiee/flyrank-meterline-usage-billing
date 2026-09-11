@@ -20,6 +20,7 @@ import { RateLimiter } from './http/rate-limit';
 import { ApiKeyService } from './identity/api-key-service';
 import { ApiKeyStore } from './identity/api-key-store';
 import { AuthenticationGuard } from './identity/authentication.guard';
+import { AuditStore } from './operations/audit-store';
 import { Metrics } from './observability/metrics';
 
    
@@ -36,8 +37,13 @@ export function providers(): Provider[] {
     },
     {
       provide: ApiKeyService,
-      inject: [ApiKeyStore],
-      useFactory: (store: ApiKeyStore) => new ApiKeyService(store),
+      inject: [ApiKeyStore, AuditStore],
+      useFactory: (store: ApiKeyStore, audit: AuditStore) => new ApiKeyService(store, audit),
+    },
+    {
+      provide: AuditStore,
+      inject: [DatabaseClient, ReadLayer],
+      useFactory: (database: DatabaseClient, reads: ReadLayer) => new AuditStore(database, reads),
     },
     {
       provide: RateLimiter,
