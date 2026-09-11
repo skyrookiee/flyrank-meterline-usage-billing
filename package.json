@@ -19,7 +19,7 @@
     "verify": "npm run build && npm run typecheck && npm run lint && npm run format:check && npm run test:unit && npm run test:integration && npm run test:e2e && npm run verify:pack",
     "test": "jest --selectProjects unit --passWithNoTests=false",
     "test:unit": "jest --selectProjects unit --passWithNoTests=false",
-    "test:integration": "jest --selectProjects integration",
+    "test:integration": "jest --selectProjects integration --maxWorkers=2",
     "test:e2e": "jest --selectProjects e2e",
     "test:all": "jest --runInBand",
     "start": "node --env-file-if-exists=.env dist/main.js",
