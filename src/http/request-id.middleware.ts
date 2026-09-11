@@ -35,6 +35,7 @@ export class RequestIdMiddleware implements NestMiddleware {
     const startedAt = Date.now();
 
     response.setHeader(REQUEST_ID_HEADER, requestId);
+    writeSecurityHeaders(response);
 
                                                                                         
                                                                                       
@@ -128,4 +129,19 @@ export class RequestIdMiddleware implements NestMiddleware {
 function isProbe(path: string): boolean {
   const withoutTrailingSlash = path.length > 1 && path.endsWith('/') ? path.slice(0, -1) : path;
   return HEALTH_ROUTES.includes(withoutTrailingSlash);
+}
+
+   
+                                    
+  
+                                                                                     
+                                                                                    
+                            
+   
+function writeSecurityHeaders(response: Response): void {
+  response.setHeader('X-Content-Type-Options', 'nosniff');
+  response.setHeader('X-Frame-Options', 'DENY');
+  response.setHeader('Referrer-Policy', 'no-referrer');
+  response.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+  response.removeHeader('X-Powered-By');
 }

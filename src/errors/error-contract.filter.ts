@@ -12,6 +12,25 @@ import {
 import { generateRequestId } from '../http/request-id';
 import { buildRequestLine, writeRequestLine } from '../http/request-line';
 
+   
+                                                      
+  
+                                                                                       
+                                                                                         
+                                                            
+   
+const FRAMEWORK_REFUSALS: Readonly<Record<number, ErrorCode>> = {
+  405: 'METHOD_NOT_ALLOWED',
+  413: 'PAYLOAD_TOO_LARGE',
+  415: 'UNSUPPORTED_MEDIA_TYPE',
+};
+
+const FRAMEWORK_MESSAGES: Readonly<Record<string, string>> = {
+  METHOD_NOT_ALLOWED: 'The route does not answer that method.',
+  PAYLOAD_TOO_LARGE: 'The request body is larger than the service accepts.',
+  UNSUPPORTED_MEDIA_TYPE: 'The request body is not a kind the service reads.',
+};
+
 interface Translated {
   readonly status: number;
   readonly code: ErrorCode;
@@ -116,6 +135,37 @@ export class ErrorContractFilter implements ExceptionFilter {
           internalDetail: undefined,
         };
       }
+
+                                                                                    
+                                                                                       
+                                                             
+      const known = FRAMEWORK_REFUSALS[exception.getStatus()];
+      if (known !== undefined) {
+        return {
+          status: exception.getStatus(),
+          code: known,
+          message: FRAMEWORK_MESSAGES[known] ?? 'The request was refused.',
+          details: undefined,
+          headers: undefined,
+          internalDetail: undefined,
+        };
+      }
+    }
+
+                                                                               
+                                                                                       
+                                                                                     
+    const status = statusOf(exception);
+    const known = status === undefined ? undefined : FRAMEWORK_REFUSALS[status];
+    if (status !== undefined && known !== undefined) {
+      return {
+        status,
+        code: known,
+        message: FRAMEWORK_MESSAGES[known] ?? 'The request was refused.',
+        details: undefined,
+        headers: undefined,
+        internalDetail: undefined,
+      };
     }
 
     return {
@@ -146,4 +196,23 @@ function describe(exception: unknown): string {
     return exception.stack ?? `${exception.name}: ${exception.message}`;
   }
   return `A non-error value was thrown: ${String(exception)}`;
+}
+
+   
+                                                                                  
+  
+                                                                                        
+                                                          
+   
+function statusOf(exception: unknown): number | undefined {
+  if (typeof exception !== 'object' || exception === null) {
+    return undefined;
+  }
+  const candidate = exception as { readonly status?: unknown; readonly statusCode?: unknown };
+  for (const value of [candidate.status, candidate.statusCode]) {
+    if (typeof value === 'number' && Number.isInteger(value) && value >= 400 && value < 600) {
+      return value;
+    }
+  }
+  return undefined;
 }
