@@ -48,6 +48,12 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
       'The catalogue is published constants: the same for every reader, and it carries no tenant and no usage.',
   },
   {
+    method: 'GET',
+    path: '/openapi.json',
+    reason:
+      'The contract describes the routes and their answers, and carries no tenant and no usage.',
+  },
+  {
     method: 'POST',
     path: '/v1/webhooks/stripe',
     reason:

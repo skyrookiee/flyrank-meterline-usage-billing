@@ -26,6 +26,7 @@ import { MeterController } from './metering/meter.controller';
 import { UsageEventsController } from './metering/usage-events.controller';
 import { CheckoutController } from './payments/checkout.controller';
 import { BillingController } from './payments/billing.controller';
+import { OpenApiController } from './http/openapi.controller';
 import { WebhookController } from './payments/webhook.controller';
 import { UsageReportController } from './reporting/usage-report.controller';
 import { StatementController } from './reporting/statement.controller';
@@ -64,6 +65,7 @@ export class AppModule implements NestModule {
         PlansController,
         CheckoutController,
         BillingController,
+        OpenApiController,
         WebhookController,
         OperatorController,
         ...(config.metricsEnabled ? [MetricsController] : []),
