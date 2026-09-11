@@ -27,8 +27,13 @@ import { ReadLayer } from './database/read-layer';
 import { UsageLedger } from './metering/usage-ledger';
 import { SERVICE_CONFIGURATION } from './config/configuration';
 import type { ServiceConfiguration } from './config/configuration';
+import { CLOCK } from './clock';
+import type { Clock } from './clock';
 import { InvoiceFinalizeJob } from './jobs/invoice-finalize';
 import { RetentionSweepJob } from './jobs/retention-sweep';
+import { OutboxDispatchJob } from './jobs/outbox-dispatch';
+import { OutboxStore } from './jobs/outbox';
+import { WebhookOutboxSender } from './jobs/outbox';
 import { PAYMENT_PROVIDER } from './payments/payment-port';
 import type { PaymentProviderPort } from './payments/payment-port';
 
@@ -84,6 +89,26 @@ export function providers(): Provider[] {
         }),
     },
     {
+      provide: OutboxStore,
+      inject: [DatabaseClient, CLOCK],
+      useFactory: (database: DatabaseClient, clock: Clock) => new OutboxStore(database, clock),
+    },
+    {
+      provide: OutboxDispatchJob,
+      inject: [OutboxStore, SERVICE_CONFIGURATION],
+      useFactory: (store: OutboxStore, validated: ServiceConfiguration) =>
+        new OutboxDispatchJob(
+          store,
+          validated.alertWebhookUrl === undefined || validated.alertWebhookUrl === ''
+            ? undefined
+            : new WebhookOutboxSender(
+                validated.alertWebhookUrl,
+                validated.alertWebhookSecret ?? '',
+                validated.alertTimeoutMs,
+              ),
+        ),
+    },
+    {
       provide: JOB_DEFINITIONS,
       inject: [
         ReadLayer,
@@ -93,6 +118,7 @@ export function providers(): Provider[] {
         PAYMENT_PROVIDER,
         InvoiceFinalizeJob,
         RetentionSweepJob,
+        OutboxDispatchJob,
       ],
       useFactory: (
         reads: ReadLayer,
@@ -102,7 +128,9 @@ export function providers(): Provider[] {
         payments: PaymentProviderPort,
         invoices: InvoiceFinalizeJob,
         retention: RetentionSweepJob,
-      ) => jobDefinitions(reads, ledger, store, reconciliation, payments, invoices, retention),
+        outbox: OutboxDispatchJob,
+      ) =>
+        jobDefinitions(reads, ledger, store, reconciliation, payments, invoices, retention, outbox),
     },
     {
       provide: ReconciliationStore,

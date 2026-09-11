@@ -13,6 +13,7 @@ export const JOB_NAMES = [
   'subscription-reconciliation',
   'invoice-finalize',
   'retention-sweep',
+  'outbox-dispatch',
 ] as const;
 
                     

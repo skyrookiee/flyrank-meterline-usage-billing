@@ -21,6 +21,8 @@ import { InvoiceService } from '../invoicing/invoice-service';
 import { InvoiceStore } from '../invoicing/invoice-store';
 import { InvoiceFinalizeJob } from '../jobs/invoice-finalize';
 import { RetentionSweepJob } from '../jobs/retention-sweep';
+import { OutboxDispatchJob } from '../jobs/outbox-dispatch';
+import { OutboxStore } from '../jobs/outbox';
 
    
                                                     
@@ -78,6 +80,7 @@ async function main(): Promise<number> {
         alertDays: config.retentionAlertDays,
         checkoutSessionDays: config.retentionCheckoutSessionDays,
       }),
+      new OutboxDispatchJob(new OutboxStore(client, SYSTEM_CLOCK), undefined),
     );
     const definition = definitions.find((candidate) => candidate.job.name === name);
     if (definition === undefined) {

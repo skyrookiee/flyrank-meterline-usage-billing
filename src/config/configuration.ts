@@ -106,6 +106,11 @@ export interface ServiceConfiguration {
   readonly companyEmail: string | undefined;
                                      
   readonly companyTaxId: string | undefined;
+                                                                               
+  readonly alertWebhookUrl: string | undefined;
+  readonly alertWebhookSecret: string | undefined;
+                                                         
+  readonly alertTimeoutMs: number;
   readonly metricsEnabled: boolean;
                                                    
   readonly retentionUsageMonths: number;

@@ -11,12 +11,16 @@ import {
 import { currentPeriodOf, ROLLUP_EVERY_MS, UsageRollupJob } from './usage-rollup';
 import type { InvoiceFinalizeJob } from './invoice-finalize';
 import type { RetentionSweepJob } from './retention-sweep';
+import type { OutboxDispatchJob } from './outbox-dispatch';
 
                                                          
 export const INVOICE_EVERY_MS = 60 * 60 * 1000;
 
                                                              
 export const RETENTION_EVERY_MS = 24 * 60 * 60 * 1000;
+
+                                                    
+export const OUTBOX_EVERY_MS = 30 * 1000;
 
    
                                 
@@ -43,6 +47,7 @@ export function jobDefinitions(
   payments: PaymentProviderPort,
   invoices: InvoiceFinalizeJob,
   retention: RetentionSweepJob,
+  outbox: OutboxDispatchJob,
 ): JobDefinition[] {
   return [
     {
@@ -60,6 +65,10 @@ export function jobDefinitions(
     {
       job: retention,
       everyMs: RETENTION_EVERY_MS,
+    },
+    {
+      job: outbox,
+      everyMs: OUTBOX_EVERY_MS,
     },
   ];
 }

@@ -320,6 +320,26 @@ export const RULES: readonly VariableRule[] = [
     secret: false,
   },
   {
+    name: 'ALERT_WEBHOOK_URL',
+    mandatory: false,
+    kind: 'text',
+    secret: false,
+  },
+  {
+    name: 'ALERT_WEBHOOK_SECRET',
+    mandatory: false,
+    kind: 'text',
+    secret: false,
+  },
+  {
+    name: 'ALERT_TIMEOUT_MS',
+    mandatory: false,
+    default: '10000',
+    kind: 'integer',
+    min: 1,
+    secret: false,
+  },
+  {
     name: 'METRICS_ENABLED',
     mandatory: false,
     default: 'false',
