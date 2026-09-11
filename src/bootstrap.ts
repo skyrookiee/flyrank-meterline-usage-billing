@@ -84,6 +84,11 @@ export async function startService(options: ServiceOptions): Promise<RunningServ
     logger: false,
     rawBody: true,
   });
+
+                                                                                  
+  const http = app.getHttpAdapter().getInstance() as { disable?: (name: string) => void };
+  http.disable?.('x-powered-by');
+
   const state = app.get(ServiceState);
   const health = app.get(HealthService);
   const database = app.get(DatabaseClient);

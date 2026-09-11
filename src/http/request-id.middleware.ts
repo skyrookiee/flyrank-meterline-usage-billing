@@ -143,5 +143,4 @@ function writeSecurityHeaders(response: Response): void {
   response.setHeader('X-Frame-Options', 'DENY');
   response.setHeader('Referrer-Policy', 'no-referrer');
   response.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
-  response.removeHeader('X-Powered-By');
 }
