@@ -32,6 +32,10 @@ module.exports = {
       rootDir: '.',
       testMatch: ['<rootDir>/test/integration/**/*.spec.ts'],
       setupFilesAfterEnv: ['<rootDir>/test/setup.ts'],
+                                                                                        
+                                                                                    
+                                                                           
+      maxWorkers: 2,
     },
     {
       displayName: 'e2e',

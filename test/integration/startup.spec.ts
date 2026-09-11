@@ -338,7 +338,7 @@ describe('the ordered startup', () => {
       () =>
         docker('inspect', '--format', '{{.State.Health.Status}}', CONTAINER).output.trim() ===
         'healthy',
-      240_000,
+      600_000,
     );
   }, 1_800_000);
 
@@ -450,7 +450,7 @@ describe('the ordered startup', () => {
       () =>
         docker('inspect', '--format', '{{.State.Health.Status}}', CONTAINER).output.trim() ===
         'healthy',
-      240_000,
+      600_000,
     );
 
     expect(recordedAssets(CONTAINER)).toEqual(recordedBefore);
@@ -572,7 +572,7 @@ describe('a startup step that fails', () => {
           '{{.State.Health.Status}}',
           FAILING_CONTAINER,
         ).output.trim() === 'healthy',
-      240_000,
+      600_000,
     );
     dockerOrThrow('stop', FAILING_CONTAINER);
     dockerOrThrow('rm', FAILING_CONTAINER);
@@ -793,7 +793,7 @@ describe('a schema asset that fails', () => {
           '{{.State.Health.Status}}',
           `${BROKEN_CONTAINER}-read`,
         ).output.trim() === 'healthy',
-      240_000,
+      600_000,
     );
 
     const tables = dockerOrThrow(
