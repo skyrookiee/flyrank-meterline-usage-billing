@@ -11,7 +11,8 @@ import type { ReadLayer } from '../database/read-layer';
                          
    
 
-export type AuditActorType = 'owner' | 'member' | 'service' | 'api_key' | 'provider' | 'system';
+export type AuditActorType =
+  'owner' | 'member' | 'service' | 'api_key' | 'provider' | 'system' | 'platform_admin';
 
                                
 export interface AuditEntry {

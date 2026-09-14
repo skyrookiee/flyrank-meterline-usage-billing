@@ -54,6 +54,7 @@ export interface CommittedUsage {
 
 export interface AdmissionFacts {
   readonly subscription: SubscriptionState;
+  readonly tenantStatus: string;
   readonly plan: PlanTerms;
                                                                                
   readonly limits: DimensionLimits;
@@ -114,6 +115,18 @@ export function reservationFor(request: BillableRequest, outputTokenBudget: numb
                      
    
 export function decideAdmission(facts: AdmissionFacts): AdmissionOutcome {
+                                                                                     
+                                                                      
+  if (facts.tenantStatus === 'suspended') {
+    return {
+      admitted: false,
+      error: new ServiceError(
+        'TENANT_SUSPENDED',
+        'The tenant is suspended, so the request is not served.',
+      ),
+    };
+  }
+
   if (facts.subscription.status !== 'active') {
     return {
       admitted: false,

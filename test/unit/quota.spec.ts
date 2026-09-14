@@ -141,6 +141,25 @@ describe('the admission rule', () => {
 });
 
 describe('the decision table', () => {
+  it('UT-QTA-03 refuses a suspended tenant before anything else is evaluated', () => {
+    const outcome = decideAdmission(
+      facts({
+        tenantStatus: 'suspended',
+        subscription: {
+          planCode: 'free',
+          status: 'past_due',
+          periodStart: PERIOD_START,
+          periodEnd: PERIOD_END,
+        },
+        committed: { apiCall: 1000, aiToken: 0, costNano: 0 },
+      }),
+    );
+
+    const error = refusalOf(outcome);
+    expect(error.code).toBe('TENANT_SUSPENDED');
+    expect(ERROR_CATALOGUE[error.code]).toBe(403);
+  });
+
   it('UT-QTA-03 refuses an inactive subscription before any dimension is evaluated', () => {
     const outcome = decideAdmission(
       facts({
@@ -443,6 +462,7 @@ function facts(overrides: Partial<AdmissionFacts> = {}): AdmissionFacts {
       periodStart: PERIOD_START,
       periodEnd: PERIOD_END,
     },
+    tenantStatus: 'active',
     plan: FREE,
     limits: { apiCall: FREE.apiCallLimit, aiToken: FREE.aiTokenLimit },
     catalogue: CATALOGUE,
@@ -469,6 +489,7 @@ function service(
     readonly costNano?: number;
     readonly outputTokenBudget?: number;
     readonly read?: string[];
+    readonly tenantStatus?: string;
   } = {},
 ): QuotaService {
   const client = new DatabaseClient({
@@ -544,6 +565,7 @@ function service(
     { now: () => NOW },
     options.outputTokenBudget ?? 4000,
     { transaction: <T>(work: (tx: Transaction) => Promise<T>) => work(TRANSACTION) },
+    { status: () => Promise.resolve(options.tenantStatus ?? 'active') },
   );
 }
 

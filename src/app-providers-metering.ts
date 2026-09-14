@@ -15,6 +15,7 @@ import { PlanCatalogue } from './costing/plan-catalogue';
 import { DatabaseClient } from './database/database-client';
 import { ReadLayer } from './database/read-layer';
 import { TenantStateReader } from './identity/tenant-state';
+import { TenantStatusStore } from './identity/tenant-status';
 import { MeteringCommand } from './metering/metering-command';
 import { QuotaAlertStore } from './metering/quota-alert-store';
 import { UsageLedger } from './metering/usage-ledger';
@@ -100,7 +101,15 @@ export function providers(): Provider[] {
     },
     {
       provide: QuotaService,
-      inject: [UsageLedger, ReadLayer, PlanCatalogue, CLOCK, SERVICE_CONFIGURATION, DatabaseClient],
+      inject: [
+        UsageLedger,
+        ReadLayer,
+        PlanCatalogue,
+        CLOCK,
+        SERVICE_CONFIGURATION,
+        DatabaseClient,
+        TenantStatusStore,
+      ],
       useFactory: (
         ledger: UsageLedger,
         reads: ReadLayer,
@@ -108,6 +117,7 @@ export function providers(): Provider[] {
         clock: Clock,
         validated: ServiceConfiguration,
         database: DatabaseClient,
+        tenants: TenantStatusStore,
       ) =>
         new QuotaService(
           ledger,
@@ -116,7 +126,13 @@ export function providers(): Provider[] {
           clock,
           validated.maxOutputTokens ?? DEFAULT_OUTPUT_TOKEN_BUDGET,
           database,
+          tenants,
         ),
+    },
+    {
+      provide: TenantStatusStore,
+      inject: [DatabaseClient],
+      useFactory: (database: DatabaseClient) => new TenantStatusStore(database),
     },
     {
       provide: QuotaAlertStore,

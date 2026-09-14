@@ -3,6 +3,7 @@ import type { PlanCatalogue, PlanTerms } from '../costing/plan-catalogue';
 import type { Transaction } from '../database/database-client';
 import type { ReadLayer } from '../database/read-layer';
 import { ServiceError } from '../errors/service-error';
+import type { TenantStatusReader } from '../identity/tenant-status';
 import type {
   AdmissionOutcome,
   BillableRequest,
@@ -48,6 +49,7 @@ export class QuotaService {
     private readonly clock: Clock,
     private readonly outputTokenBudget: number,
     private readonly database: TransactionRunner,
+    private readonly tenants: TenantStatusReader,
   ) {}
 
      
@@ -73,6 +75,7 @@ export class QuotaService {
 
       return decideAdmission({
         subscription,
+        tenantStatus: await this.tenants.status(tenantId),
         plan,
         limits: await periodLimits(this.reads, tenantId, subscription, plan, catalogue),
         catalogue,
