@@ -97,7 +97,7 @@ export interface InvoiceToWrite {
                                     
     
                                                                                            
-                                                                                      
+                                                                                           
                                                                                   
      
   readonly numberOf: (sequence: number) => string;
@@ -203,7 +203,7 @@ export class InvoiceStore {
      
   async write(invoice: InvoiceToWrite): Promise<InvoiceRow> {
     return this.database.transaction(async (tx) => {
-      const sequence = await this.nextSequence(tx, invoice.tenantId, invoice.periodStart);
+      const sequence = await this.nextSequence(tx, invoice.periodStart);
       const number = invoice.numberOf(sequence);
 
       const answer = await tx.query(
@@ -269,23 +269,21 @@ export class InvoiceStore {
   }
 
      
-                                                          
+                                             
     
                                                                                          
-                                   
+                                                                                      
+                                                                                         
+                                                                     
      
-  private async nextSequence(
-    tx: Transaction,
-    tenantId: string,
-    periodStart: Date,
-  ): Promise<number> {
+  private async nextSequence(tx: Transaction, periodStart: Date): Promise<number> {
     const held = await tx.query(
-      `INSERT INTO invoice_counters (tenant_id, period_start, next_seq)
-       VALUES ($1, $2, 2)
-       ON CONFLICT (tenant_id, period_start)
+      `INSERT INTO invoice_counters (period_start, next_seq)
+       VALUES ($1, 2)
+       ON CONFLICT (period_start)
        DO UPDATE SET next_seq = invoice_counters.next_seq + 1
        RETURNING next_seq`,
-      [tenantId, periodStart],
+      [periodStart],
     );
 
     const row = held.rows[0];

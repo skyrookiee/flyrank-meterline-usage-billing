@@ -2,8 +2,12 @@
                                  
   
                                                                                           
-                                                                                        
-                                                                                    
+                                                                                          
+                                                                                         
+  
+                                                                                         
+                                                                                         
+                                                                                          
    
 
 export interface InvoiceNumberParts {
@@ -12,6 +16,7 @@ export interface InvoiceNumberParts {
                                                            
   readonly month: number;
   readonly tenant: string;
+                                       
   readonly sequence: number;
 }
 
