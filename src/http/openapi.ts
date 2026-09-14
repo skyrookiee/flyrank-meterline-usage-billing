@@ -165,6 +165,27 @@ const PATHS: Readonly<Record<string, PathItem>> = {
     ],
     responses: { '200': 'The event.', '404': 'There is no such event.' },
   },
+  '/v1/usage/events/{eventId}/correct': {
+    method: 'post',
+    summary: 'Corrects one recorded event',
+    description:
+      'The event is never changed: the correction is a second record about it, and the figures of the period are the sum of the two. Only an owner may make one, because it moves money.',
+    tags: ['metering'],
+    security: true,
+    parameters: [
+      { name: 'eventId', in: 'path', required: true, description: 'The identifier of the event.' },
+    ],
+    body: {
+      required: true,
+      description: 'How much was wrong, and why.',
+    },
+    responses: {
+      '201': 'The correction.',
+      '400': 'The correction changes nothing, or it has no reason.',
+      '403': 'The caller is not an owner.',
+      '404': 'There is no such event.',
+    },
+  },
   '/v1/statements': {
     summary: 'The line-by-line bill for a period',
     description:

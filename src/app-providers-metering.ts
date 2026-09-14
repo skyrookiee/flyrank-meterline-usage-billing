@@ -20,6 +20,8 @@ import { QuotaAlertStore } from './metering/quota-alert-store';
 import { UsageLedger } from './metering/usage-ledger';
 import { UsageAdjustments } from './metering/usage-adjustments';
 import { UsageListing } from './metering/usage-listing';
+import { UsageCorrection } from './metering/usage-correction';
+import { AuditStore } from './operations/audit-store';
 import { DEFAULT_OUTPUT_TOKEN_BUDGET } from './quota/admission';
 import { QuotaService } from './quota/quota-service';
 import { UsageReport } from './reporting/usage-report';
@@ -48,6 +50,12 @@ export function providers(): Provider[] {
       provide: PlanCatalogue,
       inject: [ReadLayer],
       useFactory: (reads: ReadLayer) => new PlanCatalogue(reads),
+    },
+    {
+      provide: UsageCorrection,
+      inject: [UsageAdjustments, AuditStore],
+      useFactory: (adjustments: UsageAdjustments, audit: AuditStore) =>
+        new UsageCorrection(adjustments, audit),
     },
     {
       provide: UsageAdjustments,
