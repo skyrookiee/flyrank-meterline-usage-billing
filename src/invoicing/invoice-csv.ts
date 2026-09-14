@@ -113,6 +113,54 @@ export function invoiceCsv(invoice: InvoiceView): string {
       .join(','),
   );
 
+  if (invoice.credit.creditedNano > 0) {
+    rows.push(
+      [
+        '',
+        '',
+        '',
+        'total',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        String(invoice.credit.creditedNano),
+        invoice.credit.creditedUsd,
+        '',
+        '',
+        'Credited by credit notes',
+      ]
+        .map(escapeCell)
+        .join(','),
+    );
+
+    rows.push(
+      [
+        '',
+        '',
+        '',
+        'total',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        String(invoice.credit.dueNano),
+        invoice.credit.dueUsd,
+        '',
+        '',
+        'Amount still due',
+      ]
+        .map(escapeCell)
+        .join(','),
+    );
+  }
+
   return `${rows.join('\r\n')}\r\n`;
 }
 

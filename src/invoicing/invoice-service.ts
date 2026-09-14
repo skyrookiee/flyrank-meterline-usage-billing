@@ -10,6 +10,7 @@ import { pageSizeOf } from '../http/page-size';
 import type { UsageLedger } from '../metering/usage-ledger';
 import type { UsageEvent } from '../metering/usage-ledger-types';
 import type { UsageAdjustments, UsageAdjustment } from '../metering/usage-adjustments';
+import type { CreditNotes } from './credit-notes';
 import { periodLimits } from '../quota/plan-changes';
 import { findSubscription } from '../quota/subscription';
 import type { AuditStore } from '../operations/audit-store';
@@ -39,6 +40,7 @@ export class InvoiceService {
     private readonly tenants: TenantStateReader,
     private readonly configuration: ServiceConfiguration,
     private readonly adjustments: Pick<UsageAdjustments, 'ofPeriod'>,
+    private readonly credits: Pick<CreditNotes, 'totalFor'>,
     private readonly audit?: AuditStore,
   ) {}
 
@@ -128,7 +130,11 @@ export class InvoiceService {
     }
     const lines = await this.store.lines(invoice.id);
     const names = await this.names(tenantId, invoice);
-    const view = invoiceView(invoice, lines, names);
+
+                                                                                      
+                                                                                   
+    const credited = await this.credits.totalFor(tenantId, invoice.id);
+    const view = invoiceView(invoice, lines, names, credited);
 
     return { ...view, pricing: await this.pricingOf(invoice) };
   }

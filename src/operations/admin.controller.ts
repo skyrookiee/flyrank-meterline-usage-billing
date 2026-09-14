@@ -5,7 +5,7 @@ import { currentRequestContext } from '../http/request-context';
 import { principalOf } from '../identity/principal';
 import { PlatformAdminGuard } from '../identity/platform-admin.guard';
 import { AdminActions } from './admin-actions';
-import type { AdminActor, TenantAdminState } from './admin-actions';
+import type { AdminActor, CreditIssued, TenantAdminState } from './admin-actions';
 
    
                                       
@@ -53,6 +53,17 @@ export class AdminController {
     const planCode = planOf(body);
     return this.actions.overridePlan(tenantId, actorOf(request), planCode, reasonOf(body));
   }
+
+                                                                           
+  @Post('tenants/:tenantId/invoices/:number/credit')
+  async credit(
+    @Req() request: Request,
+    @Param('tenantId') tenantId: string,
+    @Param('number') number: string,
+    @Body() body: unknown,
+  ): Promise<CreditIssued> {
+    return this.actions.credit(tenantId, actorOf(request), number, amountOf(body), reasonOf(body));
+  }
 }
 
 function actorOf(request: Request): AdminActor {
@@ -82,6 +93,22 @@ function reasonOf(body: unknown): string {
     });
   }
   return reason.trim();
+}
+
+                                                                    
+function amountOf(body: unknown): number {
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+    throw new ServiceError('VALIDATION_ERROR', 'The request failed validation.', {
+      fields: [{ field: 'amountNano', reason: 'The amount is required.' }],
+    });
+  }
+  const amount = (body as { readonly amountNano?: unknown })['amountNano'];
+  if (typeof amount !== 'number' || !Number.isSafeInteger(amount)) {
+    throw new ServiceError('VALIDATION_ERROR', 'The request failed validation.', {
+      fields: [{ field: 'amountNano', reason: 'The amount must be a whole number of nano-USD.' }],
+    });
+  }
+  return amount;
 }
 
 function planOf(body: unknown): string {

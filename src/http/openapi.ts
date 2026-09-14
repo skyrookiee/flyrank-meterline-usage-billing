@@ -421,6 +421,30 @@ const PATHS: Readonly<Record<string, PathItem>> = {
       '404': 'There is no such tenant.',
     },
   },
+  '/v1/admin/tenants/{tenantId}/invoices/{number}/credit': {
+    method: 'post',
+    summary: 'Gives money back against an invoice',
+    description:
+      'The invoice is not changed: it was issued, and what was issued stays what was issued. The note is a document of its own, and the invoice carries what has been credited and what is still owed.',
+    tags: ['operations'],
+    security: true,
+    parameters: [
+      {
+        name: 'tenantId',
+        in: 'path',
+        required: true,
+        description: 'The identifier of the tenant.',
+      },
+      { name: 'number', in: 'path', required: true, description: 'The number of the invoice.' },
+    ],
+    body: { required: true, description: 'How much is given back, and why.' },
+    responses: {
+      '201': 'The credit note.',
+      '400': 'The amount is missing, or is more than the invoice is worth.',
+      '403': 'The caller is not a platform administrator.',
+      '404': 'There is no such invoice.',
+    },
+  },
   '/v1/reconciliation': {
     summary: 'The discrepancies the reconciliation found',
     description: 'The reconciliation observes; it repairs nothing on its own.',

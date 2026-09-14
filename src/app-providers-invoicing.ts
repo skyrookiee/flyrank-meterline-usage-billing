@@ -13,6 +13,7 @@ import { InvoiceStore } from './invoicing/invoice-store';
 import { AuditStore } from './operations/audit-store';
 import { UsageLedger } from './metering/usage-ledger';
 import { UsageAdjustments } from './metering/usage-adjustments';
+import { CreditNotes } from './invoicing/credit-notes';
 
    
                                              
@@ -29,6 +30,11 @@ export function providers(): Provider[] {
       useFactory: (database: DatabaseClient, reads: ReadLayer) => new InvoiceStore(database, reads),
     },
     {
+      provide: CreditNotes,
+      inject: [DatabaseClient],
+      useFactory: (database: DatabaseClient) => new CreditNotes(database),
+    },
+    {
       provide: InvoiceService,
       inject: [
         InvoiceStore,
@@ -38,6 +44,7 @@ export function providers(): Provider[] {
         TenantStateReader,
         SERVICE_CONFIGURATION,
         UsageAdjustments,
+        CreditNotes,
         AuditStore,
       ],
       useFactory: (
@@ -48,6 +55,7 @@ export function providers(): Provider[] {
         tenants: TenantStateReader,
         configuration: ServiceConfiguration,
         adjustments: UsageAdjustments,
+        credits: CreditNotes,
         audit: AuditStore,
       ) =>
         new InvoiceService(
@@ -58,6 +66,7 @@ export function providers(): Provider[] {
           tenants,
           configuration,
           adjustments,
+          credits,
           audit,
         ),
     },

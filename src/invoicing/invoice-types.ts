@@ -71,6 +71,22 @@ export interface InvoiceTotals {
   readonly currency: string;
 }
 
+   
+                                          
+  
+                                                                                       
+                                                                                    
+                   
+   
+export interface InvoiceCredit {
+                                                                         
+  readonly creditedNano: number;
+  readonly creditedUsd: string;
+                                         
+  readonly dueNano: number;
+  readonly dueUsd: string;
+}
+
 export interface InvoicePricing {
   readonly version: string;
                                                 
@@ -114,6 +130,8 @@ export interface InvoiceView {
   };
   readonly lines: readonly InvoiceLine[];
   readonly totals: InvoiceTotals;
+                                                                       
+  readonly credit: InvoiceCredit;
   readonly pricing: InvoicePricing;
   readonly verification: InvoiceVerification;
   readonly note: string;

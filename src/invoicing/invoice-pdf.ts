@@ -419,6 +419,14 @@ function totals(document: PDFKit.PDFDocument, invoice: InvoiceView): void {
   y += 4;
   row('Total due', `${invoice.totals.totalUsd} ${invoice.totals.currency}`, true);
 
+                                                                                       
+                                                      
+  if (invoice.credit.creditedNano > 0) {
+    y += 4;
+    row('Credited', invoice.credit.creditedUsd);
+    row('Still due', `${invoice.credit.dueUsd} ${invoice.totals.currency}`, true);
+  }
+
   document.y = y + 6;
 }
 

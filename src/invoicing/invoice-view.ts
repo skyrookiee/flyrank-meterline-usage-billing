@@ -47,6 +47,7 @@ export function invoiceView(
   invoice: InvoiceRow,
   lines: readonly InvoiceLineRow[],
   names: InvoiceNames,
+  creditedNano: number,
 ): InvoiceView {
   const period = {
     start: invoice.periodStart.toISOString(),
@@ -113,6 +114,12 @@ export function invoiceView(
     },
     lines: viewLines,
     totals,
+    credit: {
+      creditedNano,
+      creditedUsd: renderUsd(creditedNano),
+      dueNano: Math.max(0, invoice.totalNano - creditedNano),
+      dueUsd: renderUsd(Math.max(0, invoice.totalNano - creditedNano)),
+    },
     pricing,
     verification: {
       lineCount: viewLines.length,

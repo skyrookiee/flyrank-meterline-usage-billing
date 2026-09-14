@@ -20,6 +20,7 @@ import { PlanCatalogue } from '../costing/plan-catalogue';
 import { TenantStateReader } from '../identity/tenant-state';
 import { InvoiceService } from '../invoicing/invoice-service';
 import { InvoiceStore } from '../invoicing/invoice-store';
+import { CreditNotes } from '../invoicing/credit-notes';
 import { InvoiceFinalizeJob } from '../jobs/invoice-finalize';
 import { RetentionSweepJob } from '../jobs/retention-sweep';
 import { OutboxDispatchJob } from '../jobs/outbox-dispatch';
@@ -67,6 +68,7 @@ async function main(): Promise<number> {
       new TenantStateReader(client, reads),
       config,
       new UsageAdjustments(client, reads),
+      new CreditNotes(client),
     );
     const definitions = jobDefinitions(
       reads,

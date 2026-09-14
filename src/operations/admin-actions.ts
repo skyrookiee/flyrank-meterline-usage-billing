@@ -1,6 +1,9 @@
 import type { DatabaseClient } from '../database/database-client';
 import type { PlanCatalogue } from '../costing/plan-catalogue';
+import { renderUsd } from '../costing/cost-engine';
 import { ServiceError } from '../errors/service-error';
+import type { InvoiceStore } from '../invoicing/invoice-store';
+import type { CreditNotes } from '../invoicing/credit-notes';
 import type { AuditStore } from './audit-store';
 
    
@@ -31,10 +34,21 @@ export interface TenantAdminState {
   readonly reason: string;
 }
 
+export interface CreditIssued {
+  readonly number: string;
+  readonly invoiceNumber: string;
+                                              
+  readonly amountNano: number;
+  readonly amountUsd: string;
+  readonly reason: string;
+}
+
 export class AdminActions {
   constructor(
     private readonly database: DatabaseClient,
     private readonly catalogue: PlanCatalogue,
+    private readonly invoices: InvoiceStore,
+    private readonly credits: CreditNotes,
     private readonly audit?: AuditStore,
   ) {}
 
@@ -174,6 +188,73 @@ export class AdminActions {
     });
 
     return { ...before, planCode, reason };
+  }
+
+     
+                                         
+    
+                                                                                          
+                                                                                    
+                                     
+    
+                                                                                         
+                                                           
+     
+  async credit(
+    tenantId: string,
+    actor: AdminActor,
+    invoiceNumber: string,
+    amountNano: number,
+    reason: string,
+  ): Promise<CreditIssued> {
+    if (!Number.isSafeInteger(amountNano) || amountNano <= 0) {
+      throw new ServiceError('VALIDATION_ERROR', 'The request failed validation.', {
+        fields: [{ field: 'amountNano', reason: 'The amount must be a whole number of nano-USD.' }],
+      });
+    }
+
+    const invoice = await this.invoices.findByNumber(tenantId, invoiceNumber);
+    if (invoice === undefined) {
+      throw new ServiceError('NOT_FOUND', 'The invoice was not found.');
+    }
+
+    const alreadyCredited = await this.credits.totalFor(tenantId, invoice.id);
+    if (alreadyCredited + amountNano > invoice.totalNano) {
+      throw new ServiceError('VALIDATION_ERROR', 'The request failed validation.', {
+        fields: [
+          {
+            field: 'amountNano',
+            reason: 'The amount is more than the invoice is worth.',
+          },
+        ],
+      });
+    }
+
+    const note = await this.credits.issue(tenantId, {
+      invoiceId: invoice.id,
+      amountNano,
+      reason,
+      currency: invoice.currency,
+    });
+
+    await this.audit?.record({
+      tenantId,
+      actorType: 'platform_admin',
+      actorId: actor.userId,
+      action: 'invoice.credited',
+      targetType: 'invoice',
+      targetId: invoice.number,
+      after: { creditNote: note.number, amountNano, reason },
+      requestId: actor.requestId ?? null,
+    });
+
+    return {
+      number: note.number,
+      invoiceNumber: invoice.number,
+      amountNano: note.amountNano,
+      amountUsd: renderUsd(note.amountNano),
+      reason: note.reason,
+    };
   }
 
      

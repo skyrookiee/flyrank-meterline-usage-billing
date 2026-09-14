@@ -24,6 +24,8 @@ import { PlatformAdminGuard } from './identity/platform-admin.guard';
 import { AdminActions } from './operations/admin-actions';
 import { AuditStore } from './operations/audit-store';
 import { PlanCatalogue } from './costing/plan-catalogue';
+import { InvoiceStore } from './invoicing/invoice-store';
+import { CreditNotes } from './invoicing/credit-notes';
 import { Metrics } from './observability/metrics';
 
    
@@ -50,9 +52,14 @@ export function providers(): Provider[] {
     },
     {
       provide: AdminActions,
-      inject: [DatabaseClient, PlanCatalogue, AuditStore],
-      useFactory: (database: DatabaseClient, catalogue: PlanCatalogue, audit: AuditStore) =>
-        new AdminActions(database, catalogue, audit),
+      inject: [DatabaseClient, PlanCatalogue, InvoiceStore, CreditNotes, AuditStore],
+      useFactory: (
+        database: DatabaseClient,
+        catalogue: PlanCatalogue,
+        invoices: InvoiceStore,
+        credits: CreditNotes,
+        audit: AuditStore,
+      ) => new AdminActions(database, catalogue, invoices, credits, audit),
     },
     {
       provide: PlatformAdminGuard,

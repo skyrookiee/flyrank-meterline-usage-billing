@@ -93,6 +93,12 @@ export function invoiceHtml(invoice: InvoiceView): string {
       <div><dt>Overage</dt><dd>${escapeHtml(invoice.totals.overageUsd)}</dd></div>
       <div><dt>Tax</dt><dd>${escapeHtml(invoice.totals.taxUsd)}</dd></div>
       <div class="grand"><dt>Total due</dt><dd>${escapeHtml(invoice.totals.totalUsd)} ${escapeHtml(invoice.totals.currency)}</dd></div>
+      ${
+        invoice.credit.creditedNano > 0
+          ? `<div><dt>Credited</dt><dd>${escapeHtml(invoice.credit.creditedUsd)}</dd></div>
+      <div class="grand"><dt>Still due</dt><dd>${escapeHtml(invoice.credit.dueUsd)} ${escapeHtml(invoice.totals.currency)}</dd></div>`
+          : ''
+      }
     </dl>
   </section>
 
