@@ -352,6 +352,75 @@ const PATHS: Readonly<Record<string, PathItem>> = {
     parameters: [{ name: 'name', in: 'path', required: true, description: 'The name of the job.' }],
     responses: { '202': 'The run that was started.', '400': 'There is no such job.' },
   },
+  '/v1/admin/tenants/{tenantId}/suspend': {
+    method: 'post',
+    summary: 'Suspends a tenant',
+    description:
+      'A suspended tenant is not served, whatever its subscription says. The reason is required and is recorded in the audit.',
+    tags: ['operations'],
+    security: true,
+    parameters: [
+      {
+        name: 'tenantId',
+        in: 'path',
+        required: true,
+        description: 'The identifier of the tenant.',
+      },
+    ],
+    body: { required: true, description: 'Why the tenant is suspended.' },
+    responses: {
+      '201': 'The state of the tenant.',
+      '400': 'The reason is missing.',
+      '403': 'The caller is not a platform administrator.',
+      '404': 'There is no such tenant.',
+    },
+  },
+  '/v1/admin/tenants/{tenantId}/resume': {
+    method: 'post',
+    summary: 'Resumes a tenant',
+    description:
+      'The subscription is not touched: a tenant whose subscription is not active is still refused, because that is the provider answer and not the platform one.',
+    tags: ['operations'],
+    security: true,
+    parameters: [
+      {
+        name: 'tenantId',
+        in: 'path',
+        required: true,
+        description: 'The identifier of the tenant.',
+      },
+    ],
+    body: { required: true, description: 'Why the tenant is resumed.' },
+    responses: {
+      '201': 'The state of the tenant.',
+      '400': 'The reason is missing.',
+      '403': 'The caller is not a platform administrator.',
+      '404': 'There is no such tenant.',
+    },
+  },
+  '/v1/admin/tenants/{tenantId}/plan-override': {
+    method: 'post',
+    summary: 'Moves a tenant onto another plan',
+    description:
+      'The change is recorded as a plan change of the current period, so the period allowance is measured against the old plan before the change and the new plan after it.',
+    tags: ['operations'],
+    security: true,
+    parameters: [
+      {
+        name: 'tenantId',
+        in: 'path',
+        required: true,
+        description: 'The identifier of the tenant.',
+      },
+    ],
+    body: { required: true, description: 'The plan to move the tenant onto, and why.' },
+    responses: {
+      '201': 'The state of the tenant.',
+      '400': 'The plan is missing or is not one the service publishes.',
+      '403': 'The caller is not a platform administrator.',
+      '404': 'There is no such tenant.',
+    },
+  },
   '/v1/reconciliation': {
     summary: 'The discrepancies the reconciliation found',
     description: 'The reconciliation observes; it repairs nothing on its own.',

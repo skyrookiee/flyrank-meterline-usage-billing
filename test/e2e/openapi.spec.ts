@@ -132,7 +132,8 @@ describe('the contract of the service', () => {
         .replace('{number}', 'INV-2026-11-TEST-001')
         .replace('{period}', '2026-11-01T00:00:00.000Z')
         .replace('{name}', 'usage-rollup')
-        .replace('{id}', '00000000-0000-4000-8000-000000000000');
+        .replace('{id}', '00000000-0000-4000-8000-000000000000')
+        .replace('{tenantId}', '00000000-0000-4000-8000-000000000000');
 
       const method = item.get !== undefined ? 'get' : item.post !== undefined ? 'post' : 'delete';
       const asked = await request(server)[method](concrete);

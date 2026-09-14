@@ -20,7 +20,10 @@ import { RateLimiter } from './http/rate-limit';
 import { ApiKeyService } from './identity/api-key-service';
 import { ApiKeyStore } from './identity/api-key-store';
 import { AuthenticationGuard } from './identity/authentication.guard';
+import { PlatformAdminGuard } from './identity/platform-admin.guard';
+import { AdminActions } from './operations/admin-actions';
 import { AuditStore } from './operations/audit-store';
+import { PlanCatalogue } from './costing/plan-catalogue';
 import { Metrics } from './observability/metrics';
 
    
@@ -44,6 +47,17 @@ export function providers(): Provider[] {
       provide: AuditStore,
       inject: [DatabaseClient, ReadLayer],
       useFactory: (database: DatabaseClient, reads: ReadLayer) => new AuditStore(database, reads),
+    },
+    {
+      provide: AdminActions,
+      inject: [DatabaseClient, PlanCatalogue, AuditStore],
+      useFactory: (database: DatabaseClient, catalogue: PlanCatalogue, audit: AuditStore) =>
+        new AdminActions(database, catalogue, audit),
+    },
+    {
+      provide: PlatformAdminGuard,
+      inject: [ReadLayer],
+      useFactory: (reads: ReadLayer) => new PlatformAdminGuard(reads),
     },
     {
       provide: RateLimiter,

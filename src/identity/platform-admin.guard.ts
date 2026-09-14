@@ -1,6 +1,6 @@
 import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import type { Request } from 'express';
-import type { ReadLayer } from '../database/read-layer';
+import { ReadLayer } from '../database/read-layer';
 import { ServiceError } from '../errors/service-error';
 import { principalOf } from './principal';
 
