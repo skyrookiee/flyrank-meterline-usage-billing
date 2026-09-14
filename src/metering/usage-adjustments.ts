@@ -23,6 +23,7 @@ const ADJUSTMENT_COLUMNS = [
   { name: 'quantity_delta', kind: 'amount' },
   { name: 'cost_nano_delta', kind: 'amount' },
   { name: 'reason', kind: 'text' },
+  { name: 'created_at', kind: 'timestamp' },
 ] as const satisfies readonly ReadColumn[];
 
 const EVENT_COLUMNS = [
@@ -41,6 +42,7 @@ export interface UsageAdjustment {
                                                       
   readonly costNanoDelta: number;
   readonly reason: string;
+  readonly createdAt: Date;
 }
 
                                       
@@ -100,7 +102,8 @@ export class UsageAdjustments {
          reason, actor_id
        )
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-       RETURNING id, event_id, dimension, period_start, quantity_delta, cost_nano_delta, reason`,
+       RETURNING id, event_id, dimension, period_start, quantity_delta, cost_nano_delta, reason,
+                created_at`,
       [
         tenantId,
         request.eventId,
@@ -156,6 +159,7 @@ function toAdjustment(values: ReadValues<typeof ADJUSTMENT_COLUMNS>): UsageAdjus
     quantityDelta: values.quantity_delta,
     costNanoDelta: values.cost_nano_delta,
     reason: values.reason,
+    createdAt: values.created_at,
   };
 }
 

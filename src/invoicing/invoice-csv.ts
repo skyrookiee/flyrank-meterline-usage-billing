@@ -14,6 +14,7 @@ import type { InvoiceView } from './invoice-types';
 
 export const CSV_COLUMNS = [
   'event_id',
+  'kind',
   'occurred_at',
   'dimension',
   'usage_type',
@@ -43,6 +44,7 @@ export function invoiceCsv(invoice: InvoiceView): string {
     rows.push(
       [
         line.eventId,
+        line.kind,
         line.occurredAt,
         line.dimension,
         line.usageType,
@@ -69,6 +71,7 @@ export function invoiceCsv(invoice: InvoiceView): string {
     [
       '',
       '',
+      '',
       'total',
       '',
       String(invoice.lines.reduce((total, line) => total + line.quantity, 0)),
@@ -89,6 +92,7 @@ export function invoiceCsv(invoice: InvoiceView): string {
 
   rows.push(
     [
+      '',
       '',
       '',
       'total',

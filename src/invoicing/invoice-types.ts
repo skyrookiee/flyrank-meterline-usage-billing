@@ -10,6 +10,7 @@ export type InvoiceState = 'draft' | 'open' | 'paid' | 'void';
 
 export interface InvoiceLine {
   readonly eventId: string;
+  readonly kind: 'event' | 'adjustment';
   readonly occurredAt: string;
   readonly dimension: string;
   readonly usageType: string;

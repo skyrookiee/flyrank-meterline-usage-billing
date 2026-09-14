@@ -49,6 +49,7 @@ export const LINE_COLUMNS = [
   { name: 'breakdown', kind: 'optional_json' },
   { name: 'description', kind: 'text' },
   { name: 'pricing_version', kind: 'text' },
+  { name: 'kind', kind: 'text' },
 ] as const satisfies readonly ReadColumn[];
 
 export interface InvoiceRow {
@@ -87,6 +88,7 @@ export interface InvoiceLineRow {
   readonly breakdown: Record<string, unknown> | null;
   readonly description: string;
   readonly pricingVersion: string;
+  readonly kind: string;
 }
 
 export interface InvoiceToWrite {
@@ -125,6 +127,7 @@ export interface InvoiceLineToWrite {
   readonly breakdown: Record<string, unknown> | null;
   readonly description: string;
   readonly pricingVersion: string;
+  readonly kind: 'event' | 'adjustment';
 }
 
 export class InvoiceStore {
@@ -182,7 +185,7 @@ export class InvoiceStore {
   async lines(invoiceId: string): Promise<readonly InvoiceLineRow[]> {
     const answer = await this.database.query(
       `SELECT event_id, occurred_at, dimension, usage_type, quantity, unit_price_nano,
-              cost_nano, overage_nano, breakdown, description, pricing_version
+              cost_nano, overage_nano, breakdown, description, pricing_version, kind
          FROM invoice_lines
         WHERE invoice_id = $1
         ORDER BY occurred_at, id`,
@@ -239,9 +242,10 @@ export class InvoiceStore {
         await tx.query(
           `INSERT INTO invoice_lines (
              invoice_id, event_id, occurred_at, dimension, usage_type, quantity,
-             unit_price_nano, cost_nano, overage_nano, breakdown, description, pricing_version
+             unit_price_nano, cost_nano, overage_nano, breakdown, description, pricing_version,
+             kind
            )
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
           [
             written.id,
             line.eventId,
@@ -255,6 +259,7 @@ export class InvoiceStore {
             line.breakdown === null ? null : JSON.stringify(line.breakdown),
             line.description,
             line.pricingVersion,
+            line.kind,
           ],
         );
       }
@@ -336,5 +341,6 @@ function toLine(values: ReadValues<typeof LINE_COLUMNS>): InvoiceLineRow {
     breakdown: values.breakdown,
     description: values.description,
     pricingVersion: values.pricing_version,
+    kind: values.kind,
   };
 }

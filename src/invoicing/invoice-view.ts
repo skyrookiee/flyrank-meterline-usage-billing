@@ -56,6 +56,7 @@ export function invoiceView(
 
   const viewLines: InvoiceLine[] = lines.map((line) => ({
     eventId: line.eventId,
+    kind: kindOf(line.kind),
     occurredAt: line.occurredAt.toISOString(),
     dimension: line.dimension,
     usageType: line.usageType,
@@ -149,6 +150,16 @@ export function stateOf(status: string): InvoiceView['status'] {
     return status;
   }
   return 'draft';
+}
+
+   
+                        
+  
+                                                                                          
+                                                        
+   
+function kindOf(kind: string): 'event' | 'adjustment' {
+  return kind === 'adjustment' ? 'adjustment' : 'event';
 }
 
 function party(

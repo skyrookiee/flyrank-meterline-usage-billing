@@ -66,6 +66,7 @@ async function main(): Promise<number> {
       new PlanCatalogue(reads),
       new TenantStateReader(client, reads),
       config,
+      new UsageAdjustments(client, reads),
     );
     const definitions = jobDefinitions(
       reads,

@@ -8,6 +8,8 @@ import { ServiceError } from '../errors/service-error';
 import type { TenantStateReader } from '../identity/tenant-state';
 import { pageSizeOf } from '../http/page-size';
 import type { UsageLedger } from '../metering/usage-ledger';
+import type { UsageEvent } from '../metering/usage-ledger-types';
+import type { UsageAdjustments, UsageAdjustment } from '../metering/usage-adjustments';
 import { periodLimits } from '../quota/plan-changes';
 import { findSubscription } from '../quota/subscription';
 import type { AuditStore } from '../operations/audit-store';
@@ -36,6 +38,7 @@ export class InvoiceService {
     private readonly catalogue: PlanCatalogue,
     private readonly tenants: TenantStateReader,
     private readonly configuration: ServiceConfiguration,
+    private readonly adjustments: Pick<UsageAdjustments, 'ofPeriod'>,
     private readonly audit?: AuditStore,
   ) {}
 
@@ -61,7 +64,11 @@ export class InvoiceService {
     const plan = planOf(catalogue, subscription.planCode);
 
     const events = await this.ledger.eventsOf(tenantId, periodStart);
-    const lines = events.map((event) => lineOf(event));
+    const corrections = await this.adjustments.ofPeriod(tenantId, periodStart);
+    const lines = [
+      ...events.map((event) => lineOf(event)),
+      ...correctionLines(corrections, events),
+    ];
 
     const subtotalNano = lines.reduce((total, line) => total + line.costNano, 0);
     const overageNano = lines.reduce((total, line) => total + line.overageNano, 0);
@@ -264,6 +271,7 @@ function lineOf(event: {
   readonly usageDetail: Record<string, unknown> | null;
 }): {
   eventId: string;
+  kind: 'event' | 'adjustment';
   occurredAt: Date;
   dimension: string;
   usageType: string;
@@ -277,6 +285,7 @@ function lineOf(event: {
 } {
   return {
     eventId: event.id,
+    kind: 'event',
     occurredAt: event.createdAt,
     dimension: event.usageDimension,
     usageType: event.usageType,
@@ -288,6 +297,61 @@ function lineOf(event: {
     description: descriptionOf(event),
     pricingVersion: event.pricingVersion,
   };
+}
+
+   
+                                              
+  
+                                                                                          
+                                                                                   
+                                                                                        
+                                                                              
+   
+function correctionLines(
+  corrections: readonly UsageAdjustment[],
+  events: readonly UsageEvent[],
+): readonly {
+  eventId: string;
+  kind: 'adjustment';
+  occurredAt: Date;
+  dimension: string;
+  usageType: string;
+  quantity: number;
+  unitPriceNano: number;
+  costNano: number;
+  overageNano: number;
+  breakdown: Record<string, unknown> | null;
+  description: string;
+  pricingVersion: string;
+}[] {
+  const byId = new Map(events.map((event) => [event.id, event]));
+
+  return corrections.flatMap((correction) => {
+    const event = byId.get(correction.eventId);
+    if (event === undefined) {
+      return [];
+    }
+
+    return [
+      {
+        eventId: correction.eventId,
+        kind: 'adjustment' as const,
+        occurredAt: correction.createdAt,
+        dimension: correction.dimension,
+        usageType: event.usageType,
+        quantity: correction.quantityDelta,
+        unitPriceNano: unitPriceOf({
+          quantity: correction.quantityDelta,
+          costNano: correction.costNanoDelta,
+        }),
+        costNano: correction.costNanoDelta,
+        overageNano: 0,
+        breakdown: null,
+        description: `Correction · ${correction.reason}`,
+        pricingVersion: event.pricingVersion,
+      },
+    ];
+  });
 }
 
 function unitPriceOf(event: { readonly quantity: number; readonly costNano: number }): number {

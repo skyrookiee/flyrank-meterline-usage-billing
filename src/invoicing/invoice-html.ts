@@ -139,7 +139,8 @@ function card(label: string, value: string, sub: string, amount: string, grand =
 
 function lineRow(line: InvoiceView['lines'][number]): string {
   const short = line.eventId.slice(0, 8);
-  return `<tr>
+  const corrected = line.kind === 'adjustment';
+  return `<tr${corrected ? ' class="corrected"' : ''}>
         <td>${escapeHtml(line.occurredAt.slice(0, 10))}</td>
         <td class="mono">${escapeHtml(short)}</td>
         <td>${escapeHtml(line.description)}</td>
@@ -237,6 +238,8 @@ th, td { padding: 7px 8px; border-bottom: 1px solid var(--rule); text-align: lef
 th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted);
   border-bottom: 1px solid var(--ink); }
 tbody tr:nth-child(even) { background: #f8fafc; }
+tr.corrected td { color: var(--danger); }
+tr.corrected td:nth-child(3) { color: var(--ink); }
 .right { text-align: right; }
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
 .totals { margin-left: auto; width: 320px; }
