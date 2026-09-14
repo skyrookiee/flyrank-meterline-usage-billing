@@ -25,6 +25,7 @@ import { writeLog } from './logging/logger';
 import { PostgresJobLock } from './jobs/postgres-job-lock';
 import { ReadLayer } from './database/read-layer';
 import { UsageLedger } from './metering/usage-ledger';
+import { UsageAdjustments } from './metering/usage-adjustments';
 import { SERVICE_CONFIGURATION } from './config/configuration';
 import type { ServiceConfiguration } from './config/configuration';
 import { CLOCK } from './clock';
@@ -113,6 +114,7 @@ export function providers(): Provider[] {
       inject: [
         ReadLayer,
         UsageLedger,
+        UsageAdjustments,
         RollupStore,
         ReconciliationStore,
         PAYMENT_PROVIDER,
@@ -123,6 +125,7 @@ export function providers(): Provider[] {
       useFactory: (
         reads: ReadLayer,
         ledger: UsageLedger,
+        adjustments: UsageAdjustments,
         store: RollupStore,
         reconciliation: ReconciliationStore,
         payments: PaymentProviderPort,
@@ -130,7 +133,17 @@ export function providers(): Provider[] {
         retention: RetentionSweepJob,
         outbox: OutboxDispatchJob,
       ) =>
-        jobDefinitions(reads, ledger, store, reconciliation, payments, invoices, retention, outbox),
+        jobDefinitions(
+          reads,
+          ledger,
+          adjustments,
+          store,
+          reconciliation,
+          payments,
+          invoices,
+          retention,
+          outbox,
+        ),
     },
     {
       provide: ReconciliationStore,

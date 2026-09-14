@@ -7,6 +7,7 @@ import { readMigrations } from '../../src/database/migrations';
 import { ReadLayer } from '../../src/database/read-layer';
 import { TenantStateReader } from '../../src/identity/tenant-state';
 import { UsageLedger } from '../../src/metering/usage-ledger';
+import { UsageAdjustments } from '../../src/metering/usage-adjustments';
 import { UsageReport } from '../../src/reporting/usage-report';
 import { startTestDatabase } from '../helpers/postgres';
 import type { TestDatabase } from '../helpers/postgres';
@@ -55,6 +56,7 @@ describe('the usage report', () => {
       new UsageLedger(application, reads, SYSTEM_CLOCK),
       new PlanCatalogue(reads),
       new TenantStateReader(application, reads),
+      new UsageAdjustments(application, reads),
     );
   }, 600_000);
 

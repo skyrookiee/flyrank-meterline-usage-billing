@@ -31,6 +31,24 @@ export interface StatementDimension {
   readonly costUsd: string;
 }
 
+   
+                                   
+  
+                                                                                           
+                                                                                           
+                                            
+   
+export interface StatementCorrection {
+  readonly eventId: string;
+  readonly dimension: string;
+                                            
+  readonly quantityDelta: number;
+                                                      
+  readonly costNanoDelta: number;
+  readonly costDeltaUsd: string;
+  readonly reason: string;
+}
+
 export interface StatementBody {
   readonly schemaVersion: string;
   readonly documentType: string;
@@ -43,6 +61,7 @@ export interface StatementBody {
     readonly aiToken: StatementDimension;
   };
   readonly lines: readonly StatementLine[];
+  readonly corrections: readonly StatementCorrection[];
                                                                 
   readonly nextCursor?: string;
                                                             

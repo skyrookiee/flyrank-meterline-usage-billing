@@ -166,6 +166,7 @@ describe('the read layer', () => {
       'jobs/reconciliation-store.ts',
       'jobs/rollup-store.ts',
       'metering/quota-alert-store.ts',
+      'metering/usage-adjustments.ts',
       'metering/usage-ledger-rows.ts',
       'metering/usage-ledger.ts',
       'operations/audit-store.ts',

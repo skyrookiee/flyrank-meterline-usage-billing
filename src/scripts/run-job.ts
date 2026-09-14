@@ -14,6 +14,7 @@ import { PostgresJobLock } from '../jobs/postgres-job-lock';
 import { ReconciliationStore } from '../jobs/reconciliation-store';
 import { RollupStore } from '../jobs/rollup-store';
 import { UsageLedger } from '../metering/usage-ledger';
+import { UsageAdjustments } from '../metering/usage-adjustments';
 import { paymentProvider } from '../payments/provider-factory';
 import { PlanCatalogue } from '../costing/plan-catalogue';
 import { TenantStateReader } from '../identity/tenant-state';
@@ -69,6 +70,7 @@ async function main(): Promise<number> {
     const definitions = jobDefinitions(
       reads,
       new UsageLedger(client, reads, SYSTEM_CLOCK),
+      new UsageAdjustments(client, reads),
       new RollupStore(client),
       new ReconciliationStore(client, reads),
       paymentProvider(config),

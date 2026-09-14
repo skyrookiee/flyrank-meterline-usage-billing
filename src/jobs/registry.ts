@@ -1,5 +1,6 @@
 import type { ReadLayer } from '../database/read-layer';
 import type { UsageLedger } from '../metering/usage-ledger';
+import type { UsageAdjustments } from '../metering/usage-adjustments';
 import type { Job } from './job-runner';
 import type { PaymentProviderPort } from '../payments/payment-port';
 import type { ReconciliationStore } from './reconciliation-store';
@@ -42,6 +43,7 @@ export const JOB_DEFINITIONS = 'JOB_DEFINITIONS';
 export function jobDefinitions(
   reads: ReadLayer,
   ledger: UsageLedger,
+  adjustments: UsageAdjustments,
   store: RollupStore,
   reconciliation: ReconciliationStore,
   payments: PaymentProviderPort,
@@ -51,7 +53,12 @@ export function jobDefinitions(
 ): JobDefinition[] {
   return [
     {
-      job: new UsageRollupJob(store, ledger, (tenantId) => currentPeriodOf(reads, tenantId)),
+      job: new UsageRollupJob(
+        store,
+        ledger,
+        (tenantId) => currentPeriodOf(reads, tenantId),
+        adjustments,
+      ),
       everyMs: ROLLUP_EVERY_MS,
     },
     {

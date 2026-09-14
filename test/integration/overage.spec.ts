@@ -11,6 +11,7 @@ import { ReadLayer } from '../../src/database/read-layer';
 import { AccessTokenService } from '../../src/identity/access-token';
 import { TenantStateReader } from '../../src/identity/tenant-state';
 import { UsageLedger } from '../../src/metering/usage-ledger';
+import { UsageAdjustments } from '../../src/metering/usage-adjustments';
 import { UsageReport } from '../../src/reporting/usage-report';
 import { reserveFreePort } from '../helpers/app-process';
 import { startTestDatabase } from '../helpers/postgres';
@@ -65,6 +66,7 @@ describe('the plan that carries an overage price', () => {
       new UsageLedger(application, reads, { now: () => new Date() }),
       catalogue,
       new TenantStateReader(application, reads),
+      new UsageAdjustments(application, reads),
     );
 
     await application.query(

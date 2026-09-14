@@ -6,6 +6,7 @@ import { readMigrations } from '../../src/database/migrations';
 import { ReadLayer } from '../../src/database/read-layer';
 import { TenantStateReader } from '../../src/identity/tenant-state';
 import { UsageLedger } from '../../src/metering/usage-ledger';
+import { UsageAdjustments } from '../../src/metering/usage-adjustments';
 import { StatementLines } from '../../src/reporting/statement-lines';
 import { Statement } from '../../src/reporting/statement';
 import { UsageReport } from '../../src/reporting/usage-report';
@@ -59,12 +60,14 @@ describe('the monthly statement', () => {
       new UsageLedger(application, reads, { now: () => new Date() }),
       new StatementLines(reads),
       new TenantStateReader(application, reads),
+      new UsageAdjustments(application, reads),
     );
     report = new UsageReport(
       reads,
       new UsageLedger(application, reads, { now: () => new Date() }),
       catalogue,
       new TenantStateReader(application, reads),
+      new UsageAdjustments(application, reads),
     );
   }, 600_000);
 

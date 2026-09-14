@@ -32,6 +32,7 @@ export const TENANT_SCOPED_TABLES = [
   'subscriptions',
   'plan_changes',
   'usage_events',
+  'usage_adjustments',
   'usage_rollups',
   'reconciliation_issues',
   'alerts',

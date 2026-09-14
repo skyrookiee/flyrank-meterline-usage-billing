@@ -4,6 +4,8 @@ import { planOf } from '../costing/plan-catalogue';
 import type { ReadLayer } from '../database/read-layer';
 import type { TenantStateReader } from '../identity/tenant-state';
 import type { UsageLedger } from '../metering/usage-ledger';
+import { adjustmentRows } from '../metering/usage-adjustments';
+import type { UsageAdjustments } from '../metering/usage-adjustments';
 import { periodLimits } from '../quota/plan-changes';
 import { findSubscription } from '../quota/subscription';
 import {
@@ -39,6 +41,7 @@ export class UsageReport {
     private readonly ledger: UsageLedger,
     private readonly catalogue: PlanCatalogue,
     private readonly tenants: TenantStateReader,
+    private readonly adjustments: Pick<UsageAdjustments, 'ofPeriod'>,
   ) {}
 
      
@@ -70,7 +73,10 @@ export class UsageReport {
     }
 
     const period = resolution.period;
-    const totals = summarise(await this.ledger.periodUsage(tenantId, period.start));
+    const totals = summarise([
+      ...(await this.ledger.periodUsage(tenantId, period.start)),
+      ...adjustmentRows(await this.adjustments.ofPeriod(tenantId, period.start)),
+    ]);
     const catalogue = await this.catalogue.all();
     const plan = planOf(catalogue, subscription.planCode);
     const limits = await periodLimits(this.reads, tenantId, subscription, plan, catalogue);

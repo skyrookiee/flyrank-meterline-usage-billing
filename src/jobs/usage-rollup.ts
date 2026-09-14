@@ -1,5 +1,7 @@
 import type { ReadLayer } from '../database/read-layer';
 import type { DimensionUsage, UsageLedger } from '../metering/usage-ledger';
+import { adjustmentRows } from '../metering/usage-adjustments';
+import type { UsageAdjustments } from '../metering/usage-adjustments';
 import type { PeriodBounds } from '../reporting/usage-report';
 import { summarise } from '../reporting/usage-report';
 import type { UsageAggregate } from '../reporting/usage-report';
@@ -107,6 +109,7 @@ export class UsageRollupJob implements Job {
     private readonly store: Pick<RollupStore, 'coverage' | 'write'>,
     private readonly ledger: Pick<UsageLedger, 'periodUsage'>,
     private readonly currentPeriod: (tenantId: string) => Promise<PeriodBounds | undefined>,
+    private readonly adjustments?: Pick<UsageAdjustments, 'ofPeriod'>,
   ) {}
 
      
@@ -120,7 +123,11 @@ export class UsageRollupJob implements Job {
     for (const { tenantId, periods } of await this.store.coverage()) {
       for (const period of await this.periodsOf(tenantId, periods)) {
         const rows = await this.ledger.periodUsage(tenantId, period.start);
-        for (const row of materialisationOf(rows)) {
+        const corrections =
+          this.adjustments === undefined
+            ? []
+            : adjustmentRows(await this.adjustments.ofPeriod(tenantId, period.start));
+        for (const row of materialisationOf([...rows, ...corrections])) {
           await this.store.write(tenantId, period, row);
         }
       }

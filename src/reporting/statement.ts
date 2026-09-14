@@ -5,6 +5,8 @@ import type { ReadLayer } from '../database/read-layer';
 import { ServiceError } from '../errors/service-error';
 import type { TenantStateReader } from '../identity/tenant-state';
 import type { UsageLedger } from '../metering/usage-ledger';
+import { adjustmentRows } from '../metering/usage-adjustments';
+import type { UsageAdjustments } from '../metering/usage-adjustments';
 import { periodLimits } from '../quota/plan-changes';
 import { findSubscription } from '../quota/subscription';
 import { REPORT_CURRENCY, REPORT_SCHEMA_VERSION, percentUsed, periodCode } from './report-envelope';
@@ -34,6 +36,7 @@ export class Statement {
     private readonly ledger: UsageLedger,
     private readonly lines: StatementLines,
     private readonly tenants: TenantStateReader,
+    private readonly adjustments: Pick<UsageAdjustments, 'ofPeriod'>,
   ) {}
 
      
@@ -74,8 +77,14 @@ export class Statement {
     });
 
                                                                                           
-                                                      
-    const totals = summarise(await this.ledger.periodUsage(tenantId, period.start));
+                                                                                       
+                                                                                      
+                  
+    const corrections = await this.adjustments.ofPeriod(tenantId, period.start);
+    const totals = summarise([
+      ...(await this.ledger.periodUsage(tenantId, period.start)),
+      ...adjustmentRows(corrections),
+    ]);
     const tenant = await this.tenants.read(tenantId);
 
     return {
@@ -93,6 +102,14 @@ export class Statement {
         aiToken: dimensionTotals(totals.aiToken.used, limits.aiToken, totals.aiToken.costNano),
       },
       lines: page.lines,
+      corrections: corrections.map((correction) => ({
+        eventId: correction.eventId,
+        dimension: correction.dimension,
+        quantityDelta: correction.quantityDelta,
+        costNanoDelta: correction.costNanoDelta,
+        costDeltaUsd: renderTotal(correction.costNanoDelta),
+        reason: correction.reason,
+      })),
       ...(page.nextCursor === undefined ? {} : { nextCursor: page.nextCursor }),
       hasMore: page.hasMore,
       totalCostNano: totals.totalCostNano,
