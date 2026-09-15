@@ -57,14 +57,15 @@ export function providers(): Provider[] {
     },
     {
       provide: AdminActions,
-      inject: [DatabaseClient, PlanCatalogue, InvoiceStore, CreditNotes, AuditStore],
+      inject: [DatabaseClient, ReadLayer, PlanCatalogue, InvoiceStore, CreditNotes, AuditStore],
       useFactory: (
         database: DatabaseClient,
+        reads: ReadLayer,
         catalogue: PlanCatalogue,
         invoices: InvoiceStore,
         credits: CreditNotes,
         audit: AuditStore,
-      ) => new AdminActions(database, catalogue, invoices, credits, audit),
+      ) => new AdminActions(database, reads, catalogue, invoices, credits, audit),
     },
     {
       provide: PlatformAdminGuard,

@@ -38,6 +38,7 @@ export const USERS_COLUMNS = [
   { name: 'role', type: 'text', nullable: 'NO', default: 'owner' },
   { name: 'created_at', type: 'timestamptz', nullable: 'NO', default: 'now' },
   { name: 'updated_at', type: 'timestamptz', nullable: 'NO', default: 'now' },
+  { name: 'is_platform_admin', type: 'bool', nullable: 'NO', default: 'false' },
 ];
 
 export interface Refusal {

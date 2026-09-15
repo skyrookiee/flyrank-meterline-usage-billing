@@ -37,6 +37,7 @@ export const TENANT_SCOPED_TABLES = [
   'reconciliation_issues',
   'alerts',
   'invoices',
+  'credit_notes',
   'checkout_sessions',
   'api_keys',
   'audit_events',

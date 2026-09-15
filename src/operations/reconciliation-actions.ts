@@ -213,9 +213,9 @@ export class ReconciliationActions {
                 current_period_end = $5,
                 cancel_at_period_end = $6,
                 updated_at = now()
-          WHERE tenant_id = $1`,
+          WHERE id = $1`,
         [
-          tenantId,
+          subscription.id,
           next.planCode,
           next.status,
           next.periodStart,

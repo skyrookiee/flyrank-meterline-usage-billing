@@ -31,8 +31,8 @@ export function providers(): Provider[] {
     },
     {
       provide: CreditNotes,
-      inject: [DatabaseClient],
-      useFactory: (database: DatabaseClient) => new CreditNotes(database),
+      inject: [DatabaseClient, ReadLayer],
+      useFactory: (database: DatabaseClient, reads: ReadLayer) => new CreditNotes(database, reads),
     },
     {
       provide: InvoiceService,

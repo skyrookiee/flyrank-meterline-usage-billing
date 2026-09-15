@@ -1,4 +1,6 @@
 import type { DatabaseClient } from '../database/database-client';
+import type { ReadLayer } from '../database/read-layer';
+import type { ReadColumn } from '../database/row-mapper';
 import type { PlanCatalogue } from '../costing/plan-catalogue';
 import { renderUsd } from '../costing/cost-engine';
 import { ServiceError } from '../errors/service-error';
@@ -46,6 +48,7 @@ export interface CreditIssued {
 export class AdminActions {
   constructor(
     private readonly database: DatabaseClient,
+    private readonly reads: ReadLayer,
     private readonly catalogue: PlanCatalogue,
     private readonly invoices: InvoiceStore,
     private readonly credits: CreditNotes,
@@ -143,22 +146,24 @@ export class AdminActions {
       });
     }
 
+    const subscription = await this.subscriptionOf(tenantId);
+
     await this.database.transaction(async (tx) => {
-      const subscription = await tx.query(
+      const held = await tx.query(
         `SELECT plan_code, current_period_start, current_period_end
-           FROM subscriptions WHERE tenant_id = $1
+           FROM subscriptions WHERE id = $1
            FOR UPDATE`,
-        [tenantId],
+        [subscription.id],
       );
-      const row = subscription.rows[0];
+      const row = held.rows[0];
       if (row === undefined) {
         throw new ServiceError('NOT_FOUND', 'The subscription was not found.');
       }
 
-      await tx.query(
-        'UPDATE subscriptions SET plan_code = $2, updated_at = now() WHERE tenant_id = $1',
-        [tenantId, planCode],
-      );
+      await tx.query('UPDATE subscriptions SET plan_code = $2, updated_at = now() WHERE id = $1', [
+        subscription.id,
+        planCode,
+      ]);
 
       await tx.query(
         `INSERT INTO plan_changes (
@@ -255,6 +260,27 @@ export class AdminActions {
       amountUsd: renderUsd(note.amountNano),
       reason: note.reason,
     };
+  }
+
+     
+                                   
+    
+                                                                                       
+                                                       
+     
+  private async subscriptionOf(tenantId: string): Promise<{ readonly id: string }> {
+    const rows = await this.reads.list(
+      tenantId,
+      'subscriptions',
+      [{ name: 'id', kind: 'uuid' }] as const satisfies readonly ReadColumn[],
+      (values) => ({ id: values.id }),
+    );
+
+    const subscription = rows[0];
+    if (subscription === undefined) {
+      throw new ServiceError('NOT_FOUND', 'The subscription was not found.');
+    }
+    return subscription;
   }
 
      

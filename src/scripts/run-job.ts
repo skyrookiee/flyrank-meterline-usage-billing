@@ -68,7 +68,7 @@ async function main(): Promise<number> {
       new TenantStateReader(client, reads),
       config,
       new UsageAdjustments(client, reads),
-      new CreditNotes(client),
+      new CreditNotes(client, reads),
     );
     const definitions = jobDefinitions(
       reads,

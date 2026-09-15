@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import type { DatabaseClient } from '../database/database-client';
+import type { ReadLayer } from '../database/read-layer';
 import type { ReadColumn, ReadValues } from '../database/row-mapper';
 import { mapRow } from '../database/row-mapper';
 
@@ -46,7 +47,10 @@ export interface CreditRequest {
 }
 
 export class CreditNotes {
-  constructor(private readonly database: DatabaseClient) {}
+  constructor(
+    private readonly database: DatabaseClient,
+    private readonly reads: ReadLayer,
+  ) {}
 
      
                                       
@@ -81,18 +85,26 @@ export class CreditNotes {
      
                                                        
     
-                                                                                       
+                                                                                         
+                                                                                            
+                         
      
   async ofInvoice(tenantId: string, invoiceId: string): Promise<readonly CreditNote[]> {
-    const answer = await this.database.query(
-      `SELECT id, invoice_id, number, amount_nano, currency, reason, status, issued_at
-         FROM credit_notes
-        WHERE tenant_id = $1 AND invoice_id = $2 AND status <> 'void'
-        ORDER BY issued_at, id`,
-      [tenantId, invoiceId],
+    const notes = await this.reads.listPage(
+      tenantId,
+      'credit_notes',
+      CREDIT_COLUMNS,
+      {
+        orderColumn: 'issued_at',
+        tieColumn: 'id',
+        ascending: true,
+        limit: 1000,
+        conditions: [{ column: 'invoice_id', value: invoiceId }],
+      },
+      toNote,
     );
 
-    return answer.rows.map((row) => mapRow(row, CREDIT_COLUMNS, toNote));
+    return notes.filter((note) => note.status !== 'void');
   }
 
                                                                        

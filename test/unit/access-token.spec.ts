@@ -199,8 +199,10 @@ describe('the verified token', () => {
 
 describe('where a token may be issued', () => {
   it('is issued from the registration and the login only', () => {
+                                                                                      
+                                                                
     const issuers = sourceFiles(SOURCE_ROOT).filter((file) =>
-      /\.issue\(/.test(readFileSync(file, 'utf8')),
+      /\.tokens\.issue\(/.test(readFileSync(file, 'utf8')),
     );
 
     expect(issuers.map((file) => relative(SOURCE_ROOT, file).split(sep).join('/')).sort()).toEqual([

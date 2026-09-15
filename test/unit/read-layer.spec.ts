@@ -152,15 +152,17 @@ describe('the read layer', () => {
     );
 
                                                                                                
-                                                                                             
+                                                                                          
                                                                                                   
-                                                                                              
-                                                                                       
+                                                                                               
+                                                                                                 
+                                                          
     expect(binding.map(nameOf).sort()).toEqual([
       'database/read-layer.ts',
       'identity/api-key-store.ts',
       'identity/login.ts',
       'identity/registration.ts',
+      'invoicing/credit-notes.ts',
       'invoicing/invoice-store.ts',
       'jobs/outbox.ts',
       'jobs/reconciliation-store.ts',
@@ -169,8 +171,10 @@ describe('the read layer', () => {
       'metering/usage-adjustments.ts',
       'metering/usage-ledger-rows.ts',
       'metering/usage-ledger.ts',
+      'operations/admin-actions.ts',
       'operations/audit-store.ts',
       'operations/operator-listing.ts',
+      'operations/reconciliation-actions.ts',
       'payments/checkout-store.ts',
       'payments/provider-event-row.ts',
       'payments/provider-event-subscription.ts',

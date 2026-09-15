@@ -8,6 +8,7 @@ import { PlanCatalogue } from '../../src/costing/plan-catalogue';
 import { TenantStateReader } from '../../src/identity/tenant-state';
 import { UsageLedger } from '../../src/metering/usage-ledger';
 import { UsageAdjustments } from '../../src/metering/usage-adjustments';
+import { CreditNotes } from '../../src/invoicing/credit-notes';
 import { SYSTEM_CLOCK } from '../../src/clock';
 import { startTestDatabase } from '../helpers/postgres';
 import type { TestDatabase } from '../helpers/postgres';
@@ -55,6 +56,7 @@ describe('the corrections on an invoice', () => {
         companyAddress: [],
       } as never,
       new UsageAdjustments(application, reads),
+      new CreditNotes(application, reads),
     );
 
     const tenant = await application.query(
