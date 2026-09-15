@@ -26,6 +26,11 @@ import { AuditStore } from './operations/audit-store';
 import { PlanCatalogue } from './costing/plan-catalogue';
 import { InvoiceStore } from './invoicing/invoice-store';
 import { CreditNotes } from './invoicing/credit-notes';
+import { ReconciliationActions } from './operations/reconciliation-actions';
+import { CLOCK } from './clock';
+import type { Clock } from './clock';
+import { PAYMENT_PROVIDER } from './payments/payment-port';
+import type { PaymentProviderPort } from './payments/payment-port';
 import { Metrics } from './observability/metrics';
 
    
@@ -65,6 +70,18 @@ export function providers(): Provider[] {
       provide: PlatformAdminGuard,
       inject: [ReadLayer],
       useFactory: (reads: ReadLayer) => new PlatformAdminGuard(reads),
+    },
+    {
+      provide: ReconciliationActions,
+      inject: [DatabaseClient, ReadLayer, PAYMENT_PROVIDER, PlanCatalogue, CLOCK, AuditStore],
+      useFactory: (
+        database: DatabaseClient,
+        reads: ReadLayer,
+        provider: PaymentProviderPort,
+        catalogue: PlanCatalogue,
+        clock: Clock,
+        audit: AuditStore,
+      ) => new ReconciliationActions(database, reads, provider, catalogue, clock, audit),
     },
     {
       provide: RateLimiter,

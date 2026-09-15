@@ -19,6 +19,7 @@ import { RequestIdMiddleware } from './http/request-id.middleware';
 import { OperatorController } from './operations/operator.controller';
 import { AuditController } from './operations/audit.controller';
 import { AdminController } from './operations/admin.controller';
+import { ReconciliationController } from './operations/reconciliation.controller';
 import { LoginController } from './identity/login.controller';
 import { MeController } from './identity/me.controller';
 import { ApiKeyController } from './identity/api-key.controller';
@@ -72,6 +73,7 @@ export class AppModule implements NestModule {
         OperatorController,
         AuditController,
         AdminController,
+        ReconciliationController,
         ...(config.metricsEnabled ? [MetricsController] : []),
       ],
       providers: [

@@ -452,6 +452,40 @@ const PATHS: Readonly<Record<string, PathItem>> = {
     security: true,
     responses: { '200': 'The issues.' },
   },
+  '/v1/reconciliation/{id}/acknowledge': {
+    method: 'post',
+    summary: 'Closes a discrepancy',
+    description:
+      'The reconciliation observes and names the differences it finds; this is how a person acts on one. The issue belongs to the calling tenant.',
+    tags: ['operations'],
+    security: true,
+    parameters: [
+      { name: 'id', in: 'path', required: true, description: 'The identifier of the issue.' },
+    ],
+    body: { required: true, description: 'Why the issue is closed.' },
+    responses: {
+      '200': 'The state of the issue.',
+      '400': 'The reason is missing.',
+      '404': 'There is no such issue.',
+    },
+  },
+  '/v1/reconciliation/{id}/adopt-provider': {
+    method: 'post',
+    summary: 'Adopts the provider view of the subscription',
+    description:
+      'An explicit repair: the provider is asked what it holds and the mirror is made to agree with it. It deliberately bypasses the rule that only a verified event may change the mirror, because a person looked at the two and decided. The caller must name the repair by a key, and an issue that is already closed is not repaired twice.',
+    tags: ['operations'],
+    security: true,
+    parameters: [
+      { name: 'id', in: 'path', required: true, description: 'The identifier of the issue.' },
+    ],
+    body: { required: true, description: 'Why the provider view is adopted.' },
+    responses: {
+      '200': 'The state of the issue.',
+      '400': 'The reason is missing, or the idempotency key is.',
+      '404': 'There is no such issue, or the provider does not know the subscription.',
+    },
+  },
   '/v1/alerts': {
     summary: 'The alerts that were raised',
     description:
