@@ -1,5 +1,15 @@
 import PDFDocument from 'pdfkit';
-import { CONTENT, FOOTER_Y, MARGIN, TOP_MARGIN } from '../documents/geometry';
+import {
+  BLOCK_AFTER_TABLE,
+  BOTTOM_MARGIN,
+  CONTENT,
+  FOOTER_Y,
+  MARGIN,
+  PAGE_HEIGHT,
+  TABLE_BOTTOM,
+  TABLE_ROW_HEIGHT,
+  TOP_MARGIN,
+} from '../documents/geometry';
 import type { InvoiceView } from './invoice-types';
 
    
@@ -12,9 +22,6 @@ import type { InvoiceView } from './invoice-types';
                                                                                      
                                                                                            
    
-
-                                                         
-const LINES_PER_PAGE = 30;
 
 const COLOURS = {
   ink: '#111827',
@@ -86,17 +93,25 @@ function draw(document: PDFKit.PDFDocument, invoice: InvoiceView): void {
 
                                                                                        
   tableHeader(document);
-  let carried = 0;
 
   for (const line of invoice.lines) {
-    if (drawn >= LINES_PER_PAGE) {
+                                                                                        
+                                                                                       
+                                                        
+    if (document.y + TABLE_ROW_HEIGHT > TABLE_BOTTOM) {
       document.addPage();
       newPage();
       tableHeader(document);
-      carried = carried;
     }
     tableRow(document, line, drawn % 2 === 1);
     drawn += 1;
+  }
+
+                                                                                     
+                                                                   
+  if (document.y + BLOCK_AFTER_TABLE > PAGE_HEIGHT - BOTTOM_MARGIN) {
+    document.addPage();
+    newPage();
   }
 
   totals(document, invoice);
