@@ -1,5 +1,5 @@
 import PDFDocument from 'pdfkit';
-import { BOTTOM_MARGIN, CONTENT, MARGIN, PAGE_HEIGHT, TOP_MARGIN } from '../documents/geometry';
+import { CONTENT, FOOTER_Y, MARGIN, TOP_MARGIN } from '../documents/geometry';
 import type { InvoiceView } from './invoice-types';
 
    
@@ -476,7 +476,7 @@ function footer(
   page: number,
   pages: number,
 ): void {
-  const y = PAGE_HEIGHT - BOTTOM_MARGIN + 12;
+  const y = FOOTER_Y;
 
   document
     .font('Helvetica')
