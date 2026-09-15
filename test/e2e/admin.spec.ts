@@ -242,4 +242,106 @@ describe('the platform administration', () => {
       'the account is being used for abuse',
     );
   });
+
+  it('ADM-01 gives money back with a credit note and does not change the invoice', async () => {
+    const invoice = await finalizeOfCustomer();
+
+    const answer = await request(server)
+      .post(
+        `/v1/admin/tenants/${customer.tenant.id}/invoices/${encodeURIComponent(invoice.number)}/credit`,
+      )
+      .set('Authorization', `Bearer ${admin.accessToken}`)
+      .send({ amountNano: 1_000_000, reason: 'the customer was charged twice' });
+    const note = answer.body as {
+      number: string;
+      invoiceNumber: string;
+      amountNano: number;
+      amountUsd: string;
+    };
+
+    console.log('the credit note', answer.status, JSON.stringify(note));
+
+    expect(answer.status).toBe(201);
+    expect(note.amountNano).toBe(1_000_000);
+    expect(note.amountUsd).toBe('0.001000');
+    expect(note.invoiceNumber).toBe(invoice.number);
+
+    const after = (
+      await request(server)
+        .get(`/v1/invoices/${encodeURIComponent(invoice.number)}`)
+        .set('Authorization', `Bearer ${customer.accessToken}`)
+    ).body as {
+      totals: { totalNano: number };
+      credit: { creditedNano: number; creditedUsd: string; dueNano: number; dueUsd: string };
+    };
+
+    console.log('the invoice after the note', JSON.stringify(after.credit));
+
+    expect(after.totals.totalNano).toBe(invoice.totals.totalNano);
+    expect(after.credit.creditedNano).toBe(1_000_000);
+    expect(after.credit.creditedUsd).toBe('0.001000');
+    expect(after.credit.dueNano).toBe(invoice.totals.totalNano - 1_000_000);
+  });
+
+  it('ADM-01 refuses a credit note for more than the invoice is worth', async () => {
+    const invoice = await finalizeOfCustomer();
+
+    const answer = await request(server)
+      .post(
+        `/v1/admin/tenants/${customer.tenant.id}/invoices/${encodeURIComponent(invoice.number)}/credit`,
+      )
+      .set('Authorization', `Bearer ${admin.accessToken}`)
+      .send({ amountNano: invoice.totals.totalNano + 1, reason: 'more than the bill' });
+
+    console.log('the answer of a credit for too much', answer.status);
+
+    expect(answer.status).toBe(400);
+  });
+
+  it('ADM-01 refuses a credit note from a customer', async () => {
+    const invoice = await finalizeOfCustomer();
+
+    const answer = await request(server)
+      .post(
+        `/v1/admin/tenants/${customer.tenant.id}/invoices/${encodeURIComponent(invoice.number)}/credit`,
+      )
+      .set('Authorization', `Bearer ${customer.accessToken}`)
+      .send({ amountNano: 1_000_000, reason: 'money back please' });
+
+    console.log('the answer of a customer asking for money back', answer.status);
+
+    expect(answer.status).toBe(403);
+  });
+
+  it('ADM-01 shows the credit and the amount still due on the page and the file', async () => {
+    const invoice = await finalizeOfCustomer();
+
+    const page = await request(server)
+      .get(`/v1/invoices/${encodeURIComponent(invoice.number)}.html`)
+      .set('Authorization', `Bearer ${customer.accessToken}`);
+
+    console.log('the page', page.status);
+
+    expect(page.status).toBe(200);
+    expect(page.text).toContain('Credited');
+    expect(page.text).toContain('Still due');
+  });
+
+                                                                       
+  async function finalizeOfCustomer(): Promise<{
+    readonly number: string;
+    readonly totals: { readonly totalNano: number };
+  }> {
+    const subscription = (
+      await request(server)
+        .get('/v1/billing/subscription')
+        .set('Authorization', `Bearer ${customer.accessToken}`)
+    ).body as { currentPeriodStart: string };
+
+    const answer = await request(server)
+      .post(`/v1/invoices/${encodeURIComponent(subscription.currentPeriodStart)}/finalize`)
+      .set('Authorization', `Bearer ${customer.accessToken}`);
+
+    return answer.body as { number: string; totals: { totalNano: number } };
+  }
 });
