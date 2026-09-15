@@ -6,6 +6,9 @@ import type { TenantStateReader } from '../identity/tenant-state';
 import type { UsageLedger } from '../metering/usage-ledger';
 import { adjustmentRows } from '../metering/usage-adjustments';
 import type { UsageAdjustments } from '../metering/usage-adjustments';
+import { daysOfPeriod } from './usage-days';
+import { usageReportView } from './usage-report-view';
+import type { UsageReportView } from './usage-report-view';
 import { periodLimits } from '../quota/plan-changes';
 import { findSubscription } from '../quota/subscription';
 import {
@@ -43,6 +46,23 @@ export class UsageReport {
     private readonly tenants: TenantStateReader,
     private readonly adjustments: Pick<UsageAdjustments, 'ofPeriod'>,
   ) {}
+
+     
+                                                        
+    
+                                                                                      
+                                                                                          
+     
+  async view(
+    tenantId: string,
+    query: ReportQuery,
+    now: Date = new Date(),
+  ): Promise<UsageReportView> {
+    const body = await this.report(tenantId, query, now);
+    const periodStart = new Date(body.period.start);
+
+    return usageReportView(body, await daysOfPeriod(this.reads, tenantId, periodStart));
+  }
 
      
                                         
