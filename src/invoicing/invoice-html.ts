@@ -1,3 +1,4 @@
+import { escapeHtml } from '../documents/escape';
 import { STYLESHEET } from '../documents/theme';
 import type { InvoiceView } from './invoice-types';
 
@@ -167,18 +168,4 @@ function addressOf(address: readonly string[]): string {
                                                                                     
 function nanoText(nano: number): string {
   return `${nano} nano-USD`;
-}
-
-   
-                                
-  
-                                                                                           
-   
-export function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
 }

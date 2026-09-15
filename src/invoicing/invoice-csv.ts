@@ -1,3 +1,4 @@
+import { escapeCell } from '../documents/escape';
 import type { InvoiceView } from './invoice-types';
 
    
@@ -162,18 +163,6 @@ export function invoiceCsv(invoice: InvoiceView): string {
   }
 
   return `${rows.join('\r\n')}\r\n`;
-}
-
-   
-                     
-  
-                                                                                        
-                                                                                          
-                                             
-   
-export function escapeCell(value: string): string {
-  const guarded = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
-  return /[",\r\n]/.test(guarded) ? `"${guarded.replace(/"/g, '""')}"` : guarded;
 }
 
    
