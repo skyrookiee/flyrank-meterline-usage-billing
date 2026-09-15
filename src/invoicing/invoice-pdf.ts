@@ -1,4 +1,5 @@
 import PDFDocument from 'pdfkit';
+import { BOTTOM_MARGIN, CONTENT, MARGIN, PAGE_HEIGHT, TOP_MARGIN } from '../documents/geometry';
 import type { InvoiceView } from './invoice-types';
 
    
@@ -12,18 +13,7 @@ import type { InvoiceView } from './invoice-types';
                                                                                            
    
 
-                                          
-const PAGE_WIDTH = 595.28;
-                                           
-const PAGE_HEIGHT = 841.89;
-                                                       
-const MARGIN = 48;
-                                        
-const TOP_MARGIN = 56;
-                                           
-const BOTTOM_MARGIN = 48;
-                                           
-const CONTENT = PAGE_WIDTH - MARGIN * 2;
+                                                         
 const LINES_PER_PAGE = 30;
 
 const COLOURS = {
