@@ -40,7 +40,7 @@ export async function statementPdf(view: StatementView): Promise<Buffer> {
     author: view.tenant.name,
     subject: `Usage for ${view.period.code}`,
     keywords: 'statement, usage, billing',
-    createdAt: view.generatedAt,
+    createdAt: view.period.start,
   });
 
   const chunks: Buffer[] = [];

@@ -36,7 +36,6 @@ export function usageReportHtml(view: UsageReportView): string {
           label: 'Period',
           value: `${view.period.start.slice(0, 10)} → ${view.period.end.slice(0, 10)}`,
         },
-        { label: 'Days left', value: String(daysLeft(view)) },
         { label: 'Pricing', value: view.plan.pricingVersion },
       ]),
       cards([
@@ -57,7 +56,6 @@ export function usageReportHtml(view: UsageReportView): string {
         {
           label: 'COST SO FAR',
           value: view.totals.costUsd,
-          sub: `projected ${view.totals.projectedUsd}`,
           amount: view.budget.limitUsd === '' ? undefined : `budget ${view.budget.limitUsd}`,
           grand: true,
         },
@@ -119,16 +117,6 @@ function barsOf(
     day: day.day,
     height: tallest === 0 ? 0 : Math.abs(day.costNano) / tallest,
   }));
-}
-
-                                                    
-function daysLeft(view: UsageReportView): number {
-  const end = Date.parse(view.period.end);
-  const now = Date.parse(view.generatedAt);
-  if (!Number.isFinite(end) || !Number.isFinite(now)) {
-    return 0;
-  }
-  return Math.max(0, Math.ceil((end - now) / 86_400_000));
 }
 
    

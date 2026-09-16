@@ -186,6 +186,98 @@ const PATHS: Readonly<Record<string, PathItem>> = {
       '404': 'There is no such event.',
     },
   },
+  '/v1/usage.html': {
+    summary: 'The usage report, as a page',
+    description:
+      'The same figures as the JSON, drawn for a person: the allowances, the money, and the month by day.',
+    tags: ['reporting'],
+    security: true,
+    parameters: [
+      {
+        name: 'period',
+        in: 'query',
+        required: false,
+        description: 'The period: absent, `current`, or the start of a period.',
+      },
+    ],
+    responses: { '200': 'The page.', '401': 'There is no usable credential.' },
+  },
+  '/v1/usage.pdf': {
+    summary: 'The usage report, as a file',
+    description:
+      'The same figures as the page, drawn on A4 and served with a digest, so that a client which holds the document is not made to fetch it again.',
+    tags: ['reporting'],
+    security: true,
+    parameters: [
+      {
+        name: 'period',
+        in: 'query',
+        required: false,
+        description: 'The period: absent, `current`, or the start of a period.',
+      },
+    ],
+    responses: {
+      '200': 'The document.',
+      '304': 'The client already holds this document.',
+      '401': 'There is no usable credential.',
+    },
+  },
+  '/v1/statements.html': {
+    summary: 'The statement, as a page',
+    description:
+      'The lines, the corrections to them, and the money, in the order a customer checks them.',
+    tags: ['reporting'],
+    security: true,
+    parameters: [
+      {
+        name: 'period',
+        in: 'query',
+        required: false,
+        description: 'The period: absent, `current`, or the start of a period.',
+      },
+    ],
+    responses: { '200': 'The page.', '401': 'There is no usable credential.' },
+  },
+  '/v1/statements.pdf': {
+    summary: 'The statement, as a file',
+    description:
+      'The lines may run over several pages, and the table header is repeated on every one of them.',
+    tags: ['reporting'],
+    security: true,
+    parameters: [
+      {
+        name: 'period',
+        in: 'query',
+        required: false,
+        description: 'The period: absent, `current`, or the start of a period.',
+      },
+    ],
+    responses: {
+      '200': 'The document.',
+      '304': 'The client already holds this document.',
+      '401': 'There is no usable credential.',
+    },
+  },
+  '/v1/statements.csv': {
+    summary: 'The statement, as a spreadsheet',
+    description:
+      'The document a customer puts into their own accounting: the lines, the corrections and the totals.',
+    tags: ['reporting'],
+    security: true,
+    parameters: [
+      {
+        name: 'period',
+        in: 'query',
+        required: false,
+        description: 'The period: absent, `current`, or the start of a period.',
+      },
+    ],
+    responses: {
+      '200': 'The file.',
+      '304': 'The client already holds this file.',
+      '401': 'There is no usable credential.',
+    },
+  },
   '/v1/statements': {
     summary: 'The line-by-line bill for a period',
     description:

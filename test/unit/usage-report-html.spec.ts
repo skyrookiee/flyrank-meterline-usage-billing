@@ -147,7 +147,6 @@ describe('the usage report as a page', () => {
     expect(html).toContain('261.674040');
     expect(html).toContain('256.800000');
     expect(html).toContain('4.874040');
-    expect(html).toContain('392.511060');
     expect(html).toContain('USD');
   });
 

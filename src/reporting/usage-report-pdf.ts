@@ -34,7 +34,7 @@ export async function usageReportPdf(view: UsageReportView): Promise<Buffer> {
     author: view.tenant.name,
     subject: `Usage for ${view.period.code}`,
     keywords: 'usage, report, metering',
-    createdAt: view.generatedAt,
+    createdAt: view.period.start,
   });
 
   const chunks: Buffer[] = [];
@@ -59,7 +59,6 @@ function draw(document: PDFKit.PDFDocument, view: UsageReportView): void {
   factsStrip(document, [
     { label: 'PLAN', value: `${view.plan.name} (${view.plan.code})` },
     { label: 'PERIOD', value: view.period.code },
-    { label: 'DAYS LEFT', value: String(daysLeft(view)) },
     { label: 'PRICING', value: view.plan.pricingVersion },
   ]);
 
@@ -81,7 +80,6 @@ function draw(document: PDFKit.PDFDocument, view: UsageReportView): void {
     {
       label: 'COST SO FAR',
       value: view.totals.costUsd,
-      sub: `projected ${view.totals.projectedUsd}`,
       amount: `budget ${view.budget.limitUsd}`,
       grand: true,
     },
@@ -170,16 +168,6 @@ function barsOf(
     day: day.day,
     height: tallest === 0 ? 0 : Math.abs(day.costNano) / tallest,
   }));
-}
-
-                                                    
-function daysLeft(view: UsageReportView): number {
-  const end = Date.parse(view.period.end);
-  const now = Date.parse(view.generatedAt);
-  if (!Number.isFinite(end) || !Number.isFinite(now)) {
-    return 0;
-  }
-  return Math.max(0, Math.ceil((end - now) / 86_400_000));
 }
 
    
