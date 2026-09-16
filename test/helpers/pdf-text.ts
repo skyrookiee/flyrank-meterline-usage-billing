@@ -16,16 +16,62 @@ export interface PageText {
                                               
   readonly number: number;
   readonly text: string;
+  readonly runs: readonly PageRun[];
+}
+
+   
+                                                  
+  
+                                                                                        
+                      
+   
+export interface PageRun {
+  readonly text: string;
+                                        
+  readonly x: number;
+                               
+  readonly y: number;
 }
 
 export function pagesOf(bytes: Buffer): readonly PageText[] {
   const raw = bytes.toString('latin1');
   const streams = streamsOf(raw);
 
-  return streams.map((stream, index) => ({
-    number: index + 1,
-    text: textOf(stream),
-  }));
+  return streams.map((stream, index) => {
+    const runs = runsOf(stream);
+    return {
+      number: index + 1,
+      text: runs
+        .map((run) => run.text)
+        .join(' ')
+        .replace(/\s+/g, ' ')
+        .trim(),
+      runs,
+    };
+  });
+}
+
+   
+                                                            
+  
+                                                                                      
+                                                                  
+   
+function runsOf(stream: string): readonly PageRun[] {
+  const runs: PageRun[] = [];
+  const pattern = /1 0 0 1 ([0-9.]+) ([0-9.]+) Tm\s*\/F\d+ [0-9.]+ Tf\s*(\[[^\]]*\])\s*TJ/g;
+  let match = pattern.exec(stream);
+
+  while (match !== null) {
+    runs.push({
+      text: wordsOf(match[3] ?? ''),
+      x: Number(match[1]),
+      y: Number(match[2]),
+    });
+    match = pattern.exec(stream);
+  }
+
+  return runs;
 }
 
    
@@ -65,45 +111,27 @@ function inflated(body: Buffer): string {
 }
 
    
-                           
+                                  
   
                                                                                         
-                                                                                         
-                                                                                          
-                                                                        
+                                                                                       
+                    
    
-function textOf(stream: string): string {
-  const runs: string[] = [];
-  const pattern = /\[((?:[^\][\\]|\\.)*)\]\s*TJ|\(((?:[^()\\]|\\.)*)\)\s*Tj/g;
-  let match = pattern.exec(stream);
-
-  while (match !== null) {
-    if (match[1] !== undefined) {
-      runs.push(runsOf(match[1]));
-    } else if (match[2] !== undefined) {
-      runs.push(unescaped(match[2]));
-    }
-    match = pattern.exec(stream);
-  }
-
-  return runs.join(' ').replace(/\s+/g, ' ').trim();
-}
-
-function runsOf(array: string): string {
-  const runs: string[] = [];
+function wordsOf(array: string): string {
+  const words: string[] = [];
   const pattern = /<([0-9a-fA-F]*)>|\(((?:[^()\\]|\\.)*)\)/g;
   let match = pattern.exec(array);
 
   while (match !== null) {
     if (match[1] !== undefined) {
-      runs.push(Buffer.from(match[1], 'hex').toString('latin1'));
+      words.push(Buffer.from(match[1], 'hex').toString('latin1'));
     } else if (match[2] !== undefined) {
-      runs.push(unescaped(match[2]));
+      words.push(unescaped(match[2]));
     }
     match = pattern.exec(array);
   }
 
-  return runs.join('');
+  return words.join('');
 }
 
 function unescaped(value: string): string {

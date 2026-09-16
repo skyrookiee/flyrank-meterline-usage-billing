@@ -172,14 +172,19 @@ function header(document: PDFKit.PDFDocument, invoice: InvoiceView): void {
 function parties(document: PDFKit.PDFDocument, invoice: InvoiceView): void {
   const half = CONTENT / 2 - 12;
 
-  column(document, MARGIN, 'BILLED TO', [
+                                                                                 
+                                                                                  
+                                                    
+  const top = document.y;
+
+  column(document, MARGIN, top, 'BILLED TO', [
     invoice.billed.name,
     ...invoice.billed.address,
     ...(invoice.billed.email === undefined ? [] : [invoice.billed.email]),
     ...(invoice.billed.taxId === undefined ? [] : [`Tax ID ${invoice.billed.taxId}`]),
   ]);
 
-  column(document, MARGIN + half + 24, 'FROM', [
+  column(document, MARGIN + half + 24, top, 'FROM', [
     invoice.seller.name,
     ...invoice.seller.address,
     ...(invoice.seller.email === undefined ? [] : [invoice.seller.email]),
@@ -192,10 +197,10 @@ function parties(document: PDFKit.PDFDocument, invoice: InvoiceView): void {
 function column(
   document: PDFKit.PDFDocument,
   left: number,
+  top: number,
   heading: string,
   lines: readonly string[],
 ): void {
-  const top = document.y;
   document.font('Helvetica-Bold').fontSize(7).fillColor(COLOURS.muted).text(heading, left, top);
   let y = top + 11;
 
