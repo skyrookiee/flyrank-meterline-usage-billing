@@ -118,10 +118,29 @@ describe('the view of the usage report', () => {
     expect(view.period).toEqual(report.period);
     expect(view.tenant).toEqual(report.tenant);
     expect(view.plan).toEqual(report.plan);
-    expect(view.totals).toEqual(report.totals);
+    expect(view.totals.costNano).toBe(report.totals.costNano);
+    expect(view.totals.costUsd).toBe(report.totals.costUsd);
+    expect(view.totals.overageNano).toBe(report.totals.overageNano);
     expect(view.budget).toEqual(report.budget);
     expect(view.links).toEqual(report.links);
-    expect(view.generatedAt).toBe(report.generatedAt);
+  });
+
+  it('UT-RPT-06 carries no projection, because a projection is a reading of the clock', () => {
+    const view = usageReportView(body(), []);
+
+                                                                                  
+                                                                
+    expect(view.totals).not.toHaveProperty('projectedNano');
+    expect(view.totals).not.toHaveProperty('projectedUsd');
+  });
+
+  it('UT-RPT-06 carries no instant of its own, so that the document is a fact and not a reading', () => {
+    const view = usageReportView(body(), []);
+
+                                                                                        
+                                                    
+    expect(view).not.toHaveProperty('generatedAt');
+    expect(view.period.start).toBe(PERIOD.start);
   });
 
   it('UT-RPT-06 computes no money of its own', () => {

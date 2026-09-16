@@ -55,8 +55,6 @@ export interface ReportTotalsView {
   readonly costUsd: string;
   readonly overageNano: number;
   readonly overageUsd: string;
-  readonly projectedNano: number;
-  readonly projectedUsd: string;
   readonly currency: string;
 }
 
@@ -84,7 +82,6 @@ export interface UsageReportView {
   readonly totals: ReportTotalsView;
   readonly budget: ReportBudgetView;
   readonly links: ReportLinks;
-  readonly generatedAt: string;
 }
 
    
@@ -122,8 +119,6 @@ export function usageReportView(
       costUsd: body.totals.costUsd,
       overageNano: body.totals.overageNano,
       overageUsd: body.totals.overageUsd,
-      projectedNano: body.totals.projectedNano,
-      projectedUsd: body.totals.projectedUsd,
       currency: body.totals.currency,
     },
     budget: {
@@ -136,7 +131,6 @@ export function usageReportView(
       percentUsed: body.budget.percentUsed,
     },
     links: body.links,
-    generatedAt: body.generatedAt,
   };
 
                                                                             

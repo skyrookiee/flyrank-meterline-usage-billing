@@ -51,7 +51,6 @@ export interface StatementView {
   readonly corrections: readonly StatementCorrection[];
   readonly totals: StatementTotalsView;
   readonly pricing: PublishedPricing;
-  readonly generatedAt: string;
 }
 
    
@@ -89,7 +88,6 @@ export function statementView(body: StatementBody): StatementView {
       currency: body.tenant.currency,
     },
     pricing: body.pricing,
-    generatedAt: body.generatedAt,
   };
 }
 
