@@ -276,10 +276,10 @@ function summary(document: PDFKit.PDFDocument, invoice: InvoiceView): void {
       false,
     ],
     [
-      'TOTAL DUE',
-      `${invoice.lines.length}`,
-      'lines on this invoice',
+      'AMOUNT DUE',
       invoice.totals.totalUsd,
+      `due ${invoice.dueAt.slice(0, 10)}`,
+      invoice.totals.currency,
       true,
     ],
   ];

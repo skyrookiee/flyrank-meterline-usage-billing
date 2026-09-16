@@ -70,7 +70,7 @@ export function invoiceHtml(invoice: InvoiceView): string {
     ${card('API calls', `${invoice.dimensions.apiCall.used}`, `of ${invoice.dimensions.apiCall.limit} · ${invoice.dimensions.apiCall.percentUsed}%`, invoice.dimensions.apiCall.costUsd)}
     ${card('AI tokens', `${invoice.dimensions.aiToken.used}`, `of ${invoice.dimensions.aiToken.limit} · ${invoice.dimensions.aiToken.percentUsed}%`, invoice.dimensions.aiToken.costUsd)}
     ${card('Overage', `${invoice.totals.overageNano}`, 'units beyond the allowance', invoice.totals.overageUsd)}
-    ${card('Total due', `${invoice.lines.length}`, 'lines on this invoice', invoice.totals.totalUsd, true)}
+    ${card('Amount due', invoice.totals.totalUsd, `due ${invoice.dueAt.slice(0, 10)}`, invoice.totals.currency, true)}
   </section>
 
   <table class="lines">
