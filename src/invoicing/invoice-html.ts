@@ -67,8 +67,8 @@ export function invoiceHtml(invoice: InvoiceView): string {
   </section>
 
   <section class="summary">
-    ${card('API calls', `${invoice.dimensions.apiCall.used}`, `of ${invoice.dimensions.apiCall.limit} · ${invoice.dimensions.apiCall.percentUsed}%`, invoice.dimensions.apiCall.costUsd)}
-    ${card('AI tokens', `${invoice.dimensions.aiToken.used}`, `of ${invoice.dimensions.aiToken.limit} · ${invoice.dimensions.aiToken.percentUsed}%`, invoice.dimensions.aiToken.costUsd)}
+    ${card('API calls', `${invoice.dimensions.apiCall.used}`, `of ${invoice.dimensions.apiCall.limit} · ${invoice.dimensions.apiCall.percentUsed}%`, invoice.dimensions.apiCall.costUsd, false, invoice.dimensions.apiCall.percentUsed)}
+    ${card('AI tokens', `${invoice.dimensions.aiToken.used}`, `of ${invoice.dimensions.aiToken.limit} · ${invoice.dimensions.aiToken.percentUsed}%`, invoice.dimensions.aiToken.costUsd, false, invoice.dimensions.aiToken.percentUsed)}
     ${card('Overage', `${invoice.totals.overageNano}`, 'units beyond the allowance', invoice.totals.overageUsd)}
     ${card('Amount due', invoice.totals.totalUsd, `due ${invoice.dueAt.slice(0, 10)}`, invoice.totals.currency, true)}
   </section>
@@ -136,13 +136,40 @@ export function invoiceHtml(invoice: InvoiceView): string {
 `;
 }
 
-function card(label: string, value: string, sub: string, amount: string, grand = false): string {
+   
+                    
+  
+                                                                                          
+                                                                             
+   
+function card(
+  label: string,
+  value: string,
+  sub: string,
+  amount: string,
+  grand = false,
+  percent?: number,
+): string {
+  const share = percent === undefined ? '' : bar(percent);
   return `<div class="card${grand ? ' card-grand' : ''}">
         <span class="card-label">${escapeHtml(label)}</span>
         <span class="card-value">${escapeHtml(value)}</span>
         <span class="card-sub">${escapeHtml(sub)}</span>
+        ${share}
         <span class="card-amount">${escapeHtml(amount)}</span>
       </div>`;
+}
+
+   
+                           
+  
+                                                                                     
+                                                                           
+   
+function bar(percent: number): string {
+  const width = Math.min(100, Math.max(0, percent));
+  const full = width >= 100 ? ' bar-full' : '';
+  return `<span class="bar${full}"><span style="width:${width}%"></span></span>`;
 }
 
 function lineRow(line: InvoiceView['lines'][number]): string {

@@ -253,38 +253,45 @@ function summary(document: PDFKit.PDFDocument, invoice: InvoiceView): void {
   const top = document.y;
   const width = (CONTENT - 24) / 4;
 
-  const cards: readonly (readonly [string, string, string, string, boolean])[] = [
+  const cards: readonly (readonly [string, string, string, string, boolean, number | undefined])[] =
     [
-      'API CALLS',
-      `${invoice.dimensions.apiCall.used}`,
-      `of ${invoice.dimensions.apiCall.limit} · ${invoice.dimensions.apiCall.percentUsed}%`,
-      invoice.dimensions.apiCall.costUsd,
-      false,
-    ],
-    [
-      'AI TOKENS',
-      `${invoice.dimensions.aiToken.used}`,
-      `of ${invoice.dimensions.aiToken.limit} · ${invoice.dimensions.aiToken.percentUsed}%`,
-      invoice.dimensions.aiToken.costUsd,
-      false,
-    ],
-    [
-      'OVERAGE',
-      `${invoice.totals.overageNano}`,
-      'units beyond the allowance',
-      invoice.totals.overageUsd,
-      false,
-    ],
-    [
-      'AMOUNT DUE',
-      invoice.totals.totalUsd,
-      `due ${invoice.dueAt.slice(0, 10)}`,
-      invoice.totals.currency,
-      true,
-    ],
-  ];
+      [
+        'API CALLS',
+        `${invoice.dimensions.apiCall.used}`,
+        `of ${invoice.dimensions.apiCall.limit} · ${invoice.dimensions.apiCall.percentUsed}%`,
+        invoice.dimensions.apiCall.costUsd,
+        false,
+        invoice.dimensions.apiCall.percentUsed,
+      ],
+      [
+        'AI TOKENS',
+        `${invoice.dimensions.aiToken.used}`,
+        `of ${invoice.dimensions.aiToken.limit} · ${invoice.dimensions.aiToken.percentUsed}%`,
+        invoice.dimensions.aiToken.costUsd,
+        false,
+        invoice.dimensions.aiToken.percentUsed,
+      ],
+      [
+        'OVERAGE',
+        `${invoice.totals.overageNano}`,
+        'units beyond the allowance',
+        invoice.totals.overageUsd,
+        false,
+        undefined,
+      ],
+      [
+        'AMOUNT DUE',
+        invoice.totals.totalUsd,
+        `due ${invoice.dueAt.slice(0, 10)}`,
+        invoice.totals.currency,
+        true,
+        undefined,
+      ],
+    ];
 
-  cards.forEach(([label, value, sub, amount, grand], index) => {
+  const cardWidth = width;
+
+  cards.forEach(([label, value, sub, amount, grand, percent], index) => {
     const left = MARGIN + index * (width + 8);
     document
       .rect(left, top, width, 58)
@@ -310,11 +317,20 @@ function summary(document: PDFKit.PDFDocument, invoice: InvoiceView): void {
       .fontSize(6.5)
       .fillColor(COLOURS.muted)
       .text(sub, left + 8, top + 34);
+
+    if (percent !== undefined) {
+      const width = Math.min(100, Math.max(0, percent));
+      document.rect(left + 8, top + 44, cardWidth - 16, 3).fill(COLOURS.rule);
+      document
+        .rect(left + 8, top + 44, ((cardWidth - 16) * width) / 100, 3)
+        .fill(width >= 100 ? COLOURS.danger : COLOURS.accent);
+    }
+
     document
       .font('Courier')
       .fontSize(9)
       .fillColor(COLOURS.ink)
-      .text(amount, left + 8, top + 45);
+      .text(amount, left + 8, top + 51);
   });
 
   document.y = top + 68;
