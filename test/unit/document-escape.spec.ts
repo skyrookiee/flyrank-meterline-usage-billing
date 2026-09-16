@@ -36,7 +36,7 @@ describe('the page rule', () => {
 
 describe('the cell rule', () => {
   it('prefixes a cell that begins with a formula character with a quote', () => {
-    for (const character of ['=', '+', '-', '@']) {
+    for (const character of ['=', '+', '@']) {
       console.log('the cell', escapeCell(`${character}1+1`));
 
       expect(escapeCell(`${character}1+1`)).toBe(`'${character}1+1`);
@@ -44,9 +44,22 @@ describe('the cell rule', () => {
   });
 
   it('prefixes a cell that begins with a tab or a carriage return', () => {
-                                                                     
     expect(escapeCell('\tvalue')).toBe("'\tvalue");
     expect(escapeCell('\rvalue')).toBe('"\'\rvalue"');
+  });
+
+  it('leaves a cell that is nothing but a number alone, so that a spreadsheet sums it', () => {
+                                                                                     
+                                                      
+    console.log('the cell', escapeCell('-0.002000'));
+
+    expect(escapeCell('-0.002000')).toBe('-0.002000');
+    expect(escapeCell('12.50')).toBe('12.50');
+    expect(escapeCell('-12')).toBe('-12');
+  });
+
+  it('prefixes a cell that begins with a dash and is not a number', () => {
+    expect(escapeCell('-1+1')).toBe("'-1+1");
   });
 
   it('quotes a cell that carries a comma, a quote or a newline', () => {

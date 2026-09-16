@@ -27,7 +27,16 @@ const ENTITIES: Record<string, string> = {
   "'": '&#39;',
 };
 
-const FORMULA = /^[=+\-@\t\r]/;
+const FORMULA = /^[=+@\t\r]|^-/;
+
+   
+                                       
+  
+                                                                                          
+                                                                                       
+                  
+   
+const NUMBER = /^-?\d+(\.\d+)?$/;
 
                                                          
 const NEEDS_QUOTES = /[",\r\n]/;
@@ -44,11 +53,13 @@ export function escapeHtml(value: string): string {
    
                                                   
   
-                                                                                          
-                                                                                  
-                                                                                    
+                                                                                       
+                                                                                        
+                                                                                     
+                                                                                       
+                                        
    
 export function escapeCell(value: string): string {
-  const guarded = FORMULA.test(value) ? `'${value}` : value;
+  const guarded = FORMULA.test(value) && !NUMBER.test(value) ? `'${value}` : value;
   return NEEDS_QUOTES.test(guarded) ? `"${guarded.replace(/"/g, '""')}"` : guarded;
 }
