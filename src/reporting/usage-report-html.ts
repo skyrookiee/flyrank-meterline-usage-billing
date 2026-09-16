@@ -59,6 +59,7 @@ export function usageReportHtml(view: UsageReportView): string {
           value: view.totals.costUsd,
           sub: `projected ${view.totals.projectedUsd}`,
           amount: view.budget.limitUsd === '' ? undefined : `budget ${view.budget.limitUsd}`,
+          grand: true,
         },
         {
           label: 'OVERAGE',
