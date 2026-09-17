@@ -116,6 +116,7 @@ function draw(document: PDFKit.PDFDocument, invoice: InvoiceView): void {
   }
 
   totals(document, invoice);
+  amountDue(document, invoice);
   breakdown(document, invoice);
   appendix(document, invoice);
 
@@ -456,6 +457,45 @@ function totals(document: PDFKit.PDFDocument, invoice: InvoiceView): void {
   }
 
   document.y = y + 6;
+}
+
+   
+                                          
+  
+                                                                                    
+                                                                                         
+                                                           
+   
+function amountDue(document: PDFKit.PDFDocument, invoice: InvoiceView): void {
+  const top = document.y + 6;
+
+  document.rect(MARGIN, top, CONTENT, 46).fill(COLOURS.panel);
+  document.rect(MARGIN, top, CONTENT, 46).lineWidth(0.5).strokeColor(COLOURS.rule).stroke();
+
+  document
+    .font('Helvetica-Bold')
+    .fontSize(7)
+    .fillColor(COLOURS.muted)
+    .text('AMOUNT DUE', MARGIN + 12, top + 9);
+
+  document
+    .font('Helvetica-Bold')
+    .fontSize(15)
+    .fillColor(COLOURS.ink)
+    .text(`${invoice.totals.totalUsd} ${invoice.totals.currency}`, MARGIN + 12, top + 20);
+
+  document
+    .font('Helvetica')
+    .fontSize(8)
+    .fillColor(COLOURS.muted)
+    .text(
+      `Pay by ${invoice.dueAt.slice(0, 10)}. The invoice number names this bill.`,
+      MARGIN + 200,
+      top + 20,
+      { width: CONTENT - 212 },
+    );
+
+  document.y = top + 56;
 }
 
    

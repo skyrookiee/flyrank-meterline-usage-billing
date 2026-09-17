@@ -106,6 +106,12 @@ export function invoiceHtml(invoice: InvoiceView): string {
 
   ${breakdown(invoice)}
 
+  <section class="amount-due">
+    <h2>How to pay</h2>
+    <p>Pay <strong>${escapeHtml(invoice.totals.totalUsd)} ${escapeHtml(invoice.totals.currency)}</strong> by ${escapeHtml(invoice.dueAt.slice(0, 10))}. The invoice number names this bill.</p>
+    <p class="muted">${escapeHtml(invoice.note)}</p>
+  </section>
+
   <section class="pricing">
     <h2>Prices</h2>
     <p>

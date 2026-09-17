@@ -123,6 +123,11 @@ tr.corrected td:nth-child(3) { color: var(--ink); }
 .totals .grand dt { color: var(--ink); }
 .pricing, .verification { margin-top: 24px; padding-top: 12px; border-top: 1px solid var(--rule); }
 .pricing p, .verification p { margin: 4px 0; font-size: 12px; color: var(--muted); }
+.amount-due { margin-top: 24px; padding: 12px 16px; background: var(--panel);
+  border: 1px solid var(--rule); border-radius: 4px; }
+.amount-due h2 { margin-bottom: 4px; }
+.amount-due p { margin: 4px 0; font-size: 13px; }
+.amount-due .muted { font-size: 12px; color: var(--muted); }
 .foot { margin-top: 32px; padding-top: 12px; border-top: 1px solid var(--rule); color: var(--muted);
   font-size: 11px; }
 .foot p { margin: 2px 0; }
