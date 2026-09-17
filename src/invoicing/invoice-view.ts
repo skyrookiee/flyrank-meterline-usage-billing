@@ -2,6 +2,7 @@ import { renderUsd } from '../costing/cost-engine';
 import type { PublishedPricing } from '../costing/plan-catalogue';
 import { REPORT_CURRENCY, percentUsed, periodCode } from '../reporting/report-envelope';
 import type {
+  InvoiceBreakdown,
   InvoiceDimension,
   InvoiceLine,
   InvoiceParty,
@@ -68,7 +69,7 @@ export function invoiceView(
     overageNano: line.overageNano,
     pricingVersion: line.pricingVersion,
     description: line.description,
-    ...(line.breakdown === null ? {} : { breakdown: breakdownOf(line.breakdown) }),
+    ...(line.breakdown === null ? {} : { breakdown: lineBreakdown(line.breakdown) }),
   }));
 
   const apiCall = dimensionOf(lines, 'api_call', names.apiCallLimit);
@@ -113,6 +114,7 @@ export function invoiceView(
       aiToken: aiToken,
     },
     lines: viewLines,
+    breakdown: invoiceBreakdown(viewLines),
     totals,
     credit: {
       creditedNano,
@@ -150,6 +152,45 @@ export function invoicePricing(
     outputTokenNano: pricing.outputTokenNano,
     overageNano,
   };
+}
+
+   
+                                             
+  
+                                                                                         
+                                                                         
+   
+export function invoiceBreakdown(lines: readonly InvoiceLine[]): InvoiceBreakdown | null {
+  const withTokens = lines.filter((line) => line.breakdown !== undefined);
+  if (withTokens.length === 0) {
+    return null;
+  }
+
+  const freshInputTokens = sum(withTokens, (line) => line.breakdown?.freshInputTokens ?? 0);
+  const cachedInputTokens = sum(withTokens, (line) => line.breakdown?.cachedInputTokens ?? 0);
+  const outputTokens = sum(withTokens, (line) => line.breakdown?.outputTokens ?? 0);
+  const freshInputNano = sum(withTokens, (line) => line.breakdown?.freshInputNano ?? 0);
+  const cachedInputNano = sum(withTokens, (line) => line.breakdown?.cachedInputNano ?? 0);
+  const outputNano = sum(withTokens, (line) => line.breakdown?.outputNano ?? 0);
+  const totalNano = freshInputNano + cachedInputNano + outputNano;
+
+  return {
+    freshInputTokens,
+    cachedInputTokens,
+    outputTokens,
+    freshInputNano,
+    cachedInputNano,
+    outputNano,
+    freshInputUsd: renderUsd(freshInputNano),
+    cachedInputUsd: renderUsd(cachedInputNano),
+    outputUsd: renderUsd(outputNano),
+    totalNano,
+    totalUsd: renderUsd(totalNano),
+  };
+}
+
+function sum(lines: readonly InvoiceLine[], pick: (line: InvoiceLine) => number): number {
+  return lines.reduce((total, line) => total + pick(line), 0);
 }
 
 export function stateOf(status: string): InvoiceView['status'] {
@@ -201,7 +242,7 @@ function dimensionOf(
   };
 }
 
-function breakdownOf(breakdown: Record<string, unknown>): NonNullable<InvoiceLine['breakdown']> {
+function lineBreakdown(breakdown: Record<string, unknown>): NonNullable<InvoiceLine['breakdown']> {
   return {
     freshInputTokens: numberOf(breakdown['freshInputTokens']),
     cachedInputTokens: numberOf(breakdown['cachedInputTokens']),

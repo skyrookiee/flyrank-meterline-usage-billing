@@ -112,6 +112,32 @@ export interface InvoiceVerification {
   readonly sha256?: string;
 }
 
+   
+                                             
+  
+                                                                                   
+                                                                                     
+                                                                                   
+         
+   
+export interface InvoiceBreakdown {
+  readonly freshInputTokens: number;
+  readonly cachedInputTokens: number;
+  readonly outputTokens: number;
+                                                
+  readonly freshInputNano: number;
+  readonly freshInputUsd: string;
+                                                 
+  readonly cachedInputNano: number;
+  readonly cachedInputUsd: string;
+                                           
+  readonly outputNano: number;
+  readonly outputUsd: string;
+                                                        
+  readonly totalNano: number;
+  readonly totalUsd: string;
+}
+
 export interface InvoiceView {
                                            
   readonly number: string;
@@ -129,6 +155,8 @@ export interface InvoiceView {
     readonly aiToken: InvoiceDimension;
   };
   readonly lines: readonly InvoiceLine[];
+                                                             
+  readonly breakdown: InvoiceBreakdown | null;
   readonly totals: InvoiceTotals;
                                                                        
   readonly credit: InvoiceCredit;

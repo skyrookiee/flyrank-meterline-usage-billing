@@ -1,4 +1,5 @@
 import PDFDocument from 'pdfkit';
+import { renderUsd } from '../costing/cost-engine';
 import {
   BLOCK_AFTER_TABLE,
   BOTTOM_MARGIN,
@@ -115,6 +116,7 @@ function draw(document: PDFKit.PDFDocument, invoice: InvoiceView): void {
   }
 
   totals(document, invoice);
+  breakdown(document, invoice);
   appendix(document, invoice);
 
                                                                                    
@@ -454,6 +456,61 @@ function totals(document: PDFKit.PDFDocument, invoice: InvoiceView): void {
   }
 
   document.y = y + 6;
+}
+
+   
+                                             
+  
+                                                                                     
+                                                                          
+   
+function breakdown(document: PDFKit.PDFDocument, invoice: InvoiceView): void {
+  const figures = invoice.breakdown;
+  if (figures === null) {
+    return;
+  }
+
+  let y = document.y + 8;
+
+  document
+    .font('Helvetica-Bold')
+    .fontSize(7)
+    .fillColor(COLOURS.muted)
+    .text('AI TOKENS, BY CATEGORY', MARGIN, y);
+  y += 12;
+
+  const row = (label: string, quantity: number, amount: string): void => {
+    document.font('Helvetica').fontSize(8).fillColor(COLOURS.ink).text(label, MARGIN, y);
+    document
+      .font('Courier')
+      .fontSize(8)
+      .fillColor(COLOURS.ink)
+      .text(String(quantity), MARGIN + CONTENT - 160, y, { width: 60, align: 'right' });
+    document.text(amount, MARGIN + CONTENT - 90, y, { width: 90, align: 'right' });
+    y += 13;
+  };
+
+  row('fresh input', figures.freshInputTokens, renderUsd(figures.freshInputNano));
+  row('cached input', figures.cachedInputTokens, renderUsd(figures.cachedInputNano));
+  row('output', figures.outputTokens, renderUsd(figures.outputNano));
+
+  document
+    .moveTo(MARGIN, y - 3)
+    .lineTo(MARGIN + CONTENT, y - 3)
+    .lineWidth(0.5)
+    .stroke();
+  document
+    .font('Helvetica-Bold')
+    .fontSize(8)
+    .fillColor(COLOURS.ink)
+    .text('the AI lines', MARGIN, y + 2);
+  document
+    .font('Courier-Bold')
+    .fontSize(8)
+    .fillColor(COLOURS.ink)
+    .text(figures.totalUsd, MARGIN + CONTENT - 90, y + 2, { width: 90, align: 'right' });
+
+  document.y = y + 18;
 }
 
 function appendix(document: PDFKit.PDFDocument, invoice: InvoiceView): void {

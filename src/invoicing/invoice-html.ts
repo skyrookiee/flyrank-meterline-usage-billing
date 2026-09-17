@@ -104,6 +104,8 @@ export function invoiceHtml(invoice: InvoiceView): string {
     </dl>
   </section>
 
+  ${breakdown(invoice)}
+
   <section class="pricing">
     <h2>Prices</h2>
     <p>
@@ -170,6 +172,31 @@ function bar(percent: number): string {
   const width = Math.min(100, Math.max(0, percent));
   const full = width >= 100 ? ' bar-full' : '';
   return `<span class="bar${full}"><span style="width:${width}%"></span></span>`;
+}
+
+   
+                                             
+  
+                                                                                         
+                                                                                       
+   
+function breakdown(invoice: InvoiceView): string {
+  const figures = invoice.breakdown;
+  if (figures === null) {
+    return '';
+  }
+
+  return `<section class="breakdown">
+    <h2>AI tokens, by category</h2>
+    <table class="lines">
+      <tbody>
+        <tr><td>fresh input</td><td class="right mono">${escapeHtml(String(figures.freshInputTokens))}</td><td class="right mono">${escapeHtml(figures.freshInputUsd)}</td></tr>
+        <tr><td>cached input</td><td class="right mono">${escapeHtml(String(figures.cachedInputTokens))}</td><td class="right mono">${escapeHtml(figures.cachedInputUsd)}</td></tr>
+        <tr><td>output</td><td class="right mono">${escapeHtml(String(figures.outputTokens))}</td><td class="right mono">${escapeHtml(figures.outputUsd)}</td></tr>
+        <tr class="grand"><td>the AI lines</td><td></td><td class="right mono">${escapeHtml(figures.totalUsd)}</td></tr>
+      </tbody>
+    </table>
+  </section>`;
 }
 
 function lineRow(line: InvoiceView['lines'][number]): string {

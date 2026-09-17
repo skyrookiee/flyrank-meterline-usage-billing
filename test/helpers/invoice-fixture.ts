@@ -138,6 +138,7 @@ export function invoiceFixture(changes: InvoiceFixtureChanges = {}): InvoiceView
       },
     },
     lines,
+    breakdown: null,
     totals: {
       subtotalNano: subtotal,
       subtotalUsd: '256.800000',
