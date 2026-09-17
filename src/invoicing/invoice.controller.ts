@@ -10,6 +10,7 @@ import {
   Res,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { Described } from '../http/describe';
 import { createHash } from 'node:crypto';
 import { ServiceError } from '../errors/service-error';
 import { principalOf } from '../identity/principal';
@@ -36,6 +37,13 @@ export class InvoiceController {
   constructor(private readonly invoices: InvoiceService) {}
 
                                              
+  @Described({
+    summary: 'The months invoices',
+    description: 'One invoice per period, finalized once.',
+    tags: ['invoicing'],
+    security: true,
+    responses: { '200': 'One page of invoices.' },
+  })
   @Get()
   async list(
     @Req() request: Request,
@@ -51,6 +59,17 @@ export class InvoiceController {
   }
 
                                                                
+  @Described({
+    summary: 'One invoice, as a document a program reads',
+    description:
+      'The same invoice is also readable as a page, as a PDF and as a spreadsheet, and all four carry the same figures.',
+    tags: ['invoicing'],
+    security: true,
+    parameters: [
+      { name: 'number', in: 'path', required: true, description: 'The number of the invoice.' },
+    ],
+    responses: { '200': 'The invoice.', '404': 'There is no such invoice.' },
+  })
   @Get(':number')
   async read(
     @Req() request: Request,
@@ -107,6 +126,17 @@ export class InvoiceController {
                                                                                           
                                        
      
+  @Described({
+    summary: 'Freezes a month into an invoice',
+    description:
+      'The lines are a snapshot, so a later correction to the ledger is a correction to a later invoice and not to this one.',
+    tags: ['invoicing'],
+    security: true,
+    parameters: [
+      { name: 'period', in: 'path', required: true, description: 'The start of the period.' },
+    ],
+    responses: { '200': 'The invoice.', '400': 'The period is not the start of a period.' },
+  })
   @Post(':period/finalize')
   @HttpCode(HttpStatus.OK)
   async finalize(@Req() request: Request, @Param('period') period: string): Promise<InvoiceView> {
