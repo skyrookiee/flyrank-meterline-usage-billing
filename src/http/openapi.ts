@@ -9,6 +9,8 @@
                                                                                           
    
 
+import { ERROR_CATALOGUE } from '../errors/catalogue';
+
 export const OPENAPI_VERSION = '3.0.3';
 
 interface PathItem {
@@ -588,32 +590,6 @@ const PATHS: Readonly<Record<string, PathItem>> = {
   },
 };
 
-const ERROR_CODES: Readonly<Record<string, number>> = {
-  VALIDATION_ERROR: 400,
-  MISSING_IDEMPOTENCY_KEY: 400,
-  INVALID_IDEMPOTENCY_KEY: 400,
-  INVALID_PLAN: 400,
-  PROMPT_TOO_LONG: 400,
-  INVALID_SIGNATURE: 400,
-  UNAUTHORIZED: 401,
-  FORBIDDEN: 403,
-  TENANT_SUSPENDED: 403,
-  PLAN_INACTIVE: 402,
-  PLAN_LIMIT_EXCEEDED: 402,
-  BUDGET_EXCEEDED: 402,
-  NOT_FOUND: 404,
-  USER_EXISTS: 409,
-  IDEMPOTENCY_KEY_CONFLICT: 409,
-  QUOTA_EXHAUSTED: 429,
-  RATE_LIMITED: 429,
-  AI_CONCURRENCY_LIMIT: 429,
-  INTERNAL_ERROR: 500,
-  PROVIDER_ERROR: 502,
-  PAYMENT_PROVIDER_ERROR: 502,
-  PROVIDER_UNAVAILABLE: 503,
-  PROVIDER_TIMEOUT: 504,
-};
-
 export function openApiDocument(baseUrl: string): Record<string, unknown> {
   const paths: Record<string, unknown> = {};
 
@@ -675,7 +651,7 @@ export function openApiDocument(baseUrl: string): Record<string, unknown> {
               type: 'object',
               required: ['code', 'message', 'requestId'],
               properties: {
-                code: { type: 'string', enum: Object.keys(ERROR_CODES) },
+                code: { type: 'string', enum: Object.keys(ERROR_CATALOGUE) },
                 message: { type: 'string' },
                 requestId: { type: 'string' },
                 details: { type: 'object', additionalProperties: true },
