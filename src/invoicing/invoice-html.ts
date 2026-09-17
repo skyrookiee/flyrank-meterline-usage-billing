@@ -1,3 +1,4 @@
+import { renderUsd } from '../costing/cost-engine';
 import { escapeHtml } from '../documents/escape';
 import { STYLESHEET } from '../documents/theme';
 import type { InvoiceView } from './invoice-types';
@@ -115,11 +116,17 @@ export function invoiceHtml(invoice: InvoiceView): string {
   <section class="pricing">
     <h2>Prices</h2>
     <p>
-      API call ${escapeHtml(nanoText(invoice.pricing.apiCallNano))} ·
-      fresh input ${escapeHtml(nanoText(invoice.pricing.freshInputTokenNano))} ·
-      cached input ${escapeHtml(nanoText(invoice.pricing.cachedInputTokenNano))} ·
-      output ${escapeHtml(nanoText(invoice.pricing.outputTokenNano))} ·
+      API call ${escapeHtml(priceOf(invoice.pricing.apiCallNano))} ·
+      fresh input ${escapeHtml(priceOf(invoice.pricing.freshInputTokenNano))} ·
+      cached input ${escapeHtml(priceOf(invoice.pricing.cachedInputTokenNano))} ·
+      output ${escapeHtml(priceOf(invoice.pricing.outputTokenNano))} ·
       version ${escapeHtml(invoice.pricing.version)}
+    </p>
+    <p class="muted">
+      In nano-USD: ${escapeHtml(String(invoice.pricing.apiCallNano))} ·
+      ${escapeHtml(String(invoice.pricing.freshInputTokenNano))} ·
+      ${escapeHtml(String(invoice.pricing.cachedInputTokenNano))} ·
+      ${escapeHtml(String(invoice.pricing.outputTokenNano))}
     </p>
     <p>Every amount on this invoice is the sum of the quantities and the prices above.</p>
   </section>
@@ -213,7 +220,7 @@ function lineRow(line: InvoiceView['lines'][number]): string {
         <td class="mono">${escapeHtml(short)}</td>
         <td>${escapeHtml(line.description)}</td>
         <td class="right mono">${escapeHtml(String(line.quantity))}</td>
-        <td class="right mono">${escapeHtml(nanoText(line.unitPriceNano))}</td>
+        <td class="right mono">${escapeHtml(priceOf(line.unitPriceNano))}</td>
         <td class="right mono">${escapeHtml(line.costUsd)}</td>
       </tr>`;
 }
@@ -225,7 +232,6 @@ function addressOf(address: readonly string[]): string {
   return address.map((line) => `<p>${escapeHtml(line)}</p>`).join('');
 }
 
-                                                                                    
-function nanoText(nano: number): string {
-  return `${nano} nano-USD`;
+function priceOf(nano: number): string {
+  return renderUsd(nano);
 }

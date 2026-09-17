@@ -563,12 +563,25 @@ function appendix(document: PDFKit.PDFDocument, invoice: InvoiceView): void {
     .fontSize(8)
     .fillColor(COLOURS.ink)
     .text(
-      `API call ${invoice.pricing.apiCallNano} · fresh input ${invoice.pricing.freshInputTokenNano} · ` +
-        `cached input ${invoice.pricing.cachedInputTokenNano} · output ${invoice.pricing.outputTokenNano} · ` +
-        `version ${invoice.pricing.version} (nano-USD)`,
+      `API call ${renderUsd(invoice.pricing.apiCallNano)} · ` +
+        `fresh input ${renderUsd(invoice.pricing.freshInputTokenNano)} · ` +
+        `cached input ${renderUsd(invoice.pricing.cachedInputTokenNano)} · ` +
+        `output ${renderUsd(invoice.pricing.outputTokenNano)} · ` +
+        `version ${invoice.pricing.version}`,
       MARGIN,
       y,
       { width: CONTENT },
+    );
+  y = document.y + 4;
+  document
+    .font('Courier')
+    .fontSize(7)
+    .fillColor(COLOURS.muted)
+    .text(
+      `In nano-USD: ${invoice.pricing.apiCallNano} · ${invoice.pricing.freshInputTokenNano} · ` +
+        `${invoice.pricing.cachedInputTokenNano} · ${invoice.pricing.outputTokenNano}`,
+      MARGIN,
+      y,
     );
   y = document.y + 4;
   document
