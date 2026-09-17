@@ -130,8 +130,23 @@ export function invoiceView(
       totalNano: invoice.totalNano,
       ...(invoice.pdfSha256 === null ? {} : { sha256: invoice.pdfSha256 }),
     },
-    note: 'Test-mode document. No real money has moved. This is a usage statement, not a tax document.',
+    note: noteOf(invoice),
   };
+}
+
+   
+                                             
+  
+                                                                                          
+                                                                                          
+                                                                 
+   
+function noteOf(invoice: InvoiceRow): string {
+  const period = periodCode({ start: invoice.periodStart, end: invoice.periodEnd });
+  return (
+    `Test-mode document for ${period} in ${invoice.currency}. ` +
+    'No real money has moved. This is a usage statement, not a tax document.'
+  );
 }
 
    
