@@ -68,6 +68,11 @@ export class InvoiceController {
     parameters: [
       { name: 'number', in: 'path', required: true, description: 'The number of the invoice.' },
     ],
+    formats: [
+      { suffix: 'html', summary: 'One invoice, as a printable page' },
+      { suffix: 'pdf', summary: 'One invoice, as a file to download' },
+      { suffix: 'csv', summary: 'One invoice, as a spreadsheet' },
+    ],
     responses: { '200': 'The invoice.', '404': 'There is no such invoice.' },
   })
   @Get(':number')

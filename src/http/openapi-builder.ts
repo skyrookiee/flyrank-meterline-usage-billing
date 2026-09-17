@@ -45,6 +45,18 @@ export function contractDocument(options: ContractOptions): Record<string, unkno
     const existing = (paths[path.address] ?? {}) as Record<string, unknown>;
     existing[path.method] = operationOf(path);
     paths[path.address] = existing;
+
+                                                                                        
+                                                   
+    for (const format of path.description.formats ?? []) {
+      const address = `${path.address}.${format.suffix}`;
+      const variant = (paths[address] ?? {}) as Record<string, unknown>;
+      variant[path.method] = {
+        ...operationOf(path),
+        summary: format.summary,
+      };
+      paths[address] = variant;
+    }
   }
 
   return {
@@ -129,7 +141,7 @@ function pathsOf(controllers: readonly unknown[]): readonly {
       }
 
       found.push({
-        address: addressOf(prefix, readPath(handler)),
+        address: named(addressOf(prefix, readPath(handler))),
         method,
         description,
       });
@@ -142,6 +154,16 @@ function pathsOf(controllers: readonly unknown[]): readonly {
 function readPath(target: object): string {
   const found = Reflect.getMetadata(PATH_METADATA, target) as unknown;
   return typeof found === 'string' ? found : '';
+}
+
+   
+                                                                
+  
+                                                                                       
+                                  
+   
+function named(address: string): string {
+  return address.replace(/:([A-Za-z0-9_]+)/g, '{$1}');
 }
 
                                                                                    

@@ -25,6 +25,13 @@ export interface RouteDescription {
     readonly required: boolean;
     readonly description: string;
   }[];
+     
+                                         
+    
+                                                                                      
+                                                 
+     
+  readonly formats?: readonly { readonly suffix: string; readonly summary: string }[];
 }
 
 export const DESCRIPTION_METADATA = 'meterline:description';
