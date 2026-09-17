@@ -430,6 +430,33 @@ export const PATHS: Readonly<Record<string, PathItem>> = {
     body: { required: true, description: 'The event the provider signed.' },
     responses: { '200': 'What was done with it.', '400': 'The signature could not be verified.' },
   },
+  '/v1/audit': {
+    summary: 'What was done, and who did it',
+    description:
+      "The tenant's own audit trail: the key that was made, the key that was revoked, the month that was billed. An owner reads it and nobody else.",
+    tags: ['operations'],
+    security: true,
+    responses: {
+      '200': 'The records, newest first.',
+      '403': 'Only an owner may read the audit.',
+    },
+  },
+  '/metrics': {
+    summary: 'The metrics of the service',
+    description:
+      'The counters, the gauges and the durations in the format a scraper reads. It needs a credential like every other route, because the metrics of a billing service name its tenants and its money.',
+    tags: ['operations'],
+    security: true,
+    responses: { '200': 'The exposition.' },
+  },
+  '/openapi.json': {
+    summary: 'The contract of the service',
+    description:
+      'The document that says what the service answers and how. It is built from the routes the service serves, so that it cannot be wrong about them.',
+    tags: ['operations'],
+    security: false,
+    responses: { '200': 'The contract.' },
+  },
   '/v1/jobs': {
     summary: 'The runs the background jobs made',
     description: 'Newest first.',

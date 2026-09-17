@@ -11,6 +11,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { Request } from 'express';
+import { Described } from '../http/describe';
 import { ServiceError } from '../errors/service-error';
 import { OwnerRoleGuard } from '../identity/owner-role.guard';
 import { principalOf } from '../identity/principal';
@@ -40,6 +41,13 @@ export class OperatorController {
     @Inject(JOB_DEFINITIONS) private readonly definitions: readonly JobDefinition[],
   ) {}
 
+  @Described({
+    summary: 'The runs the background jobs made',
+    description: 'Newest first.',
+    tags: ['operations'],
+    security: true,
+    responses: { '200': 'The runs.' },
+  })
   @Get('jobs')
   async jobs(
     @Query() query: Record<string, unknown>,
@@ -48,6 +56,13 @@ export class OperatorController {
   }
 
                                                               
+  @Described({
+    summary: 'The discrepancies the reconciliation found',
+    description: 'The reconciliation observes; it repairs nothing on its own.',
+    tags: ['operations'],
+    security: true,
+    responses: { '200': 'The issues.' },
+  })
   @Get('reconciliation')
   async reconciliation(
     @Req() request: Request,
@@ -59,6 +74,14 @@ export class OperatorController {
   }
 
                                                                              
+  @Described({
+    summary: 'The alerts that were raised',
+    description:
+      'The quota notices, the reconciliation notices and the failures of the background jobs, newest first.',
+    tags: ['operations'],
+    security: true,
+    responses: { '200': 'The alerts.' },
+  })
   @Get('alerts')
   async alerts(
     @Req() request: Request,
@@ -76,6 +99,14 @@ export class OperatorController {
                                                                                                
                                                          
      
+  @Described({
+    summary: 'Starts one named job by hand',
+    description: 'The run is recorded and the outcome is read from the run list.',
+    tags: ['operations'],
+    security: true,
+    parameters: [{ name: 'name', in: 'path', required: true, description: 'The name of the job.' }],
+    responses: { '202': 'The run that was started.', '400': 'There is no such job.' },
+  })
   @Post('jobs/:name/run')
   @HttpCode(HttpStatus.ACCEPTED)
   async run(
