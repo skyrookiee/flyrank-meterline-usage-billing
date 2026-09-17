@@ -1,5 +1,6 @@
 import { Controller, HttpCode, Post, Req } from '@nestjs/common';
 import type { RawBodyRequest } from '@nestjs/common';
+import { Described } from '../http/describe';
 import type { Request } from 'express';
 import { ServiceError } from '../errors/service-error';
 import { writeLog } from '../logging/logger';
@@ -29,6 +30,15 @@ export class WebhookController {
     private readonly action: ProviderEventAction,
   ) {}
 
+  @Described({
+    summary: 'The signed provider event',
+    description:
+      'The signature is checked over the raw bytes, the receipt is written before the effect runs, and an event that is older than the last one applied changes nothing.',
+    tags: ['billing'],
+    security: false,
+    body: { required: true, description: 'The event the provider signed.' },
+    responses: { '200': 'What was done with it.', '400': 'The signature could not be verified.' },
+  })
   @Post('stripe')
   @HttpCode(200)
   async receive(@Req() request: RawBodyRequest<Request>): Promise<ProviderEventAnswer> {
