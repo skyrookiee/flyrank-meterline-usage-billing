@@ -1,5 +1,6 @@
 import { Controller, Delete, Get, Param, Post, Req, Body } from '@nestjs/common';
 import type { Request } from 'express';
+import { Described } from '../http/describe';
 import { ServiceError } from '../errors/service-error';
 import { currentRequestContext } from '../http/request-context';
 import { principalOf } from './principal';
@@ -18,6 +19,14 @@ export class ApiKeyController {
   constructor(private readonly keys: ApiKeyService) {}
 
                                          
+  @Described({
+    summary: 'The keys the tenant calls with',
+    description:
+      'A key is shown once, at the moment it is made, and the store keeps only its digest.',
+    tags: ['identity'],
+    security: true,
+    responses: { '200': 'The keys, without their digests.', '201': 'The key, shown once.' },
+  })
   @Get()
   async list(@Req() request: Request): Promise<{ readonly items: readonly ApiKeySummary[] }> {
     const tenantId = principalOf(request).tenantId;
@@ -30,6 +39,14 @@ export class ApiKeyController {
                                                                                    
                                            
      
+  @Described({
+    summary: 'The keys the tenant calls with',
+    description:
+      'A key is shown once, at the moment it is made, and the store keeps only its digest.',
+    tags: ['identity'],
+    security: true,
+    responses: { '200': 'The keys, without their digests.', '201': 'The key, shown once.' },
+  })
   @Post()
   async create(@Req() request: Request, @Body() body: unknown): Promise<IssuedApiKey> {
     const principal = principalOf(request);
@@ -53,6 +70,16 @@ export class ApiKeyController {
   }
 
                                                        
+  @Described({
+    summary: 'Revokes a key',
+    description: 'A revoked key answers exactly as a key that never existed.',
+    tags: ['identity'],
+    security: true,
+    parameters: [
+      { name: 'id', in: 'path', required: true, description: 'The identifier of the key.' },
+    ],
+    responses: { '200': 'The key was revoked.', '404': 'There is no such key.' },
+  })
   @Delete(':id')
   async revoke(
     @Req() request: Request,

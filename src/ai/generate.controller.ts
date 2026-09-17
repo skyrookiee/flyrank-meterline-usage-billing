@@ -1,5 +1,6 @@
 import { Body, Controller, Post, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { Described } from '../http/describe';
 import { ServiceError } from '../errors/service-error';
 import { currentRequestContext } from '../http/request-context';
 import { principalOf } from '../identity/principal';
@@ -21,6 +22,19 @@ import { validateGeneratePayload } from './generate-payload';
 export class GenerateController {
   constructor(private readonly action: GenerateAction) {}
 
+  @Described({
+    summary: 'Bills one AI request',
+    description:
+      'The counts the provider reports are priced by category: the cached input is cheaper, and the reasoning tokens are priced once, inside the output count.',
+    tags: ['metering'],
+    security: true,
+    body: { required: true, description: 'The prompt.' },
+    responses: {
+      '201': 'The completion, the counts and the cost.',
+      '402': 'The cost budget would not allow it.',
+      '502': 'The provider could not answer.',
+    },
+  })
   @Post()
   async generate(
     @Req() request: Request,

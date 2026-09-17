@@ -30,7 +30,7 @@ interface PathItem {
   readonly responses: Readonly<Record<string, string>>;
 }
 
-const PATHS: Readonly<Record<string, PathItem>> = {
+export const PATHS: Readonly<Record<string, PathItem>> = {
   '/health': {
     summary: 'The liveness of the process',
     description:
