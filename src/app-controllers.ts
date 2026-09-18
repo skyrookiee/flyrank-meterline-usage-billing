@@ -1,6 +1,7 @@
 import { AdminController } from './operations/admin.controller';
 import { ApiKeyController } from './identity/api-key.controller';
 import { AuditController } from './operations/audit.controller';
+import { DashboardController } from './reporting/dashboard.controller';
 import { BillingController } from './payments/billing.controller';
 import { CheckoutController } from './payments/checkout.controller';
 import { GenerateController } from './ai/generate.controller';
@@ -33,6 +34,7 @@ export const SERVICE_CONTROLLERS = [
   AuditController,
   BillingController,
   CheckoutController,
+  DashboardController,
   GenerateController,
   HealthController,
   InvoiceController,

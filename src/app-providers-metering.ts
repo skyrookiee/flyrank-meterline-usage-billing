@@ -12,6 +12,8 @@ import type { Clock } from './clock';
 import type { ServiceConfiguration } from './config/configuration';
 import { SERVICE_CONFIGURATION } from './config/configuration';
 import { PlanCatalogue } from './costing/plan-catalogue';
+import { InvoiceService } from './invoicing/invoice-service';
+import { OperatorListing } from './operations/operator-listing';
 import { DatabaseClient } from './database/database-client';
 import { ReadLayer } from './database/read-layer';
 import { TenantStateReader } from './identity/tenant-state';
@@ -28,6 +30,7 @@ import { QuotaService } from './quota/quota-service';
 import { UsageReport } from './reporting/usage-report';
 import { Statement } from './reporting/statement';
 import { StatementLines } from './reporting/statement-lines';
+import { Dashboard } from './reporting/dashboard';
 
    
                                    
@@ -98,6 +101,12 @@ export function providers(): Provider[] {
         tenants: TenantStateReader,
         adjustments: UsageAdjustments,
       ) => new Statement(reads, catalogue, ledger, lines, tenants, adjustments),
+    },
+    {
+      provide: Dashboard,
+      inject: [UsageReport, InvoiceService, OperatorListing],
+      useFactory: (report: UsageReport, invoices: InvoiceService, alerts: OperatorListing) =>
+        new Dashboard(report, invoices, alerts),
     },
     {
       provide: QuotaService,
