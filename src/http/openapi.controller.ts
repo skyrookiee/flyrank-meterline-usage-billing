@@ -3,6 +3,7 @@ import { SERVICE_CONFIGURATION } from '../config/configuration';
 import type { ServiceConfiguration } from '../config/configuration';
 import { servedControllers } from '../app-controllers';
 import { ERROR_CATALOGUE } from '../errors/catalogue';
+import { Described } from './describe';
 import { contractDocument } from './openapi-builder';
 
    
@@ -20,6 +21,14 @@ export class OpenApiController {
     @Inject(SERVICE_CONFIGURATION) private readonly configuration: ServiceConfiguration,
   ) {}
 
+  @Described({
+    summary: 'The contract of the service',
+    description:
+      'The document that says what the service answers and how. It is built from the routes the service serves, so that it cannot be wrong about them.',
+    tags: ['operations'],
+    security: false,
+    responses: { '200': 'The contract.' },
+  })
   @Get()
   document(): Record<string, unknown> {
     return contractDocument({
