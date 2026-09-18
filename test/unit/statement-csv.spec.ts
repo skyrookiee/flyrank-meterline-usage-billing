@@ -28,8 +28,26 @@ function body(overrides: Partial<StatementBody> = {}): StatementBody {
     },
     plan: { code: 'pro', name: 'Pro', pricingVersion: 'v1' },
     dimensions: {
-      apiCall: { used: 3, limit: 1000, percentUsed: 0.3, costNano: 6_000_000, costUsd: '0.006000' },
-      aiToken: { used: 0, limit: 100000, percentUsed: 0, costNano: 0, costUsd: '0.000000' },
+      apiCall: {
+        used: 3,
+        limit: 1000,
+        remaining: 997,
+        percentUsed: 0.3,
+        costNano: 6_000_000,
+        costUsd: '0.006000',
+        overageNano: 0,
+        overageUsd: '0.000000',
+      },
+      aiToken: {
+        used: 0,
+        limit: 100000,
+        remaining: 100000,
+        percentUsed: 0,
+        costNano: 0,
+        costUsd: '0.000000',
+        overageNano: 0,
+        overageUsd: '0.000000',
+      },
     },
     lines: [
       {
@@ -53,8 +71,15 @@ function body(overrides: Partial<StatementBody> = {}): StatementBody {
       },
     ],
     hasMore: false,
-    totalCostNano: 4_000_000,
-    totalCostUsd: '0.004000',
+    totals: {
+      linesNano: 6_000_000,
+      linesUsd: '0.006000',
+      correctionsNano: -2_000_000,
+      correctionsUsd: '-0.002000',
+      costNano: 4_000_000,
+      costUsd: '0.004000',
+      currency: 'USD',
+    },
     pricing: {
       version: 'v1',
       apiCallNano: 2_000_000,

@@ -21,14 +21,25 @@ export interface StatementLine {
   readonly breakdown?: AiBreakdown;
 }
 
+   
+                                            
+  
+                                                                                           
+                                                                       
+   
 export interface StatementDimension {
   readonly used: number;
   readonly limit: number;
+                                                                                      
+  readonly remaining: number;
                                                                                          
   readonly percentUsed: number;
                                               
   readonly costNano: number;
   readonly costUsd: string;
+                                                               
+  readonly overageNano: number;
+  readonly overageUsd: string;
 }
 
    
@@ -66,9 +77,19 @@ export interface StatementBody {
   readonly nextCursor?: string;
                                                             
   readonly hasMore: boolean;
-                                                    
-  readonly totalCostNano: number;
-  readonly totalCostUsd: string;
+                                                        
+  readonly totals: {
+                                            
+    readonly linesNano: number;
+    readonly linesUsd: string;
+                                                                    
+    readonly correctionsNano: number;
+    readonly correctionsUsd: string;
+                                                      
+    readonly costNano: number;
+    readonly costUsd: string;
+    readonly currency: string;
+  };
   readonly pricing: PublishedPricing;
   readonly generatedAt: string;
 }

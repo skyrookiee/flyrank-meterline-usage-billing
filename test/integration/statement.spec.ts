@@ -126,11 +126,11 @@ describe('the monthly statement', () => {
     expect(body.dimensions.aiToken.limit).toBe(100_000);
     expect(body.dimensions.aiToken.costNano).toBe(667_200);
     expect(body.dimensions.aiToken.costUsd).toBe('0.000667');
-    expect(body.totalCostNano).toBe(4_667_200);
-    expect(body.totalCostUsd).toBe('0.004667');
+    expect(body.totals.costNano).toBe(4_667_200);
+    expect(body.totals.costUsd).toBe('0.004667');
 
     const summed = body.lines.reduce((total, line) => total + line.costNano, 0);
-    expect(body.totalCostNano).toBe(summed);
+    expect(body.totals.costNano).toBe(summed);
 
                                                                                   
     expect(body.pricing).toEqual({
@@ -156,7 +156,49 @@ describe('the monthly statement', () => {
     expect(statementBody.dimensions.apiCall.costNano).toBe(reportBody.dimensions.apiCall.costNano);
     expect(statementBody.dimensions.aiToken.used).toBe(reportBody.dimensions.aiToken.used);
     expect(statementBody.dimensions.aiToken.costNano).toBe(reportBody.dimensions.aiToken.costNano);
-    expect(statementBody.totalCostNano).toBe(reportBody.totals.costNano);
+    expect(statementBody.totals.costNano).toBe(reportBody.totals.costNano);
+  });
+
+  it('IT-RPT-07 speaks the same names as the report', async () => {
+    const owner = await tenant('Statement Names Co');
+    await call(owner, 'statement-names-1', '2026-10-12T09:14:22.118Z');
+
+    const statementBody = await statement.forTenant(owner, {});
+    const reportBody = await report.report(owner, {});
+
+    console.log('the names', Object.keys(statementBody.dimensions.apiCall));
+
+                                                                                        
+                                                                      
+    expect(Object.keys(statementBody.dimensions.apiCall).sort()).toEqual(
+      Object.keys(reportBody.dimensions.apiCall).sort(),
+    );
+                                                                
+    expect(statementBody.totals.costNano).toBe(reportBody.totals.costNano);
+    expect(statementBody.totals.costUsd).toBe(reportBody.totals.costUsd);
+    expect(statementBody.totals.currency).toBe(reportBody.totals.currency);
+
+                                                                                        
+                                                                
+    expect(statementBody.totals.linesNano).toBe(
+      statementBody.lines.reduce((total, line) => total + line.costNano, 0),
+    );
+    expect(statementBody.totals.correctionsNano).toBe(
+      statementBody.corrections.reduce((total, one) => total + one.costNanoDelta, 0),
+    );
+
+    expect(statementBody.dimensions.apiCall.remaining).toBe(
+      reportBody.dimensions.apiCall.remaining,
+    );
+    expect(statementBody.dimensions.aiToken.remaining).toBe(
+      reportBody.dimensions.aiToken.remaining,
+    );
+    expect(statementBody.dimensions.apiCall.overageNano).toBe(
+      reportBody.dimensions.apiCall.overageNano,
+    );
+    expect(statementBody.dimensions.aiToken.overageUsd).toBe(
+      reportBody.dimensions.aiToken.overageUsd,
+    );
   });
 
   it("IT-RPT-07 keeps one tenant's items out of another tenant's statement", async () => {
@@ -187,8 +229,8 @@ describe('the monthly statement', () => {
     expect(body.dimensions.apiCall.costNano).toBe(0);
     expect(body.dimensions.aiToken.used).toBe(0);
     expect(body.dimensions.aiToken.costNano).toBe(0);
-    expect(body.totalCostNano).toBe(0);
-    expect(body.totalCostUsd).toBe('0.000000');
+    expect(body.totals.costNano).toBe(0);
+    expect(body.totals.costUsd).toBe('0.000000');
     expect(body.period.start).toBe('2026-10-01T00:00:00.000Z');
   });
 

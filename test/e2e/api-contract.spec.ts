@@ -312,8 +312,10 @@ describe('the interface contract', () => {
       .set('Authorization', `Bearer ${session.accessToken}`);
     const body = answer.body as {
       readonly lines: readonly { readonly costNano: number; readonly costUsd: string }[];
-      readonly totalCostNano: number;
-      readonly totalCostUsd: string;
+      readonly totals: {
+        readonly costNano: number;
+        readonly costUsd: string;
+      };
       readonly pricing: { readonly version: string };
     };
 
@@ -321,8 +323,8 @@ describe('the interface contract', () => {
 
     expect(answer.status).toBe(200);
     expect(body.pricing.version).toBe('v1');
-    expect(body.totalCostNano).toBe(body.lines.reduce((sum, line) => sum + line.costNano, 0));
-    expect(body.totalCostUsd).toBe('0.002000');
+    expect(body.totals.costNano).toBe(body.lines.reduce((sum, line) => sum + line.costNano, 0));
+    expect(body.totals.costUsd).toBe('0.002000');
     expect(body.lines[0]?.costUsd).toBe('0.002000');
   });
 

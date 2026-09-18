@@ -12,7 +12,7 @@ import { findSubscription } from '../quota/subscription';
 import { REPORT_CURRENCY, REPORT_SCHEMA_VERSION, percentUsed, periodCode } from './report-envelope';
 import type { StatementLines } from './statement-lines';
 import type { StatementBody, StatementQuery } from './statement-types';
-import { resolvePeriod, boundsOf, summarise } from './usage-report-terms';
+import { additionalChargesOf, resolvePeriod, boundsOf, summarise } from './usage-report-terms';
 import type { PeriodBounds } from './usage-report-types';
 
 export * from './statement-types';
@@ -98,8 +98,18 @@ export class Statement {
       tenant: { id: tenantId, name: tenant.tenant.name, currency: REPORT_CURRENCY },
       plan: { code: plan.code, name: plan.name, pricingVersion: plan.prices.version },
       dimensions: {
-        apiCall: dimensionTotals(totals.apiCall.used, limits.apiCall, totals.apiCall.costNano),
-        aiToken: dimensionTotals(totals.aiToken.used, limits.aiToken, totals.aiToken.costNano),
+        apiCall: dimensionTotals(
+          totals.apiCall.used,
+          limits.apiCall,
+          totals.apiCall.costNano,
+          additionalChargesOf(totals, plan, 'api_call'),
+        ),
+        aiToken: dimensionTotals(
+          totals.aiToken.used,
+          limits.aiToken,
+          totals.aiToken.costNano,
+          additionalChargesOf(totals, plan, 'ai_token'),
+        ),
       },
       lines: page.lines,
       corrections: corrections.map((correction) => ({
@@ -112,8 +122,20 @@ export class Statement {
       })),
       ...(page.nextCursor === undefined ? {} : { nextCursor: page.nextCursor }),
       hasMore: page.hasMore,
-      totalCostNano: totals.totalCostNano,
-      totalCostUsd: renderTotal(totals.totalCostNano),
+      totals: {
+        linesNano: totals.totalCostNano,
+        linesUsd: renderTotal(totals.totalCostNano),
+        correctionsNano: corrections.reduce(
+          (total, correction) => total + correction.costNanoDelta,
+          0,
+        ),
+        correctionsUsd: renderTotal(
+          corrections.reduce((total, correction) => total + correction.costNanoDelta, 0),
+        ),
+        costNano: totals.totalCostNano,
+        costUsd: renderTotal(totals.totalCostNano),
+        currency: REPORT_CURRENCY,
+      },
       pricing: publishedPricing(plan.prices),
       generatedAt: new Date().toISOString(),
     };
@@ -153,23 +175,36 @@ function dimensionOf(raw: unknown): string | undefined {
   });
 }
 
+   
+                                            
+  
+                                                                                      
+                                                                            
+   
 function dimensionTotals(
   used: number,
   limit: number,
   costNano: number,
+  overageNano: number,
 ): {
   used: number;
   limit: number;
+  remaining: number;
   percentUsed: number;
   costNano: number;
   costUsd: string;
+  overageNano: number;
+  overageUsd: string;
 } {
   return {
     used,
     limit,
+    remaining: limit - used,
     percentUsed: percentUsed(used, limit),
     costNano,
     costUsd: renderTotal(costNano),
+    overageNano,
+    overageUsd: renderTotal(overageNano),
   };
 }
 

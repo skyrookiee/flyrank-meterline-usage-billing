@@ -21,6 +21,9 @@ export interface StatementDimensionView {
                                               
   readonly costNano: number;
   readonly costUsd: string;
+                                                               
+  readonly overageNano: number;
+  readonly overageUsd: string;
 }
 
                                                             
@@ -83,21 +86,28 @@ export function statementView(body: StatementBody): StatementView {
       linesUsd: renderUsd(linesNano),
       correctionsNano,
       correctionsUsd: renderUsd(correctionsNano),
-      costNano: body.totalCostNano,
-      costUsd: body.totalCostUsd,
-      currency: body.tenant.currency,
+      costNano: body.totals.costNano,
+      costUsd: body.totals.costUsd,
+      currency: body.totals.currency,
     },
     pricing: body.pricing,
   };
 }
 
+   
+                                                     
+  
+                                                                       
+   
 function dimensionOf(dimension: StatementBody['dimensions']['apiCall']): StatementDimensionView {
   return {
     used: dimension.used,
     limit: dimension.limit,
-    remaining: dimension.limit - dimension.used,
+    remaining: dimension.remaining,
     percentUsed: dimension.percentUsed,
     costNano: dimension.costNano,
-    costUsd: renderUsd(dimension.costNano),
+    costUsd: dimension.costUsd,
+    overageNano: dimension.overageNano,
+    overageUsd: dimension.overageUsd,
   };
 }

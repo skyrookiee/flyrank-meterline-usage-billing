@@ -178,7 +178,7 @@ describe('the report and the statement as documents', () => {
       await request(server)
         .get('/v1/statements')
         .set('Authorization', `Bearer ${session.accessToken}`)
-    ).body as { totalCostUsd: string };
+    ).body as { totals: { costUsd: string } };
     const page = await request(server)
       .get('/v1/statements.html')
       .set('Authorization', `Bearer ${session.accessToken}`);
@@ -186,10 +186,10 @@ describe('the report and the statement as documents', () => {
       .get('/v1/statements.csv')
       .set('Authorization', `Bearer ${session.accessToken}`);
 
-    console.log('the money', json.totalCostUsd);
+    console.log('the money', json.totals.costUsd);
 
-    expect(page.text).toContain(json.totalCostUsd);
-    expect(sheet.text).toContain(json.totalCostUsd);
+    expect(page.text).toContain(json.totals.costUsd);
+    expect(sheet.text).toContain(json.totals.costUsd);
   });
 
   it('RPT-01 keeps another tenant out of the documents', async () => {

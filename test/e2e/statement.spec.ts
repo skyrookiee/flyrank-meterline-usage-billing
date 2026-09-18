@@ -53,8 +53,10 @@ interface StatementBody {
     readonly aiToken: { readonly used: number; readonly limit: number; readonly costNano: number };
   };
   readonly lines: readonly StatementLine[];
-  readonly totalCostNano: number;
-  readonly totalCostUsd: string;
+  readonly totals: {
+    readonly costNano: number;
+    readonly costUsd: string;
+  };
   readonly pricing: { readonly version: string };
   readonly generatedAt: string;
 }
@@ -142,8 +144,8 @@ describe('the monthly statement', () => {
     expect(body.dimensions.apiCall.limit).toBe(1000);
     expect(body.dimensions.apiCall.costNano).toBe(2000000);
     expect(body.dimensions.aiToken.used).toBe(0);
-    expect(body.totalCostNano).toBe(body.lines.reduce((total, line) => total + line.costNano, 0));
-    expect(body.totalCostUsd).toBe('0.002000');
+    expect(body.totals.costNano).toBe(body.lines.reduce((total, line) => total + line.costNano, 0));
+    expect(body.totals.costUsd).toBe('0.002000');
     expect(body.pricing.version).toBe('v1');
     expect(body.generatedAt).toEqual(expect.any(String));
 
@@ -159,7 +161,7 @@ describe('the monthly statement', () => {
 
     expect(reported.dimensions.apiCall.used).toBe(body.dimensions.apiCall.used);
     expect(reported.dimensions.apiCall.costNano).toBe(body.dimensions.apiCall.costNano);
-    expect(reported.totals.costNano).toBe(body.totalCostNano);
+    expect(reported.totals.costNano).toBe(body.totals.costNano);
   });
 
   it('E2E-RPT-06 keeps another customer out of the statement and refuses a call with no token', async () => {
@@ -173,7 +175,7 @@ describe('the monthly statement', () => {
 
     expect(theirs.status).toBe(200);
     expect(theirBody.lines).toHaveLength(0);
-    expect(theirBody.totalCostNano).toBe(0);
+    expect(theirBody.totals.costNano).toBe(0);
 
     const anonymous = await request(server).get('/v1/statements');
     const failure = anonymous.body as FailureBody;
