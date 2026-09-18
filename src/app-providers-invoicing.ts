@@ -14,6 +14,7 @@ import { AuditStore } from './operations/audit-store';
 import { UsageLedger } from './metering/usage-ledger';
 import { UsageAdjustments } from './metering/usage-adjustments';
 import { CreditNotes } from './invoicing/credit-notes';
+import { InvoiceNoticeStore } from './invoicing/invoice-notice';
 
    
                                              
@@ -71,10 +72,19 @@ export function providers(): Provider[] {
         ),
     },
     {
+      provide: InvoiceNoticeStore,
+      inject: [DatabaseClient],
+      useFactory: (database: DatabaseClient) => new InvoiceNoticeStore(database),
+    },
+    {
       provide: InvoiceFinalizeJob,
-      inject: [InvoiceStore, InvoiceService, CLOCK],
-      useFactory: (store: InvoiceStore, invoices: InvoiceService, clock: Clock) =>
-        new InvoiceFinalizeJob(store, invoices, clock),
+      inject: [InvoiceStore, InvoiceService, CLOCK, InvoiceNoticeStore],
+      useFactory: (
+        store: InvoiceStore,
+        invoices: InvoiceService,
+        clock: Clock,
+        notices: InvoiceNoticeStore,
+      ) => new InvoiceFinalizeJob(store, invoices, clock, notices),
     },
   ];
 }
