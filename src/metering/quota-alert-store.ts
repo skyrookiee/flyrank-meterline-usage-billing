@@ -22,12 +22,12 @@ export const QUOTA_NOTICE_MESSAGE = 'quota_threshold';
                                             
 const ALERT_STATEMENT = `
   INSERT INTO alerts (
-    tenant_id, alert_type, severity, message,
+    tenant_id, alert_type, severity, message, dedupe_key,
     usage_dimension, threshold_percent, used_quantity, limit_quantity, period_start, period_end
   )
-  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-  ON CONFLICT (tenant_id, usage_dimension, threshold_percent, period_start)
-    WHERE alert_type = 'quota_threshold'
+  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+  ON CONFLICT (tenant_id, dedupe_key)
+    WHERE dedupe_key IS NOT NULL
   DO NOTHING
 `;
 
@@ -72,6 +72,7 @@ export class QuotaAlertStore implements QuotaAlertWriter {
         ALERT_TYPE,
         severityOf(notice.threshold),
         messageOf(notice),
+        dedupeKeyOf(notice),
         notice.dimension,
         notice.threshold,
         notice.used,
@@ -111,6 +112,16 @@ export class QuotaAlertStore implements QuotaAlertWriter {
 
 function severityOf(threshold: number): string {
   return threshold >= 100 ? 'critical' : 'warning';
+}
+
+   
+                                 
+  
+                                                                                         
+                                                            
+   
+function dedupeKeyOf(notice: QuotaNotice): string {
+  return `${ALERT_TYPE}:${notice.dimension}:${notice.threshold}:${notice.periodStart.toISOString()}`;
 }
 
 function dimensionName(dimension: UsageDimension): string {
