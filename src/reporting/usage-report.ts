@@ -142,14 +142,6 @@ export class UsageReport {
       budget,
       links: reportLinks(period),
       generatedAt: now.toISOString(),
-
-      totalCostNano: totals.totalCostNano,
-      totalCostUsd: renderUsd(totals.totalCostNano),
-      overageCostNano: overageCostNano,
-      overageCostUsd: renderUsd(overageCostNano),
-      projectedCostNano: projectedCostNano,
-      projectedCostUsd: renderUsd(projectedCostNano),
-      aiCostBudget: budget,
     };
   }
 

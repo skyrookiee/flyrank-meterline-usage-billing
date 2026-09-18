@@ -40,6 +40,6 @@ it('IT-RPT-04 keeps a cost that is not a whole cent exact on both sides', async 
   expect(body.dimensions.aiToken.costNano).toBe(2_222_221);
   expect(stored[0]?.costNano).toBe(2_222_221);
   expect(summed.aiToken.costNano).toBe(2_222_221);
-  expect(body.totalCostNano).toBe(2_222_221);
+  expect(body.totals.costNano).toBe(2_222_221);
   expect(body.dimensions.aiToken.costUsd).toBe('0.002222');
 });

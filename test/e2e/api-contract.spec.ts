@@ -94,9 +94,11 @@ interface ReportBody {
       readonly costUsd: string;
     };
   };
-  readonly totalCostNano: number;
-  readonly totalCostUsd: string;
-  readonly aiCostBudget: {
+  readonly totals: {
+    readonly costNano: number;
+    readonly costUsd: string;
+  };
+  readonly budget: {
     readonly limitNano: number;
     readonly usedNano: number;
     readonly remainingNano: number;
@@ -281,16 +283,16 @@ describe('the interface contract', () => {
     expect(body.dimensions.apiCall.used).toBe(1);
     expect(body.dimensions.apiCall.limit).toBe(FREE_CALLS);
     expect(body.dimensions.apiCall.costNano).toBe(FREE_CALL_PRICE);
-    expect(body.totalCostNano).toBe(FREE_CALL_PRICE);
-    expect(body.totalCostUsd).toBe('0.002000');
+    expect(body.totals.costNano).toBe(FREE_CALL_PRICE);
+    expect(body.totals.costUsd).toBe('0.002000');
 
     for (const amount of [
       body.dimensions.apiCall.costNano,
       body.dimensions.aiToken.costNano,
-      body.totalCostNano,
-      body.aiCostBudget.limitNano,
-      body.aiCostBudget.usedNano,
-      body.aiCostBudget.remainingNano,
+      body.totals.costNano,
+      body.budget.limitNano,
+      body.budget.usedNano,
+      body.budget.remainingNano,
     ]) {
       expect(Number.isSafeInteger(amount)).toBe(true);
     }
@@ -298,7 +300,7 @@ describe('the interface contract', () => {
     for (const amount of [
       body.dimensions.apiCall.costUsd,
       body.dimensions.aiToken.costUsd,
-      body.totalCostUsd,
+      body.totals.costUsd,
     ]) {
       expect(amount).toMatch(/^-?\d+\.\d{6}$/);
     }
@@ -332,7 +334,7 @@ describe('the interface contract', () => {
 
     console.log('the report', JSON.stringify(body));
 
-    expect(body['schemaVersion']).toBe('2.0');
+    expect(body['schemaVersion']).toBe('3.0');
     expect(body['documentType']).toBe('usage-report');
 
     const tenant = body['tenant'] as Record<string, unknown>;
@@ -360,9 +362,9 @@ describe('the interface contract', () => {
     expect(links['self']).toEqual(expect.any(String));
     expect(links['statement']).toEqual(expect.any(String));
 
-    expect(body['totalCostNano']).toBe(2_000_000);
-    expect(body['totalCostUsd']).toBe('0.002000');
-    expect(body['aiCostBudget']).toBeDefined();
+    expect(totals['costNano']).toBe(2_000_000);
+    expect(totals['costUsd']).toBe('0.002000');
+    expect(body['budget']).toBeDefined();
   });
 
   it('E2E-CTR-01 pages the statement and filters it by dimension', async () => {

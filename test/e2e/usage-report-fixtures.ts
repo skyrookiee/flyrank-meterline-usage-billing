@@ -43,12 +43,20 @@ export interface ReportBody {
     readonly apiCall: DimensionBody;
     readonly aiToken: DimensionBody;
   };
-  readonly totalCostNano: number;
-  readonly totalCostUsd: string;
-  readonly aiCostBudget: {
+  readonly totals: {
+    readonly costNano: number;
+    readonly costUsd: string;
+    readonly overageNano: number;
+    readonly overageUsd: string;
+    readonly projectedNano: number;
+    readonly projectedUsd: string;
+    readonly currency: string;
+  };
+  readonly budget: {
     readonly limitNano: number;
     readonly usedNano: number;
     readonly remainingNano: number;
+    readonly remainingUsd: string;
   };
   readonly generatedAt: string;
 }

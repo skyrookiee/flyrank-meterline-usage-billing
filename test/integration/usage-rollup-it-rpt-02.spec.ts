@@ -51,7 +51,7 @@ it('IT-RPT-02 states the report, the rollup and the sum of the events as the sam
   expect(body.dimensions.apiCall.costNano).toBe(summed.apiCall.costNano);
   expect(body.dimensions.aiToken.used).toBe(summed.aiToken.quantity);
   expect(body.dimensions.aiToken.costNano).toBe(summed.aiToken.costNano);
-  expect(body.totalCostNano).toBe(summed.totalCostNano);
+  expect(body.totals.costNano).toBe(summed.totalCostNano);
 
   expect(stored.find((row) => row.dimension === 'api_call')?.quantity).toBe(
     body.dimensions.apiCall.used,
@@ -67,7 +67,7 @@ it('IT-RPT-02 states the report, the rollup and the sum of the events as the sam
   );
 
   const storedTotal = stored.reduce((sum, row) => sum + row.costNano, 0);
-  expect(storedTotal).toBe(body.totalCostNano);
+  expect(storedTotal).toBe(body.totals.costNano);
 });
 
 it('IT-RPT-02 leaves the report unchanged when a rollup row is removed', async () => {
@@ -80,7 +80,7 @@ it('IT-RPT-02 leaves the report unchanged when a rollup row is removed', async (
 
   const after = await report.report(owner, {});
 
-  expect(after.totalCostNano).toBe(before.totalCostNano);
+  expect(after.totals.costNano).toBe(before.totals.costNano);
   expect(after.dimensions.apiCall.used).toBe(before.dimensions.apiCall.used);
   expect(await storedRows(owner)).toEqual([]);
 });

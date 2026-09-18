@@ -156,7 +156,7 @@ describe('the monthly statement', () => {
     expect(statementBody.dimensions.apiCall.costNano).toBe(reportBody.dimensions.apiCall.costNano);
     expect(statementBody.dimensions.aiToken.used).toBe(reportBody.dimensions.aiToken.used);
     expect(statementBody.dimensions.aiToken.costNano).toBe(reportBody.dimensions.aiToken.costNano);
-    expect(statementBody.totalCostNano).toBe(reportBody.totalCostNano);
+    expect(statementBody.totalCostNano).toBe(reportBody.totals.costNano);
   });
 
   it("IT-RPT-07 keeps one tenant's items out of another tenant's statement", async () => {

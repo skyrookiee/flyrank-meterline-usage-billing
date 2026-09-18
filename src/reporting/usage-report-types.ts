@@ -95,21 +95,6 @@ export interface UsageReportBody {
   readonly budget: BudgetReport;
   readonly links: ReportLinks;
   readonly generatedAt: string;
-
-                                                   
-  readonly totalCostNano: number;
-                                                  
-  readonly totalCostUsd: string;
-                                                      
-  readonly overageCostNano: number;
-                                                     
-  readonly overageCostUsd: string;
-                                                        
-  readonly projectedCostNano: number;
-                                                       
-  readonly projectedCostUsd: string;
-                                          
-  readonly aiCostBudget: BudgetReport;
 }
 
 export interface ReportQuery {

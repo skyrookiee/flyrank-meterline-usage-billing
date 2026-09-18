@@ -51,7 +51,7 @@ interface ReportBody {
     readonly apiCall: { readonly limit: number };
     readonly aiToken: { readonly limit: number };
   };
-  readonly aiCostBudget: { readonly limitNano: number };
+  readonly budget: { readonly limitNano: number };
 }
 
 interface SubscriptionRow {
@@ -145,7 +145,7 @@ describe('the subscription lifecycle, end to end', () => {
     expect(before.plan.code).toBe('free');
     expect(before.dimensions.apiCall.limit).toBe(FREE_CALLS);
     expect(before.dimensions.aiToken.limit).toBe(FREE_TOKENS);
-    expect(before.aiCostBudget.limitNano).toBe(FREE_BUDGET);
+    expect(before.budget.limitNano).toBe(FREE_BUDGET);
 
     const response = await deliver(
       JSON.stringify({
@@ -174,7 +174,7 @@ describe('the subscription lifecycle, end to end', () => {
     expect(after.plan.code).toBe('pro');
     expect(after.dimensions.apiCall.limit).toBe(PRO_CALLS);
     expect(after.dimensions.aiToken.limit).toBe(PRO_TOKENS);
-    expect(after.aiCostBudget.limitNano).toBe(PRO_BUDGET);
+    expect(after.budget.limitNano).toBe(PRO_BUDGET);
   });
 
   it('E2E-PAY-10 answers the next request against the allowance the plan change left', async () => {
@@ -286,6 +286,6 @@ describe('the subscription lifecycle, end to end', () => {
     expect(after.dimensions.apiCall.limit).toBeLessThan(PRO_CALLS);
     expect(after.dimensions.aiToken.limit).toBeGreaterThanOrEqual(FREE_TOKENS);
     expect(after.dimensions.aiToken.limit).toBeLessThan(PRO_TOKENS);
-    expect(after.aiCostBudget.limitNano).toBe(FREE_BUDGET);
+    expect(after.budget.limitNano).toBe(FREE_BUDGET);
   });
 });

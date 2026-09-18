@@ -122,8 +122,8 @@ interface ReportBody {
     readonly apiCall: { readonly used: number; readonly limit: number; readonly costNano: number };
     readonly aiToken: { readonly used: number; readonly limit: number; readonly costNano: number };
   };
-  readonly totalCostNano: number;
-  readonly aiCostBudget: { readonly limitNano: number; readonly remainingNano: number };
+  readonly totals: { readonly costNano: number };
+  readonly budget: { readonly limitNano: number; readonly remainingNano: number };
 }
 
 interface SubscriptionBody {
@@ -274,7 +274,7 @@ describe('the payment journey, end to end', () => {
     expect(journey.afterReport.dimensions.apiCall.limit).toBe(PRO_CALLS);
     expect(journey.afterReport.plan.code).toBe('pro');
 
-    expect(journey.recomputedBill).toBe(journey.afterReport.totalCostNano);
+    expect(journey.recomputedBill).toBe(journey.afterReport.totals.costNano);
     expect(journey.recomputedBill).toBe(
       PRO_CALL_PRICE +
         (INPUT_TOKENS - CACHED_TOKENS) * FRESH_INPUT_PRICE +
@@ -287,7 +287,7 @@ describe('the payment journey, end to end', () => {
     expect(journey.replay.duplicate).toBe(true);
     expect(journey.receiptsAfterReplay).toBe(1);
     expect(journey.afterReplay.planCode).toBe(journey.afterUpgrade.planCode);
-    expect(journey.afterReplayReport.totalCostNano).toBe(journey.afterReport.totalCostNano);
+    expect(journey.afterReplayReport.totals.costNano).toBe(journey.afterReport.totals.costNano);
 
                                                                                     
     expect(journey.forgeries.map((answer) => answer.status)).toEqual([400, 400, 400]);
@@ -778,7 +778,7 @@ function summarise(journey: Journey): JourneySummary {
     afterUpgrade: journey.afterUpgrade.planCode,
     allowancesAfterUpgrade: String(journey.afterReport.dimensions.apiCall.limit),
     recomputedBill: journey.recomputedBill,
-    reportedBill: journey.afterReport.totalCostNano,
+    reportedBill: journey.afterReport.totals.costNano,
     replayOutcome: journey.replay.outcome,
     replayDuplicate: journey.replay.duplicate,
     forgeryCodes: journey.forgeries.map((answer) => answer.body.error.code),

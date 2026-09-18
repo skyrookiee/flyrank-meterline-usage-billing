@@ -75,21 +75,6 @@ function body(overrides: Partial<UsageReportBody> = {}): UsageReportBody {
       invoice: '/v1/invoices?period=2026-11',
     },
     generatedAt: '2026-11-30T12:00:00.000Z',
-    totalCostNano: 6_000_000,
-    totalCostUsd: '0.006000',
-    overageCostNano: 0,
-    overageCostUsd: '0.000000',
-    projectedCostNano: 12_000_000,
-    projectedCostUsd: '0.012000',
-    aiCostBudget: {
-      limitNano: 500_000_000,
-      limitUsd: '0.500000',
-      usedNano: 0,
-      usedUsd: '0.000000',
-      remainingNano: 500_000_000,
-      remainingUsd: '0.500000',
-      percentUsed: 0,
-    },
     ...overrides,
   };
 }

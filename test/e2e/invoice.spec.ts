@@ -167,12 +167,12 @@ describe('the invoice', () => {
 
     const report = (
       await request(server).get('/v1/usage').set('Authorization', `Bearer ${session.accessToken}`)
-    ).body as { readonly totalCostNano: number; readonly totalCostUsd: string };
+    ).body as { readonly totals: { readonly costNano: number; readonly costUsd: string } };
 
-    console.log('the report total', report.totalCostNano, report.totalCostUsd);
+    console.log('the report total', report.totals.costNano, report.totals.costUsd);
 
-    expect(invoice.totals.totalNano).toBe(report.totalCostNano);
-    expect(invoice.totals.totalUsd).toBe(report.totalCostUsd);
+    expect(invoice.totals.totalNano).toBe(report.totals.costNano);
+    expect(invoice.totals.totalUsd).toBe(report.totals.costUsd);
   });
 
   it('INV-01 renders the same figures as a page, a PDF and a spreadsheet', async () => {

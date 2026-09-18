@@ -72,6 +72,7 @@ export const ALERTS_COLUMNS = [
   { name: 'limit_quantity', type: 'int8', nullable: 'YES', default: null },
   { name: 'period_start', type: 'timestamptz', nullable: 'YES', default: null },
   { name: 'period_end', type: 'timestamptz', nullable: 'YES', default: null },
+  { name: 'dedupe_key', type: 'text', nullable: 'YES', default: null },
 ];
 
 export interface Refusal {

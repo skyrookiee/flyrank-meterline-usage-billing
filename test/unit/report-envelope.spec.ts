@@ -53,7 +53,7 @@ describe('the shape every report is published in', () => {
   });
 
   it('UT-RPT-01 carries a version and a currency', () => {
-    expect(REPORT_SCHEMA_VERSION).toBe('2.0');
+    expect(REPORT_SCHEMA_VERSION).toBe('3.0');
     expect(REPORT_CURRENCY).toBe('USD');
   });
 });

@@ -92,13 +92,13 @@ describe('the usage report', () => {
     expect(body.dimensions.aiToken.costNano).toBe(667_200);
     expect(body.dimensions.aiToken.costUsd).toBe('0.000667');
 
-    expect(body.totalCostNano).toBe(4_667_200);
-    expect(body.totalCostUsd).toBe('0.004667');
+    expect(body.totals.costNano).toBe(4_667_200);
+    expect(body.totals.costUsd).toBe('0.004667');
 
-    expect(body.aiCostBudget.limitNano).toBe(500_000_000);
-    expect(body.aiCostBudget.usedNano).toBe(667_200);
-    expect(body.aiCostBudget.remainingNano).toBe(499_332_800);
-    expect(body.aiCostBudget.remainingUsd).toBe('0.499333');
+    expect(body.budget.limitNano).toBe(500_000_000);
+    expect(body.budget.usedNano).toBe(667_200);
+    expect(body.budget.remainingNano).toBe(499_332_800);
+    expect(body.budget.remainingUsd).toBe('0.499333');
   });
 
   it('IT-RPT-01 leaves the store exactly as it found it', async () => {
@@ -130,11 +130,11 @@ describe('the usage report', () => {
 
     expect(firstBody.dimensions.apiCall.used).toBe(5);
     expect(firstBody.dimensions.apiCall.costNano).toBe(10_000_000);
-    expect(firstBody.totalCostNano).toBe(10_000_000);
+    expect(firstBody.totals.costNano).toBe(10_000_000);
 
     expect(secondBody.dimensions.apiCall.used).toBe(7);
     expect(secondBody.dimensions.aiToken.used).toBe(100);
-    expect(secondBody.totalCostNano).toBe(14_030_000);
+    expect(secondBody.totals.costNano).toBe(14_030_000);
   });
 
   it('IT-RPT-03 reads zeroes for a period with no usage', async () => {
@@ -149,9 +149,9 @@ describe('the usage report', () => {
     expect(body.dimensions.aiToken.used).toBe(0);
     expect(body.dimensions.aiToken.limit).toBe(100_000);
     expect(body.dimensions.aiToken.remaining).toBe(100_000);
-    expect(body.totalCostNano).toBe(0);
-    expect(body.aiCostBudget.usedNano).toBe(0);
-    expect(body.aiCostBudget.remainingNano).toBe(500_000_000);
+    expect(body.totals.costNano).toBe(0);
+    expect(body.budget.usedNano).toBe(0);
+    expect(body.budget.remainingNano).toBe(500_000_000);
   });
 
   it('IT-RPT-03 reads an earlier period as itself', async () => {
@@ -169,10 +169,10 @@ describe('the usage report', () => {
     expect(earlier.period.start).toBe('2026-09-01T00:00:00.000Z');
     expect(earlier.period.end).toBe('2026-10-01T00:00:00.000Z');
     expect(earlier.dimensions.apiCall.used).toBe(4);
-    expect(earlier.totalCostNano).toBe(8_000_000);
+    expect(earlier.totals.costNano).toBe(8_000_000);
 
     expect(current.dimensions.apiCall.used).toBe(9);
-    expect(current.totalCostNano).toBe(18_000_000);
+    expect(current.totals.costNano).toBe(18_000_000);
   });
 
   it('IT-RPT-03 refuses a period the tenant does not hold, and tells it apart from a bad one', async () => {
@@ -197,7 +197,7 @@ describe('the usage report', () => {
     expect(body.dimensions.apiCall.used).toBe(2000);
     expect(body.dimensions.apiCall.limit).toBe(1000);
     expect(body.dimensions.apiCall.remaining).toBe(-1000);
-    expect(body.totalCostNano).toBe(4_000_000_000);
+    expect(body.totals.costNano).toBe(4_000_000_000);
   });
 
   it('IT-RPT-03 says there is nothing to report for a tenant with no subscription', async () => {

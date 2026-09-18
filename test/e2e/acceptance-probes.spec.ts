@@ -77,7 +77,7 @@ interface ReportBody {
     readonly apiCall: { readonly used: number; readonly limit: number; readonly costNano: number };
     readonly aiToken: { readonly used: number; readonly limit: number; readonly costNano: number };
   };
-  readonly totalCostNano: number;
+  readonly totals: { readonly costNano: number };
 }
 
 interface AiBody {
@@ -302,7 +302,7 @@ describe('the acceptance probes', () => {
     expect(body.cost.breakdown['outputNano']).toBe(body.usage.outputTokens * OUTPUT_TOKEN_PRICE);
 
     const reported = await report(owner);
-    expect(reported.totalCostNano).toBe(byHand);
+    expect(reported.totals.costNano).toBe(byHand);
     expect(reported.dimensions.aiToken.costNano).toBe(byHand);
   });
 

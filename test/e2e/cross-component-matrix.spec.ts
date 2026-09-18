@@ -66,7 +66,7 @@ interface ReportBody {
     readonly apiCall: { readonly used: number; readonly limit: number; readonly costNano: number };
     readonly aiToken: { readonly used: number; readonly limit: number; readonly costNano: number };
   };
-  readonly totalCostNano: number;
+  readonly totals: { readonly costNano: number };
 }
 
 interface AiBody {
@@ -216,9 +216,9 @@ describe('the cross-component matrix', () => {
 
       expect(earlierReport.dimensions.apiCall.used).toBe(1);
       expect(earlierReport.dimensions.apiCall.costNano).toBe(FREE_CALL_PRICE);
-      expect(earlierReport.totalCostNano).toBe(FREE_CALL_PRICE);
+      expect(earlierReport.totals.costNano).toBe(FREE_CALL_PRICE);
       expect(laterReport.dimensions.apiCall.used).toBe(0);
-      expect(laterReport.totalCostNano).toBe(0);
+      expect(laterReport.totals.costNano).toBe(0);
       expect(before).toBe(1);
     });
 
@@ -251,7 +251,7 @@ describe('the cross-component matrix', () => {
 
                                                            
       const body = await report(tokenFor(owner));
-      expect(body.totalCostNano).toBe(FREE_CALL_PRICE + PRO_CALL_PRICE);
+      expect(body.totals.costNano).toBe(FREE_CALL_PRICE + PRO_CALL_PRICE);
     });
 
     it('E2E-REL-01 a subscription deletion returns the tenant to the base plan without changing the total', async () => {
@@ -282,7 +282,7 @@ describe('the cross-component matrix', () => {
       expect(after.dimensions.aiToken.limit).toBeLessThan(PRO_TOKENS);
 
                                                                                         
-      expect(after.totalCostNano).toBe(before.totalCostNano);
+      expect(after.totals.costNano).toBe(before.totals.costNano);
       expect(stored).toHaveLength(1);
       expect(stored[0]?.costNano).toBe(PRO_CALL_PRICE);
     });
@@ -359,7 +359,7 @@ describe('the cross-component matrix', () => {
 
       expect(stored).toHaveLength(1);
       expect(body.dimensions.aiToken.used).toBe(1552);
-      expect(body.totalCostNano).toBe(AI_COST);
+      expect(body.totals.costNano).toBe(AI_COST);
     });
 
     it('E2E-REL-02 two tenants usage interleaved in one period stays separated', async () => {
@@ -396,8 +396,8 @@ describe('the cross-component matrix', () => {
       expect(secondEvents).toHaveLength(1);
       expect(firstReport.dimensions.apiCall.used).toBe(2);
       expect(secondReport.dimensions.apiCall.used).toBe(1);
-      expect(firstReport.totalCostNano).toBe(2 * FREE_CALL_PRICE);
-      expect(secondReport.totalCostNano).toBe(FREE_CALL_PRICE);
+      expect(firstReport.totals.costNano).toBe(2 * FREE_CALL_PRICE);
+      expect(secondReport.totals.costNano).toBe(FREE_CALL_PRICE);
 
                                                   
       expect(JSON.stringify(firstReport)).not.toContain(secondEvents[0]?.id ?? '');
@@ -406,7 +406,7 @@ describe('the cross-component matrix', () => {
       const all = await application.query(
         "SELECT count(*), sum(cost_nano) FROM usage_events WHERE idempotency_key LIKE 'interleaved-%'",
       );
-      expect(firstReport.totalCostNano + secondReport.totalCostNano).toBe(
+      expect(firstReport.totals.costNano + secondReport.totals.costNano).toBe(
         Number(all.rows[0]?.['sum']),
       );
     });

@@ -103,7 +103,7 @@ describe('the correction of a recorded event', () => {
   it('COR-01 records the correction and moves the figures of the period', async () => {
     const before = (
       await request(server).get('/v1/usage').set('Authorization', `Bearer ${session.accessToken}`)
-    ).body as { totalCostNano: number };
+    ).body as { totals: { costNano: number } };
 
     const answer = await request(server)
       .post(`/v1/usage/events/${eventId}/correct`)
@@ -126,11 +126,11 @@ describe('the correction of a recorded event', () => {
 
     const after = (
       await request(server).get('/v1/usage').set('Authorization', `Bearer ${session.accessToken}`)
-    ).body as { totalCostNano: number };
+    ).body as { totals: { costNano: number } };
 
-    console.log('the total before', before.totalCostNano, 'and after', after.totalCostNano);
+    console.log('the total before', before.totals.costNano, 'and after', after.totals.costNano);
 
-    expect(after.totalCostNano).toBe(before.totalCostNano - 2_000_000);
+    expect(after.totals.costNano).toBe(before.totals.costNano - 2_000_000);
   });
 
   it('COR-01 leaves the recorded event itself alone', async () => {

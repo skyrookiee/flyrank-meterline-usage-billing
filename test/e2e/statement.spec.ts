@@ -154,12 +154,12 @@ describe('the monthly statement', () => {
       readonly dimensions: {
         readonly apiCall: { readonly used: number; readonly costNano: number };
       };
-      readonly totalCostNano: number;
+      readonly totals: { readonly costNano: number };
     };
 
     expect(reported.dimensions.apiCall.used).toBe(body.dimensions.apiCall.used);
     expect(reported.dimensions.apiCall.costNano).toBe(body.dimensions.apiCall.costNano);
-    expect(reported.totalCostNano).toBe(body.totalCostNano);
+    expect(reported.totals.costNano).toBe(body.totalCostNano);
   });
 
   it('E2E-RPT-06 keeps another customer out of the statement and refuses a call with no token', async () => {

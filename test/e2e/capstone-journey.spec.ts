@@ -201,9 +201,11 @@ interface ReportBody {
     readonly apiCall: DimensionReport;
     readonly aiToken: DimensionReport;
   };
-  readonly totalCostNano: number;
-  readonly totalCostUsd: string;
-  readonly aiCostBudget: {
+  readonly totals: {
+    readonly costNano: number;
+    readonly costUsd: string;
+  };
+  readonly budget: {
     readonly limitNano: number;
     readonly usedNano: number;
     readonly remainingNano: number;
@@ -339,15 +341,13 @@ describe('the capstone journey, end to end', () => {
                                                                                
     const listedCost = journey.eventPage.body.items.reduce((sum, event) => sum + event.costNano, 0);
     expect(listedCost).toBe(FREE_CALL_PRICE + journey.recomputedCost);
-    expect(journey.report.body.totalCostNano).toBe(listedCost);
-    expect(journey.report.body.totalCostUsd).toBe('0.002667');
+    expect(journey.report.body.totals.costNano).toBe(listedCost);
+    expect(journey.report.body.totals.costUsd).toBe('0.002667');
 
                                                                   
-    expect(journey.report.body.aiCostBudget.usedNano).toBe(journey.recomputedCost);
-    expect(journey.report.body.aiCostBudget.limitNano).toBe(PRO_BUDGET);
-    expect(journey.report.body.aiCostBudget.remainingNano).toBe(
-      PRO_BUDGET - journey.recomputedCost,
-    );
+    expect(journey.report.body.budget.usedNano).toBe(journey.recomputedCost);
+    expect(journey.report.body.budget.limitNano).toBe(PRO_BUDGET);
+    expect(journey.report.body.budget.remainingNano).toBe(PRO_BUDGET - journey.recomputedCost);
 
     expect(journey.trigger.status).toBe(202);
     expect(journey.trigger.body.jobName).toBe('usage-rollup');
@@ -364,8 +364,8 @@ describe('the capstone journey, end to end', () => {
     expect(journey.reportAfterRollup.period).toEqual(journey.report.body.period);
     expect(journey.reportAfterRollup.plan).toEqual(journey.report.body.plan);
     expect(journey.reportAfterRollup.dimensions).toEqual(journey.report.body.dimensions);
-    expect(journey.reportAfterRollup.totalCostNano).toBe(journey.report.body.totalCostNano);
-    expect(journey.reportAfterRollup.aiCostBudget).toEqual(journey.report.body.aiCostBudget);
+    expect(journey.reportAfterRollup.totals.costNano).toBe(journey.report.body.totals.costNano);
+    expect(journey.reportAfterRollup.budget).toEqual(journey.report.body.budget);
 
     expect(journey.rollupRows).toHaveLength(2);
     const apiRollup = journey.rollupRows.find((row) => row.usage_dimension === 'api_call');
@@ -423,7 +423,7 @@ describe('the capstone journey, end to end', () => {
 
                                                     
     expect(journey.subscriptionAfterReplay).toBe(journey.subscriptionBefore);
-    expect(journey.reportAfterReplay.totalCostNano).toBe(journey.report.body.totalCostNano);
+    expect(journey.reportAfterReplay.totals.costNano).toBe(journey.report.body.totals.costNano);
     expect(journey.reportAfterReplay.dimensions).toEqual(journey.report.body.dimensions);
 
                                                                                                  
@@ -436,12 +436,12 @@ describe('the capstone journey, end to end', () => {
     expect(journey.secondReport.status).toBe(200);
     expect(journey.secondReport.body.dimensions.apiCall.used).toBe(0);
     expect(journey.secondReport.body.dimensions.aiToken.used).toBe(0);
-    expect(journey.secondReport.body.totalCostNano).toBe(0);
+    expect(journey.secondReport.body.totals.costNano).toBe(0);
     expect(journey.secondEventPage.status).toBe(200);
     expect(journey.secondEventPage.body.items).toHaveLength(0);
 
                                                           
-    expect(journey.reportAfterSecond.totalCostNano).toBe(journey.report.body.totalCostNano);
+    expect(journey.reportAfterSecond.totals.costNano).toBe(journey.report.body.totals.costNano);
     expect(journey.reportAfterSecond.dimensions).toEqual(journey.report.body.dimensions);
 
                                                                                  
@@ -451,7 +451,7 @@ describe('the capstone journey, end to end', () => {
     expect(journey.overQuotaReport.body.dimensions.apiCall.used).toBe(2000);
     expect(journey.overQuotaReport.body.dimensions.apiCall.limit).toBe(FREE_CALLS);
     expect(journey.overQuotaReport.body.dimensions.apiCall.remaining).toBe(FREE_CALLS - 2000);
-    expect(journey.overQuotaReport.body.totalCostNano).toBe(4_000_000_000);
+    expect(journey.overQuotaReport.body.totals.costNano).toBe(4_000_000_000);
 
                                                                           
     expect(journey.login.status).toBe(200);
@@ -615,9 +615,9 @@ function summarise(journey: Journey): Record<string, unknown> {
         used: journey.report.body.dimensions.aiToken.used,
         costNano: journey.report.body.dimensions.aiToken.costNano,
       },
-      totalCostNano: journey.report.body.totalCostNano,
-      totalCostUsd: journey.report.body.totalCostUsd,
-      budget: journey.report.body.aiCostBudget,
+      totalCostNano: journey.report.body.totals.costNano,
+      totalCostUsd: journey.report.body.totals.costUsd,
+      budget: journey.report.body.budget,
     },
     events: {
       count: journey.eventPage.body.items.length,
@@ -654,14 +654,14 @@ function summarise(journey: Journey): Record<string, unknown> {
     secondCustomer: {
       status: journey.secondRegistration.status,
       used: journey.secondReport.body.dimensions.apiCall.used,
-      totalCostNano: journey.secondReport.body.totalCostNano,
+      totalCostNano: journey.secondReport.body.totals.costNano,
       events: journey.secondEventPage.body.items.length,
     },
     overQuota: {
       status: journey.overQuotaReport.status,
       used: journey.overQuotaReport.body.dimensions.apiCall.used,
       remaining: journey.overQuotaReport.body.dimensions.apiCall.remaining,
-      totalCostNano: journey.overQuotaReport.body.totalCostNano,
+      totalCostNano: journey.overQuotaReport.body.totals.costNano,
     },
   };
 }

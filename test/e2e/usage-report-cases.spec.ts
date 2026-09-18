@@ -59,12 +59,12 @@ it('E2E-RPT-01 serves the figures the ledger holds', async () => {
   expect(body.dimensions.aiToken.costNano).toBe(0);
   expect(body.dimensions.aiToken.costUsd).toBe('0.000000');
 
-  expect(body.totalCostNano).toBe(2_000_000);
-  expect(body.totalCostUsd).toBe('0.002000');
+  expect(body.totals.costNano).toBe(2_000_000);
+  expect(body.totals.costUsd).toBe('0.002000');
 
-  expect(body.aiCostBudget.limitNano).toBe(500_000_000);
-  expect(body.aiCostBudget.usedNano).toBe(0);
-  expect(body.aiCostBudget.remainingNano).toBe(500_000_000);
+  expect(body.budget.limitNano).toBe(500_000_000);
+  expect(body.budget.usedNano).toBe(0);
+  expect(body.budget.remainingNano).toBe(500_000_000);
 
   expect(Date.parse(body.generatedAt)).not.toBeNaN();
 });
@@ -108,7 +108,7 @@ it('E2E-RPT-02 serves the report to the calling tenant only', async () => {
 
   expect(response.status).toBe(200);
   expect(body.dimensions.apiCall.used).toBe(1);
-  expect(body.totalCostNano).toBe(2_000_000);
+  expect(body.totals.costNano).toBe(2_000_000);
 
   const text = response.text;
   expect(text).not.toContain(second.tenant.id);
@@ -130,7 +130,7 @@ it('E2E-RPT-04 answers a tenant that has used too much', async () => {
   expect(body.dimensions.apiCall.used).toBe(2000);
   expect(body.dimensions.apiCall.limit).toBe(1000);
   expect(body.dimensions.apiCall.remaining).toBe(-1000);
-  expect(body.totalCostNano).toBe(4_000_000_000);
+  expect(body.totals.costNano).toBe(4_000_000_000);
 });
 
 it('refuses every bad token alike and discloses nothing', async () => {

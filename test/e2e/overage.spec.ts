@@ -36,9 +36,11 @@ interface ReportBody {
   readonly dimensions: {
     readonly apiCall: { readonly used: number; readonly limit: number; readonly costNano: number };
   };
-  readonly totalCostNano: number;
-  readonly overageCostNano: number;
-  readonly projectedCostNano: number;
+  readonly totals: {
+    readonly costNano: number;
+    readonly overageNano: number;
+    readonly projectedNano: number;
+  };
 }
 
 interface EventBody {
@@ -126,10 +128,10 @@ describe('the overage view', () => {
     expect(answer.status).toBe(200);
     expect(body.dimensions.apiCall.used).toBe(3);
     expect(body.dimensions.apiCall.limit).toBe(2);
-    expect(body.totalCostNano).toBe(2 * CALL_PRICE + OVERAGE_PRICE);
-    expect(body.overageCostNano).toBe(OVERAGE_PRICE);
+    expect(body.totals.costNano).toBe(2 * CALL_PRICE + OVERAGE_PRICE);
+    expect(body.totals.overageNano).toBe(OVERAGE_PRICE);
                                                                    
-    expect(body.projectedCostNano).toBeGreaterThan(body.totalCostNano);
+    expect(body.totals.projectedNano).toBeGreaterThan(body.totals.costNano);
 
                                                                                             
                         
@@ -143,7 +145,7 @@ describe('the overage view', () => {
     expect(items).toHaveLength(3);
                                                                                 
     expect(items.map((item) => item.costNano)).toEqual([OVERAGE_PRICE, CALL_PRICE, CALL_PRICE]);
-    expect(items.map((item) => item.costNano)).not.toContain(body.projectedCostNano);
+    expect(items.map((item) => item.costNano)).not.toContain(body.totals.projectedNano);
   });
 
   async function register(tenantName: string, email: string): Promise<request.Response> {
