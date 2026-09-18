@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { AppModule } from '../../src/app.module';
+import { providers as jobProviders } from '../../src/app-providers-jobs';
+import { JobScheduler } from '../../src/jobs/job-scheduler';
 
    
                                       
@@ -40,7 +42,7 @@ describe("the application module's providers", () => {
 
       console.log('the group', name, group.length, 'characters');
 
-      expect(group).toContain('export function providers(): Provider[]');
+      expect(group).toContain('export function providers(');
     }
   });
 
@@ -52,8 +54,27 @@ describe("the application module's providers", () => {
     expect(module).toContain('...coreProviders()');
     expect(module).toContain('...meteringProviders()');
     expect(module).toContain('...serviceProviders()');
-    expect(module).toContain('...jobProviders()');
+    expect(module).toContain('...jobProviders(');
     expect(module).toContain('...guardProviders()');
+  });
+
+  it('UT-OPS-26 runs the scheduler only in the process that is the service', () => {
+    const withScheduler = jobProviders({ scheduler: true });
+    const withoutScheduler = jobProviders({ scheduler: false });
+
+    console.log('the providers', withScheduler.length, withoutScheduler.length);
+
+                                                                                       
+                                         
+    expect(withScheduler.length).toBeGreaterThan(withoutScheduler.length);
+    expect(
+      withoutScheduler.some(
+        (provider) => 'provide' in provider && provider.provide === JobScheduler,
+      ),
+    ).toBe(false);
+    expect(
+      withScheduler.some((provider) => 'provide' in provider && provider.provide === JobScheduler),
+    ).toBe(true);
   });
 
   it("UT-OPS-26 keeps the module under the project's own line limit", () => {

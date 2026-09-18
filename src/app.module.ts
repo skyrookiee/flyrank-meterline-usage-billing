@@ -31,7 +31,17 @@ import { providers as serviceProviders } from './app-providers-services';
    
 @Module({})
 export class AppModule implements NestModule {
-  static forService(config: ServiceConfiguration): DynamicModule {
+     
+                                                            
+    
+                                                                                   
+                                                                                          
+                                                                         
+     
+  static forService(
+    config: ServiceConfiguration,
+    options: { readonly scheduler?: boolean } = {},
+  ): DynamicModule {
     return {
       module: AppModule,
       imports: [HealthModule],
@@ -41,7 +51,7 @@ export class AppModule implements NestModule {
         ...coreProviders(),
         ...meteringProviders(),
         ...serviceProviders(),
-        ...jobProviders(),
+        ...jobProviders({ scheduler: options.scheduler ?? true }),
         ...invoicingProviders(),
         ...guardProviders(),
       ],

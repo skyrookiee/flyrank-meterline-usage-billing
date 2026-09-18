@@ -41,9 +41,16 @@ import type { PaymentProviderPort } from './payments/payment-port';
    
                                    
   
+                                                                                           
+                                                                                            
+                                
+  
+                                                            
                                                        
    
-export function providers(): Provider[] {
+export function providers(
+  options: { readonly scheduler: boolean } = { scheduler: true },
+): Provider[] {
   return [
     {
       provide: JobRecords,
@@ -151,20 +158,30 @@ export function providers(): Provider[] {
       useFactory: (database: DatabaseClient, reads: ReadLayer) =>
         new ReconciliationStore(database, reads),
     },
-    {
-      provide: JobScheduler,
-      inject: [JobRunner, JOB_DEFINITIONS],
-      useFactory: (runner: JobRunner, definitions: readonly JobDefinition[]) => {
-        const scheduler = new JobScheduler(runner, {
-          tickMs: DEFAULT_TICK_MS,
-          wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-          report: (event, detail) => writeLog('info', event, detail),
-        });
-        for (const definition of definitions) {
-          scheduler.register(definition);
-        }
-        return scheduler;
-      },
-    },
+    ...(options.scheduler ? [schedulerProvider()] : []),
   ];
+}
+
+   
+                 
+  
+                                                                                       
+                                                                                      
+   
+function schedulerProvider(): Provider {
+  return {
+    provide: JobScheduler,
+    inject: [JobRunner, JOB_DEFINITIONS],
+    useFactory: (runner: JobRunner, definitions: readonly JobDefinition[]) => {
+      const scheduler = new JobScheduler(runner, {
+        tickMs: DEFAULT_TICK_MS,
+        wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+        report: (event, detail) => writeLog('info', event, detail),
+      });
+      for (const definition of definitions) {
+        scheduler.register(definition);
+      }
+      return scheduler;
+    },
+  };
 }
