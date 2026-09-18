@@ -264,6 +264,43 @@ describe('the invoice', () => {
     expect(again.status).toBe(304);
   });
 
+  it('INV-01 serves every format of the invoice with a digest', async () => {
+    const period = await currentPeriod();
+    const invoice = (
+      await request(server)
+        .post(`/v1/invoices/${encodeURIComponent(period)}/finalize`)
+        .set('Authorization', `Bearer ${session.accessToken}`)
+    ).body as InvoiceBody;
+
+    for (const format of ['html', 'pdf', 'csv']) {
+      const address = `/v1/invoices/${encodeURIComponent(invoice.number)}.${format}`;
+
+      const first = await request(server)
+        .get(address)
+        .set('Authorization', `Bearer ${session.accessToken}`);
+      const again = await request(server)
+        .get(address)
+        .set('Authorization', `Bearer ${session.accessToken}`)
+        .set('If-None-Match', String(first.headers['etag']));
+
+      console.log(
+        'the format',
+        format,
+        'the first',
+        first.status,
+        'the second',
+        again.status,
+        'the digest',
+        String(first.headers['etag']).slice(0, 12),
+      );
+
+      expect(first.status).toBe(200);
+      expect(first.headers['etag']).toEqual(expect.any(String));
+      expect(first.headers['cache-control']).toBe('private, no-store');
+      expect(again.status).toBe(304);
+    }
+  });
+
   it('INV-01 keeps another customer out of the invoice', async () => {
     const period = await currentPeriod();
     const invoice = (

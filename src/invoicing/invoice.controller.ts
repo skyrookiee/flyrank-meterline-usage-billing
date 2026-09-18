@@ -10,8 +10,8 @@ import {
   Res,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { answerWithDocument } from '../documents/respond';
 import { Described } from '../http/describe';
-import { createHash } from 'node:crypto';
 import { ServiceError } from '../errors/service-error';
 import { principalOf } from '../identity/principal';
 import { invoiceCsv, csvFileName } from './invoice-csv';
@@ -85,40 +85,28 @@ export class InvoiceController {
     const invoice = await this.invoices.read(principalOf(request).tenantId, wanted.number);
 
     if (wanted.format === 'html') {
-      response
-        .status(HttpStatus.OK)
-        .type('text/html; charset=utf-8')
-        .setHeader('Cache-Control', 'private, no-store')
-        .send(invoiceHtml(invoice));
+      answerWithDocument(request, response, {
+        body: invoiceHtml(invoice),
+        contentType: 'text/html; charset=utf-8',
+      });
       return;
     }
 
     if (wanted.format === 'pdf') {
-      const bytes = await invoicePdf(invoice);
-      const digest = createHash('sha256').update(bytes).digest('hex');
-
-      if (request.headers['if-none-match'] === `"${digest}"`) {
-        response.status(HttpStatus.NOT_MODIFIED).end();
-        return;
-      }
-
-      response
-        .status(HttpStatus.OK)
-        .type('application/pdf')
-        .setHeader('ETag', `"${digest}"`)
-        .setHeader('Cache-Control', 'private, no-store')
-        .setHeader('Content-Disposition', `attachment; filename="${pdfFileName(invoice)}"`)
-        .send(bytes);
+      answerWithDocument(request, response, {
+        body: await invoicePdf(invoice),
+        contentType: 'application/pdf',
+        fileName: pdfFileName(invoice),
+      });
       return;
     }
 
     if (wanted.format === 'csv') {
-      response
-        .status(HttpStatus.OK)
-        .type('text/csv; charset=utf-8')
-        .setHeader('Cache-Control', 'private, no-store')
-        .setHeader('Content-Disposition', `attachment; filename="${csvFileName(invoice)}"`)
-        .send(invoiceCsv(invoice));
+      answerWithDocument(request, response, {
+        body: invoiceCsv(invoice),
+        contentType: 'text/csv; charset=utf-8',
+        fileName: csvFileName(invoice),
+      });
       return;
     }
 
