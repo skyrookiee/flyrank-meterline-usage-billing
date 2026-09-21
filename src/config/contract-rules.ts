@@ -188,11 +188,11 @@ export const RULES: readonly VariableRule[] = [
   },
   {
     name: 'STRIPE_SECRET_KEY',
-    mandatory: true,
+    mandatory: false,
     kind: 'text',
     secret: true,
     missingRemedy:
-      'Set STRIPE_SECRET_KEY to the payment provider credential, as a non-empty value. The service refuses to start without it because it cannot reach the payment provider.',
+      'Set STRIPE_SECRET_KEY to the payment provider credential, as a non-empty value, when PAYMENT_PROVIDER is stripe.',
   },
   {
     name: 'STRIPE_WEBHOOK_SECRET',
@@ -231,7 +231,7 @@ export const RULES: readonly VariableRule[] = [
     mandatory: false,
     default: 'stripe',
     kind: 'enum',
-    allowed: ['stripe', 'mock'],
+    allowed: ['stripe', 'mock', 'standin'],
     secret: false,
   },
   {
@@ -249,11 +249,11 @@ export const RULES: readonly VariableRule[] = [
   },
   {
     name: 'STRIPE_PLAN_PRICE_ID_PRO',
-    mandatory: true,
+    mandatory: false,
     kind: 'text',
     secret: false,
     missingRemedy:
-      'Set STRIPE_PLAN_PRICE_ID_PRO to the price identifier the payment provider charges for the higher plan, as a non-empty value.',
+      'Set STRIPE_PLAN_PRICE_ID_PRO to the price identifier the payment provider charges for the higher plan, as a non-empty value, when PAYMENT_PROVIDER is stripe.',
   },
   {
     name: 'STRIPE_WEBHOOK_TOLERANCE_SECONDS',
@@ -359,6 +359,31 @@ export const RULES: readonly VariableRule[] = [
     name: 'RATE_LIMIT_BURST',
     mandatory: false,
     default: '300',
+    kind: 'integer',
+    min: 1,
+    secret: false,
+  },
+  {
+    name: 'PROJECTION_FLOOR_MS',
+    mandatory: false,
+    default: '3600000',
+    kind: 'integer',
+    min: 1,
+    secret: false,
+  },
+  {
+    name: 'PROJECTION_MAX_FACTOR',
+    mandatory: false,
+    default: '10',
+    kind: 'integer',
+    min: 1,
+    max: 1000,
+    secret: false,
+  },
+  {
+    name: 'RESERVATION_TTL_SECONDS',
+    mandatory: false,
+    default: '120',
     kind: 'integer',
     min: 1,
     secret: false,

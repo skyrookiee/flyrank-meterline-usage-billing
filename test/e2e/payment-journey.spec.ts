@@ -194,7 +194,7 @@ describe('the payment journey, end to end', () => {
       env: {
         JWT_SECRET: SIGNING_SECRET,
         STRIPE_PROTOCOL: 'http',
-        PAYMENT_PROVIDER: 'mock',
+        PAYMENT_PROVIDER: 'standin',
         STRIPE_HOST: 'localhost',
         STRIPE_PORT: '9100',
         STRIPE_SECRET_KEY: 'meterline-test-payment-key-value-0001',
@@ -362,7 +362,7 @@ describe('the payment journey, end to end', () => {
         env: {
           JWT_SECRET: SIGNING_SECRET,
           STRIPE_PROTOCOL: 'http',
-          PAYMENT_PROVIDER: 'mock',
+          PAYMENT_PROVIDER: 'standin',
           STRIPE_HOST: 'localhost',
           STRIPE_PORT: '9100',
           STRIPE_SECRET_KEY: 'meterline-test-payment-key-value-0001',

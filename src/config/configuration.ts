@@ -6,10 +6,11 @@ export type AiTransport = 'responses' | 'chat' | 'auto';
    
                                                
   
-                                                                                         
-                                                                                 
+                                                                                       
+                                                                                       
+                                                                                        
    
-export type PaymentProvider = 'stripe' | 'mock';
+export type PaymentProvider = 'stripe' | 'mock' | 'standin';
 
    
                                           
@@ -125,6 +126,12 @@ export interface ServiceConfiguration {
                                                          
   readonly rateLimitPerMinute: number;
   readonly rateLimitBurst: number;
+                                                                                     
+  readonly projectionFloorMs: number;
+                                                                       
+  readonly projectionMaxFactor: number;
+                                                                     
+  readonly reservationTtlSeconds: number;
 }
 
 export type PublicConfiguration = Omit<

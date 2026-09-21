@@ -26,9 +26,10 @@ export interface VariableRule {
                                              
   
                                                                                        
+                                                                                       
                                                                                         
    
-export const PAYMENT_PROVIDERS = ['stripe', 'mock'] as const;
+export const PAYMENT_PROVIDERS = ['stripe', 'mock', 'standin'] as const;
 
    
                                         

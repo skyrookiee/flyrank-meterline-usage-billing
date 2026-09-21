@@ -89,7 +89,66 @@ describe('the configuration contract', () => {
       return;
     }
     const required = RULES.filter((rule) => rule.mandatory).map((rule) => rule.name);
-    expect(result.problems.map((problem) => problem.variable)).toEqual(required);
+                                                                                        
+                                                         
+    expect(result.problems.map((problem) => problem.variable)).toEqual([
+      ...required,
+      'STRIPE_SECRET_KEY',
+      'STRIPE_PLAN_PRICE_ID_PRO',
+    ]);
+  });
+
+  it('accepts the local providers without a Stripe key or price', () => {
+    for (const provider of ['mock', 'standin']) {
+      const environment: NodeJS.ProcessEnv = {
+        ...COMPLETE_ENVIRONMENT,
+        PAYMENT_PROVIDER: provider,
+      };
+      delete environment.STRIPE_SECRET_KEY;
+      delete environment.STRIPE_PLAN_PRICE_ID_PRO;
+
+      const result = validateConfiguration(environment);
+
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.config.stripeSecretKey.value()).toBe('');
+        expect(result.config.stripePlanPriceIdPro).toBe('');
+      }
+    }
+  });
+
+  it('requires the Stripe key and price when the provider is stripe', () => {
+    const environment: NodeJS.ProcessEnv = {
+      ...COMPLETE_ENVIRONMENT,
+      PAYMENT_PROVIDER: 'stripe',
+    };
+    delete environment.STRIPE_SECRET_KEY;
+    delete environment.STRIPE_PLAN_PRICE_ID_PRO;
+
+    const result = validateConfiguration(environment);
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.problems.map((problem) => problem.variable)).toEqual([
+        'STRIPE_SECRET_KEY',
+        'STRIPE_PLAN_PRICE_ID_PRO',
+      ]);
+    }
+  });
+
+  it('refuses both local providers in production', () => {
+    for (const provider of ['mock', 'standin']) {
+      const result = validateConfiguration({
+        ...COMPLETE_ENVIRONMENT,
+        NODE_ENV: 'production',
+        PAYMENT_PROVIDER: provider,
+      });
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.problems.map((problem) => problem.variable)).toContain('PAYMENT_PROVIDER');
+      }
+    }
   });
 
   it('resolves every documented default from a complete environment', () => {

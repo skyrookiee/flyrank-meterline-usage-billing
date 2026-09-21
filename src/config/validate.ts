@@ -103,13 +103,37 @@ function crossRules(resolved: Map<string, Resolved>): ConfigurationProblem[] {
 
   const provider = resolved.get('PAYMENT_PROVIDER');
   const environment = resolved.get('NODE_ENV');
-  if (provider === 'mock' && environment === 'production') {
+  if ((provider === 'mock' || provider === 'standin') && environment === 'production') {
     problems.push({
       variable: 'PAYMENT_PROVIDER',
       reason:
-        'PAYMENT_PROVIDER cannot be mock when NODE_ENV is production, because a production service must talk to the provider.',
+        'PAYMENT_PROVIDER cannot be mock or standin when NODE_ENV is production, because a production service must talk to the provider.',
       remedy: 'Set PAYMENT_PROVIDER to stripe.',
     });
+  }
+
+  if (provider === 'stripe') {
+    const key = resolved.get('STRIPE_SECRET_KEY');
+    if (key === undefined || key === '') {
+      problems.push({
+        variable: 'STRIPE_SECRET_KEY',
+        reason:
+          'STRIPE_SECRET_KEY is required when PAYMENT_PROVIDER is stripe, because the service cannot reach the provider without it.',
+        remedy:
+          'Set STRIPE_SECRET_KEY, or set PAYMENT_PROVIDER to mock for the local demonstration.',
+      });
+    }
+
+    const price = resolved.get('STRIPE_PLAN_PRICE_ID_PRO');
+    if (price === undefined || price === '') {
+      problems.push({
+        variable: 'STRIPE_PLAN_PRICE_ID_PRO',
+        reason:
+          'STRIPE_PLAN_PRICE_ID_PRO is required when PAYMENT_PROVIDER is stripe, because the service cannot name the price it sells.',
+        remedy:
+          'Set STRIPE_PLAN_PRICE_ID_PRO, or set PAYMENT_PROVIDER to mock for the local demonstration.',
+      });
+    }
   }
 
   return problems;
@@ -227,12 +251,12 @@ function buildConfiguration(resolved: Map<string, Resolved>): ServiceConfigurati
     aiTimeoutMs: numberValue(resolved, 'AI_TIMEOUT_MS'),
     aiMaxConcurrencyPerTenant: numberValue(resolved, 'AI_MAX_CONCURRENCY_PER_TENANT'),
     aiMaxPromptChars: numberValue(resolved, 'AI_MAX_PROMPT_CHARS'),
-    stripeSecretKey: requiredSecret(resolved, 'STRIPE_SECRET_KEY'),
+    stripeSecretKey: new Secret(textValue(resolved, 'STRIPE_SECRET_KEY') ?? ''),
     stripeWebhookSecret: requiredSecret(resolved, 'STRIPE_WEBHOOK_SECRET'),
     stripeHost: requiredTextValue(resolved, 'STRIPE_HOST'),
     stripePort: numberValue(resolved, 'STRIPE_PORT'),
     stripeProtocol: requiredTextValue(resolved, 'STRIPE_PROTOCOL') as 'http' | 'https',
-    stripePlanPriceIdPro: requiredTextValue(resolved, 'STRIPE_PLAN_PRICE_ID_PRO'),
+    stripePlanPriceIdPro: textValue(resolved, 'STRIPE_PLAN_PRICE_ID_PRO') ?? '',
     stripeWebhookToleranceSeconds: numberValue(resolved, 'STRIPE_WEBHOOK_TOLERANCE_SECONDS'),
     paymentProvider: textValue(resolved, 'PAYMENT_PROVIDER') as PaymentProvider,
     stripeApiBase: requiredTextValue(resolved, 'STRIPE_API_BASE'),
@@ -256,6 +280,9 @@ function buildConfiguration(resolved: Map<string, Resolved>): ServiceConfigurati
     retentionCheckoutSessionDays: numberValue(resolved, 'RETENTION_CHECKOUT_SESSION_DAYS'),
     rateLimitPerMinute: numberValue(resolved, 'RATE_LIMIT_PER_MINUTE'),
     rateLimitBurst: numberValue(resolved, 'RATE_LIMIT_BURST'),
+    projectionFloorMs: numberValue(resolved, 'PROJECTION_FLOOR_MS'),
+    projectionMaxFactor: numberValue(resolved, 'PROJECTION_MAX_FACTOR'),
+    reservationTtlSeconds: numberValue(resolved, 'RESERVATION_TTL_SECONDS'),
   };
 }
 
