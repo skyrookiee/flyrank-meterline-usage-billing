@@ -173,6 +173,30 @@ describe('the report and the statement as documents', () => {
     expect(sheet.text).toContain('kind,event_id');
   });
 
+  it('RPT-01 states the same money in every format of the report', async () => {
+    const json = (
+      await request(server).get('/v1/usage').set('Authorization', `Bearer ${session.accessToken}`)
+    ).body as { totals: { costUsd: string } };
+    const page = await request(server)
+      .get('/v1/usage.html')
+      .set('Authorization', `Bearer ${session.accessToken}`);
+    const file = await request(server)
+      .get('/v1/usage.pdf')
+      .set('Authorization', `Bearer ${session.accessToken}`)
+      .buffer()
+      .parse((res, callback) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (chunk: Buffer) => chunks.push(chunk));
+        res.on('end', () => callback(null, Buffer.concat(chunks)));
+      });
+
+    console.log('the money', json.totals.costUsd);
+
+    expect(page.text).toContain(json.totals.costUsd);
+    expect((file.body as Buffer).length).toBeGreaterThan(1000);
+    expect(page.text).toContain('The month by day');
+  });
+
   it('RPT-01 states the same money in every format', async () => {
     const json = (
       await request(server)

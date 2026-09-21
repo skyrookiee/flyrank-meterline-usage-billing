@@ -68,6 +68,26 @@ describe('the usage by day', () => {
     expect(days.map((day) => day.day)).toEqual(['2026-10-04', '2026-10-05']);
   });
 
+  it('UT-RPT-07 adds up to the month the report states', async () => {
+    const days = await daysOfPeriod(reads, tenant, PERIOD_START);
+
+    const summed = days.reduce((total, day) => total + day.costNano, 0);
+
+                                                                                       
+                                                                                    
+            
+    const events = await application.query(
+      `SELECT sum(cost_nano) AS total FROM usage_events
+        WHERE tenant_id = $1 AND period_start = $2`,
+      [tenant, PERIOD_START],
+    );
+
+    console.log('the days', summed, 'the ledger', events.rows[0]?.['total']);
+
+    expect(summed).toBe(Number(events.rows[0]?.['total']));
+    expect(summed).toBe(12_000_000);
+  });
+
   it('UT-RPT-07 reaches no other tenant', async () => {
     const days = await daysOfPeriod(reads, tenant, PERIOD_START);
     const theirs = await daysOfPeriod(reads, other, PERIOD_START);
