@@ -20,6 +20,7 @@ import {
   schemaPhase,
   stopDatabase,
 } from './startup-phases';
+import { StartupRefused } from './startup-refused';
 import { terminate } from './termination';
 
    
@@ -40,6 +41,9 @@ import { terminate } from './termination';
 
                                                   
 let terminating = false;
+
+                                                                    
+let refusalStop: (() => void) | undefined;
 
 async function main(): Promise<void> {
                                                                                         
@@ -75,7 +79,11 @@ async function main(): Promise<void> {
 
   try {
     await runPhases(phases, report);
-  } catch {
+  } catch (error) {
+    if (error instanceof StartupRefused) {
+      await refuse(database, error);
+      return;
+    }
                                                                                         
                                                                                 
     await stopDatabase(database);
@@ -128,7 +136,43 @@ async function onSignal(
     return;
   }
   terminating = true;
+
+                                                                                         
+                                                             
+  if (refusalStop !== undefined) {
+    refusalStop();
+    return;
+  }
+
   await endContainer(database, settings, application, false);
+}
+
+   
+                                                                                   
+  
+                                                                                         
+                                                                                      
+                                                                                       
+   
+async function refuse(database: Database, error: StartupRefused): Promise<void> {
+  writeLog('error', 'startup.refused', {
+    phase: error.phase,
+    reason: error.reason,
+    remedy: error.remedy,
+  });
+
+                                                                                       
+                                                                       
+  const keeper = setInterval(() => undefined, 60_000);
+  await new Promise<void>((resolve) => {
+    refusalStop = () => {
+      clearInterval(keeper);
+      resolve();
+    };
+  });
+  refusalStop = undefined;
+
+  await stopDatabase(database);
 }
 
    

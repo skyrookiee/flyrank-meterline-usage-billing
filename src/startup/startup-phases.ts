@@ -1,5 +1,6 @@
 import { writeLog } from '../logging/logger';
 import type { ApplicationProcess } from './application-process';
+import { verifyClusterPassword } from './cluster-password';
 import { runCommand } from './postgres';
 import type { Database } from './postgres';
 import { waitForDatabase } from './readiness';
@@ -44,6 +45,7 @@ export async function clusterPhase(database: Database): Promise<PhaseOutcome> {
 
 export async function databasePhase(database: Database): Promise<PhaseOutcome> {
   await database.startServer();
+  await verifyClusterPassword(database);
   await database.createDatabaseIfMissing();
   return { outcome: 'started' };
 }

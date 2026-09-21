@@ -6,6 +6,8 @@
                            
    
 
+import { StartupRefused } from './startup-refused';
+
 export interface PhaseOutcome {
   readonly outcome: string;
   readonly details?: Readonly<Record<string, unknown>>;
@@ -58,6 +60,9 @@ export async function runPhases(
         durationMs: Date.now() - startedAt,
         reason,
       });
+      if (error instanceof StartupRefused) {
+        throw error;
+      }
       throw new PhaseFailed(phase.name, reason);
     }
   }
