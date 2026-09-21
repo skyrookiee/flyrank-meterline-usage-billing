@@ -39,7 +39,9 @@ interface ReportBody {
   readonly totals: {
     readonly costNano: number;
     readonly overageNano: number;
-    readonly projectedNano: number;
+  };
+  readonly projection: {
+    readonly projectedNano: number | null;
   };
 }
 
@@ -131,7 +133,8 @@ describe('the overage view', () => {
     expect(body.totals.costNano).toBe(2 * CALL_PRICE + OVERAGE_PRICE);
     expect(body.totals.overageNano).toBe(OVERAGE_PRICE);
                                                                    
-    expect(body.totals.projectedNano).toBeGreaterThan(body.totals.costNano);
+    expect(body.projection.projectedNano).not.toBeNull();
+    expect(body.projection.projectedNano ?? 0).toBeGreaterThan(body.totals.costNano);
 
                                                                                             
                         
@@ -145,7 +148,7 @@ describe('the overage view', () => {
     expect(items).toHaveLength(3);
                                                                                 
     expect(items.map((item) => item.costNano)).toEqual([OVERAGE_PRICE, CALL_PRICE, CALL_PRICE]);
-    expect(items.map((item) => item.costNano)).not.toContain(body.totals.projectedNano);
+    expect(items.map((item) => item.costNano)).not.toContain(body.projection.projectedNano);
   });
 
   async function register(tenantName: string, email: string): Promise<request.Response> {

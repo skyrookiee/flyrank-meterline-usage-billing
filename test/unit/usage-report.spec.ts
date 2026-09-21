@@ -2,7 +2,7 @@ import type { DimensionUsage } from '../../src/metering/usage-ledger';
 import {
   budgetReport,
   dimensionReport,
-  projectCost,
+  projectionOf,
   resolvePeriod,
   summarise,
 } from '../../src/reporting/usage-report';
@@ -143,20 +143,32 @@ it('UT-CST-09 projects the cost of the period from the share that has passed', (
   const quarter = Math.floor(month / 4);
 
   console.log('the projection', {
-    half: projectCost(82667200, month, half),
-    quarter: projectCost(82667200, month, quarter),
-    noTime: projectCost(82667200, month, 0),
-    noUsage: projectCost(0, month, half),
+    half: projectionOf(82667200, month, half),
+    quarter: projectionOf(82667200, month, quarter),
+    noTime: projectionOf(82667200, month, 0),
+    noUsage: projectionOf(0, month, half),
   });
 
                                                                                 
-  expect(projectCost(82667200, month, half)).toBe(165334400);
-  expect(projectCost(82667200, month, quarter)).toBe(330668800);
-                                                   
-  expect(projectCost(82667200, month, 0)).toBe(0);
-                                               
-  expect(projectCost(0, month, half)).toBe(0);
-  expect(Number.isSafeInteger(projectCost(82667200, month, half))).toBe(true);
+  expect(projectionOf(82667200, month, half).projectedNano).toBe(165334400);
+  expect(projectionOf(82667200, month, quarter).projectedNano).toBe(330668800);
+                                                                                
+  expect(projectionOf(82667200, month, 41)).toEqual({
+    projectedNano: null,
+    projectedUsd: null,
+    basis: 'insufficient-elapsed',
+    elapsedMs: 41,
+    periodMs: month,
+    floorMs: 3600000,
+  });
+                                                       
+  expect(projectionOf(82667200, month, 0).projectedNano).toBeNull();
+                                                                                              
+  expect(projectionOf(0, month, half).projectedNano).toBe(0);
+  expect(projectionOf(0, month, half).basis).toBe('no-usage');
+  expect(Number.isSafeInteger(projectionOf(82667200, month, half).projectedNano)).toBe(true);
+                                                                       
+  expect(projectionOf(82667200, month, 3_600_000).projectedNano).toBe(826672000);
 });
 
 describe('the period a request names', () => {

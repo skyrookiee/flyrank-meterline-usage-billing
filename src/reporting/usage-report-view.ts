@@ -80,6 +80,11 @@ export interface UsageReportView {
   };
   readonly days: readonly ReportDay[];
   readonly totals: ReportTotalsView;
+  readonly projection: {
+    readonly projectedNano: number | null;
+    readonly projectedUsd: string | null;
+    readonly basis: string;
+  };
   readonly budget: ReportBudgetView;
   readonly links: ReportLinks;
 }
@@ -120,6 +125,11 @@ export function usageReportView(
       overageNano: body.totals.overageNano,
       overageUsd: body.totals.overageUsd,
       currency: body.totals.currency,
+    },
+    projection: {
+      projectedNano: body.projection.projectedNano,
+      projectedUsd: body.projection.projectedUsd,
+      basis: body.projection.basis,
     },
     budget: {
       limitNano: body.budget.limitNano,

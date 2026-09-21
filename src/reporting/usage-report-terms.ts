@@ -9,7 +9,6 @@
 
 import { renderUsd } from '../costing/cost-engine';
 import type { PlanTerms } from '../costing/plan-catalogue';
-import { MAX_EXACT_INTEGER } from '../database/exact-integer';
 import { multiplyExact } from '../database/exact-integer';
 import type { ReadColumn } from '../database/row-mapper';
 import type { ReadValues } from '../database/row-mapper';
@@ -196,37 +195,12 @@ export function additionalChargesOf(
 }
 
    
-                                        
+                                                      
   
-                                                                                              
-                                                                                                
-                                                                               
-  
-                                                                                              
-                                                                                           
-                                                                                            
-         
-  
-                                                                                            
                                                                                         
-  
-                                                                                                
-                                                                                               
+                                                                                          
+            
    
-export function projectCost(costNano: number, periodMs: number, elapsedMs: number): number {
-  if (costNano <= 0 || elapsedMs <= 0 || periodMs <= 0) {
-    return 0;
-  }
-
-  const projected = (BigInt(costNano) * BigInt(periodMs)) / BigInt(elapsedMs);
-  if (projected > BigInt(MAX_EXACT_INTEGER)) {
-    return MAX_EXACT_INTEGER;
-  }
-
-  return Number(projected);
-}
-
-                                                          
 export function elapsedOf(period: PeriodBounds, now: Date): number {
   const periodMs = period.end.getTime() - period.start.getTime();
   return Math.min(periodMs, Math.max(0, now.getTime() - period.start.getTime()));

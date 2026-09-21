@@ -55,9 +55,15 @@ function body(overrides: Partial<UsageReportBody> = {}): UsageReportBody {
       costUsd: '0.006000',
       overageNano: 0,
       overageUsd: '0.000000',
+      currency: 'USD',
+    },
+    projection: {
       projectedNano: 12_000_000,
       projectedUsd: '0.012000',
-      currency: 'USD',
+      basis: 'elapsed',
+      elapsedMs: 1296000000,
+      periodMs: 2592000000,
+      floorMs: 3600000,
     },
     budget: {
       limitNano: 500_000_000,

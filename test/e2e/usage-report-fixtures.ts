@@ -48,9 +48,12 @@ export interface ReportBody {
     readonly costUsd: string;
     readonly overageNano: number;
     readonly overageUsd: string;
-    readonly projectedNano: number;
-    readonly projectedUsd: string;
     readonly currency: string;
+  };
+  readonly projection: {
+    readonly projectedNano: number | null;
+    readonly projectedUsd: string | null;
+    readonly basis: string;
   };
   readonly budget: {
     readonly limitNano: number;

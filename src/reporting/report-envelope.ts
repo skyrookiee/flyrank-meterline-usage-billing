@@ -18,10 +18,10 @@ import type { PeriodBounds } from './usage-report-types';
   
                                                                                          
                                                                                      
-                                                                                        
-                         
+                                                                                       
+                                                                                    
    
-export const REPORT_SCHEMA_VERSION = '3.0';
+export const REPORT_SCHEMA_VERSION = '3.1';
 
 export const REPORT_CURRENCY = 'USD';
 

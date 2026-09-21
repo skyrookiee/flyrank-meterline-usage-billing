@@ -157,9 +157,10 @@ describe('the plan that carries an overage price', () => {
     expect(body.totals.overageNano).toBe(OVERAGE_PRICE);
     expect(body.totals.overageUsd).toBe('0.005000');
                                                                                   
-    expect(body.totals.projectedNano).toBe(2 * (2 * CALL_PRICE + OVERAGE_PRICE));
+    expect(body.projection.basis).toBe('elapsed');
+    expect(body.projection.projectedNano).toBe(2 * (2 * CALL_PRICE + OVERAGE_PRICE));
                                                          
-    expect(body.totals.costNano).not.toBe(body.totals.projectedNano);
+    expect(body.totals.costNano).not.toBe(body.projection.projectedNano);
   });
 
   it('IT-CST-04 leaves a plan with no overage price refusing as it always did', async () => {

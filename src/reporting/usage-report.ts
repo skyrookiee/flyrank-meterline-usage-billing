@@ -9,6 +9,8 @@ import type { UsageAdjustments } from '../metering/usage-adjustments';
 import { daysOfPeriod } from './usage-days';
 import { usageReportView } from './usage-report-view';
 import type { UsageReportView } from './usage-report-view';
+import { DEFAULT_PROJECTION, projectionOf } from './projection';
+import type { ProjectionSettings } from './projection';
 import { periodLimits } from '../quota/plan-changes';
 import { findSubscription } from '../quota/subscription';
 import {
@@ -25,7 +27,6 @@ import {
   summarise,
   resolvePeriod,
   additionalCharges,
-  projectCost,
   elapsedOf,
   boundsOf,
   toPeriod,
@@ -37,6 +38,7 @@ import type { PeriodBounds, UsageReportBody, ReportQuery } from './usage-report-
 
 export * from './usage-report-types';
 export * from './usage-report-terms';
+export * from './projection';
 
 export class UsageReport {
   constructor(
@@ -45,6 +47,7 @@ export class UsageReport {
     private readonly catalogue: PlanCatalogue,
     private readonly tenants: TenantStateReader,
     private readonly adjustments: Pick<UsageAdjustments, 'ofPeriod'>,
+    private readonly projection: ProjectionSettings = DEFAULT_PROJECTION,
   ) {}
 
      
@@ -102,10 +105,11 @@ export class UsageReport {
     const limits = await periodLimits(this.reads, tenantId, subscription, plan, catalogue);
 
     const overageCostNano = additionalCharges(totals, plan);
-    const projectedCostNano = projectCost(
+    const projection = projectionOf(
       totals.totalCostNano,
       period.end.getTime() - period.start.getTime(),
       elapsedOf(period, now),
+      this.projection,
     );
 
     const apiCall = dimensionReport(totals.apiCall.used, limits.apiCall, totals.apiCall.costNano);
@@ -135,10 +139,9 @@ export class UsageReport {
         costUsd: renderUsd(totals.totalCostNano),
         overageNano: overageCostNano,
         overageUsd: renderUsd(overageCostNano),
-        projectedNano: projectedCostNano,
-        projectedUsd: renderUsd(projectedCostNano),
         currency: REPORT_CURRENCY,
       },
+      projection,
       budget,
       links: reportLinks(period),
       generatedAt: now.toISOString(),

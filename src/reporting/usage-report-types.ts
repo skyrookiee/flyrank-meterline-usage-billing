@@ -74,10 +74,26 @@ export interface ReportTotals {
                                                                     
   readonly overageNano: number;
   readonly overageUsd: string;
-                                                           
-  readonly projectedNano: number;
-  readonly projectedUsd: string;
   readonly currency: string;
+}
+
+                                                          
+export type ProjectionBasis = 'elapsed' | 'insufficient-elapsed' | 'no-usage';
+
+   
+                                        
+  
+                                                                                       
+                                                                                        
+                                                        
+   
+export interface ProjectionReport {
+  readonly projectedNano: number | null;
+  readonly projectedUsd: string | null;
+  readonly basis: ProjectionBasis;
+  readonly elapsedMs: number;
+  readonly periodMs: number;
+  readonly floorMs: number;
 }
 
 export interface UsageReportBody {
@@ -92,6 +108,7 @@ export interface UsageReportBody {
     readonly aiToken: DimensionReport;
   };
   readonly totals: ReportTotals;
+  readonly projection: ProjectionReport;
   readonly budget: BudgetReport;
   readonly links: ReportLinks;
   readonly generatedAt: string;
