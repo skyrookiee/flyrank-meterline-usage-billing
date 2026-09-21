@@ -84,6 +84,21 @@ describe('the dashboard', () => {
       .set('Authorization', `Bearer ${first.accessToken}`)
       .set('Idempotency-Key', 'dashboard-1')
       .send({});
+
+                                                                                     
+                                                                                       
+                         
+    const period = new Date();
+    period.setUTCDate(1);
+    await request(server)
+      .post(`/v1/invoices/${encodeURIComponent(period.toISOString())}/finalize`)
+      .set('Authorization', `Bearer ${first.accessToken}`);
+
+    await application.query(
+      `INSERT INTO alerts (tenant_id, alert_type, severity, message)
+       VALUES ($1, 'quota_threshold', 'warning', '80% of the AI-token allowance used')`,
+      [first.tenant.id],
+    );
   }, 600_000);
 
   afterAll(async () => {
@@ -110,9 +125,26 @@ describe('the dashboard', () => {
       .get('/v1/dashboard')
       .set('Authorization', `Bearer ${first.accessToken}`);
 
+    console.log('the page', answer.text.length, 'characters');
+
     expect(answer.text).toContain('API CALLS');
     expect(answer.text).toContain('AI TOKENS');
     expect(answer.text).toContain('The month by day');
+  });
+
+  it('IN-RPT-10 shows the days left, the last bills and the alerts', async () => {
+    const answer = await request(server)
+      .get('/v1/dashboard')
+      .set('Authorization', `Bearer ${first.accessToken}`);
+
+                                                                                      
+                                                                         
+    console.log('the days left', answer.text.includes('Days left'));
+
+    expect(answer.text).toContain('Days left');
+    expect(answer.text).toContain('COST SO FAR');
+    expect(answer.text).toContain('Recent bills');
+    expect(answer.text).toContain('Alerts');
   });
 
   it('IN-RPT-10 keeps another tenant out of the page', async () => {

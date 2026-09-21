@@ -125,7 +125,7 @@ export function invoiceFixture(changes: InvoiceFixtureChanges = {}): InvoiceView
       apiCall: {
         used: lines.filter((line) => line.dimension === 'api_call').length,
         limit: 250_000,
-        percentUsed: 0.1,
+        percentUsed: 51.4,
         costNano: 2_000_000 * count,
         costUsd: '256.800000',
       },

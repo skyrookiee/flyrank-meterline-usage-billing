@@ -17,6 +17,24 @@ export interface PageText {
   readonly number: number;
   readonly text: string;
   readonly runs: readonly PageRun[];
+  readonly shapes: readonly PageShape[];
+}
+
+   
+                                                   
+  
+                                                                                        
+                      
+   
+export interface PageShape {
+                                        
+  readonly x: number;
+                               
+  readonly y: number;
+                             
+  readonly width: number;
+                             
+  readonly height: number;
 }
 
    
@@ -47,8 +65,34 @@ export function pagesOf(bytes: Buffer): readonly PageText[] {
         .replace(/\s+/g, ' ')
         .trim(),
       runs,
+      shapes: shapesOf(stream),
     };
   });
+}
+
+   
+                                 
+  
+                                                                                       
+                                                                                    
+                                                                 
+   
+function shapesOf(stream: string): readonly PageShape[] {
+  const shapes: PageShape[] = [];
+  const pattern = /([0-9.]+) ([0-9.]+) ([0-9.]+) ([0-9.]+) re/g;
+  let match = pattern.exec(stream);
+
+  while (match !== null) {
+    shapes.push({
+      x: Number(match[1]),
+      y: Number(match[2]),
+      width: Number(match[3]),
+      height: Number(match[4]),
+    });
+    match = pattern.exec(stream);
+  }
+
+  return shapes;
 }
 
    
