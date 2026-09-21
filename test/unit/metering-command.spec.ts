@@ -91,9 +91,9 @@ describe('the metering command', () => {
     expect(steps).toEqual([
       'find',
       'admit',
+      'work',
       'subscription',
       'catalogue',
-      'work',
       'period',
       'write',
     ]);
@@ -150,9 +150,9 @@ describe('the metering command', () => {
     expect(steps).toEqual([
       'find',
       'admit',
+      'work',
       'subscription',
       'catalogue',
-      'work',
       'period',
       'write',
     ]);

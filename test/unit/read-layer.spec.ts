@@ -172,6 +172,7 @@ describe('the read layer', () => {
       'metering/usage-adjustments.ts',
       'metering/usage-ledger-rows.ts',
       'metering/usage-ledger.ts',
+      'metering/usage-reservations.ts',
       'operations/admin-actions.ts',
       'operations/audit-store.ts',
       'operations/operator-listing.ts',

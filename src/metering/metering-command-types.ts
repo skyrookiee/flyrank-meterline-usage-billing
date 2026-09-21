@@ -75,6 +75,14 @@ export interface EventLedger {
 export interface AdmissionDecider {
                                                                                   
   admit(tenantId: string, request: BillableRequest): Promise<AdmissionOutcome>;
+                                                                                         
+  reserve?(
+    tenantId: string,
+    request: BillableRequest,
+    idempotencyKey: string,
+  ): Promise<AdmissionOutcome>;
+                                                                               
+  release?(tenantId: string, idempotencyKey: string): Promise<void>;
 }
 
 export interface PlanReader {

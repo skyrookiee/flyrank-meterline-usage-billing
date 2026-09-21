@@ -41,6 +41,27 @@ export interface TransactionRunner {
   transaction<T>(work: (tx: Transaction) => Promise<T>): Promise<T>;
 }
 
+                                                               
+export interface ReservationUsage {
+  readonly apiCall: number;
+  readonly aiToken: number;
+  readonly costNano: number;
+}
+
+                                                                  
+export interface ReservationStore {
+  active(tenantId: string, periodStart: Date): Promise<ReservationUsage>;
+  hold(
+    tenantId: string,
+    idempotencyKey: string,
+    request: BillableRequest,
+    periodStart: Date,
+  ): Promise<void>;
+  release(tenantId: string, idempotencyKey: string): Promise<void>;
+}
+
+const NOTHING_RESERVED: ReservationUsage = { apiCall: 0, aiToken: 0, costNano: 0 };
+
 export class QuotaService {
   constructor(
     private readonly usage: CommittedUsageReader,
@@ -50,6 +71,7 @@ export class QuotaService {
     private readonly outputTokenBudget: number,
     private readonly database: TransactionRunner,
     private readonly tenants: TenantStatusReader,
+    private readonly reservations?: ReservationStore,
   ) {}
 
      
@@ -72,6 +94,10 @@ export class QuotaService {
       const subscription = await this.subscriptionOf(tenantId);
       const catalogue = await this.catalogue.all();
       const plan = planOf(catalogue, subscription);
+      const committed = await this.committedOf(tenantId, request, subscription);
+      const active = this.reservations
+        ? await this.reservations.active(tenantId, subscription.periodStart)
+        : NOTHING_RESERVED;
 
       return decideAdmission({
         subscription,
@@ -79,12 +105,64 @@ export class QuotaService {
         plan,
         limits: await periodLimits(this.reads, tenantId, subscription, plan, catalogue),
         catalogue,
-        committed: await this.committedOf(tenantId, request, subscription),
+        committed: withReservations(committed, active),
         request,
         outputTokenBudget: this.outputTokenBudget,
         now: this.clock.now(),
       });
     });
+  }
+
+     
+                                                              
+    
+                                                                                       
+                                                                                       
+                                                                                        
+                                                                           
+     
+  async reserve(
+    tenantId: string,
+    request: BillableRequest,
+    idempotencyKey: string,
+  ): Promise<AdmissionOutcome> {
+    return this.database.transaction(async () => {
+      const locked = await this.reads.lockSubscription(tenantId);
+      if (!locked) {
+        throw new ServiceError('INTERNAL_ERROR', 'The subscription could not be read.');
+      }
+
+      const subscription = await this.subscriptionOf(tenantId);
+      const catalogue = await this.catalogue.all();
+      const plan = planOf(catalogue, subscription);
+      const committed = await this.committedOf(tenantId, request, subscription);
+      const active = this.reservations
+        ? await this.reservations.active(tenantId, subscription.periodStart)
+        : NOTHING_RESERVED;
+
+      const decision = decideAdmission({
+        subscription,
+        tenantStatus: await this.tenants.status(tenantId),
+        plan,
+        limits: await periodLimits(this.reads, tenantId, subscription, plan, catalogue),
+        catalogue,
+        committed: withReservations(committed, active),
+        request,
+        outputTokenBudget: this.outputTokenBudget,
+        now: this.clock.now(),
+      });
+
+      if (decision.admitted && this.reservations) {
+        await this.reservations.hold(tenantId, idempotencyKey, request, subscription.periodStart);
+      }
+
+      return decision;
+    });
+  }
+
+                                                                                                   
+  async release(tenantId: string, idempotencyKey: string): Promise<void> {
+    await this.reservations?.release(tenantId, idempotencyKey);
   }
 
      
@@ -148,4 +226,16 @@ function planOf(catalogue: readonly PlanTerms[], subscription: SubscriptionState
     throw new ServiceError('INTERNAL_ERROR', 'The plan could not be read.');
   }
   return plan;
+}
+
+                                                                                    
+function withReservations(
+  committed: CommittedUsage,
+  reservations: ReservationUsage,
+): CommittedUsage {
+  return {
+    apiCall: committed.apiCall + reservations.apiCall,
+    aiToken: committed.aiToken + reservations.aiToken,
+    costNano: committed.costNano + reservations.costNano,
+  };
 }

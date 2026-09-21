@@ -14,6 +14,7 @@ export const JOB_NAMES = [
   'invoice-finalize',
   'retention-sweep',
   'outbox-dispatch',
+  'usage-reservation-sweep',
 ] as const;
 
                     

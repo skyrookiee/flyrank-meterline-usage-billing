@@ -32,6 +32,8 @@ import { CLOCK } from './clock';
 import type { Clock } from './clock';
 import { InvoiceFinalizeJob } from './jobs/invoice-finalize';
 import { RetentionSweepJob } from './jobs/retention-sweep';
+import { UsageReservationSweepJob } from './jobs/usage-reservation-sweep';
+import { UsageReservations } from './metering/usage-reservations';
 import { OutboxDispatchJob } from './jobs/outbox-dispatch';
 import { OutboxStore } from './jobs/outbox';
 import { WebhookOutboxSender } from './jobs/outbox';
@@ -117,6 +119,11 @@ export function providers(
         ),
     },
     {
+      provide: UsageReservationSweepJob,
+      inject: [UsageReservations],
+      useFactory: (reservations: UsageReservations) => new UsageReservationSweepJob(reservations),
+    },
+    {
       provide: JOB_DEFINITIONS,
       inject: [
         ReadLayer,
@@ -128,6 +135,7 @@ export function providers(
         InvoiceFinalizeJob,
         RetentionSweepJob,
         OutboxDispatchJob,
+        UsageReservationSweepJob,
       ],
       useFactory: (
         reads: ReadLayer,
@@ -139,6 +147,7 @@ export function providers(
         invoices: InvoiceFinalizeJob,
         retention: RetentionSweepJob,
         outbox: OutboxDispatchJob,
+        reservations: UsageReservationSweepJob,
       ) =>
         jobDefinitions(
           reads,
@@ -150,6 +159,7 @@ export function providers(
           invoices,
           retention,
           outbox,
+          reservations,
         ),
     },
     {

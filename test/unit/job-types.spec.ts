@@ -23,6 +23,7 @@ describe("the job runner's shapes", () => {
       'invoice-finalize',
       'retention-sweep',
       'outbox-dispatch',
+      'usage-reservation-sweep',
     ]);
     expect(JOB_FAILURE_ALERT_TYPE).toBe('job_failure');
     expect(typeof JobRunner).toBe('function');

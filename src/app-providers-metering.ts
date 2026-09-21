@@ -12,6 +12,7 @@ import type { Clock } from './clock';
 import type { ServiceConfiguration } from './config/configuration';
 import { SERVICE_CONFIGURATION } from './config/configuration';
 import { PlanCatalogue } from './costing/plan-catalogue';
+import { Metrics } from './observability/metrics';
 import { InvoiceService } from './invoicing/invoice-service';
 import { OperatorListing } from './operations/operator-listing';
 import { DatabaseClient } from './database/database-client';
@@ -21,6 +22,7 @@ import { TenantStatusStore } from './identity/tenant-status';
 import { MeteringCommand } from './metering/metering-command';
 import { QuotaAlertStore } from './metering/quota-alert-store';
 import { UsageLedger } from './metering/usage-ledger';
+import { UsageReservations } from './metering/usage-reservations';
 import { UsageAdjustments } from './metering/usage-adjustments';
 import { UsageListing } from './metering/usage-listing';
 import { UsageCorrection } from './metering/usage-correction';
@@ -69,14 +71,26 @@ export function providers(): Provider[] {
     },
     {
       provide: UsageReport,
-      inject: [ReadLayer, UsageLedger, PlanCatalogue, TenantStateReader, UsageAdjustments],
+      inject: [
+        ReadLayer,
+        UsageLedger,
+        PlanCatalogue,
+        TenantStateReader,
+        UsageAdjustments,
+        SERVICE_CONFIGURATION,
+      ],
       useFactory: (
         reads: ReadLayer,
         ledger: UsageLedger,
         catalogue: PlanCatalogue,
         tenants: TenantStateReader,
         adjustments: UsageAdjustments,
-      ) => new UsageReport(reads, ledger, catalogue, tenants, adjustments),
+        configuration: ServiceConfiguration,
+      ) =>
+        new UsageReport(reads, ledger, catalogue, tenants, adjustments, {
+          floorMs: configuration.projectionFloorMs,
+          maxFactor: configuration.projectionMaxFactor,
+        }),
     },
     {
       provide: StatementLines,
@@ -109,6 +123,23 @@ export function providers(): Provider[] {
         new Dashboard(report, invoices, alerts),
     },
     {
+      provide: UsageReservations,
+      inject: [DatabaseClient, ReadLayer, CLOCK, SERVICE_CONFIGURATION],
+      useFactory: (
+        database: DatabaseClient,
+        reads: ReadLayer,
+        clock: Clock,
+        validated: ServiceConfiguration,
+      ) =>
+        new UsageReservations(
+          database,
+          reads,
+          clock,
+          validated.reservationTtlSeconds,
+          validated.maxOutputTokens ?? DEFAULT_OUTPUT_TOKEN_BUDGET,
+        ),
+    },
+    {
       provide: QuotaService,
       inject: [
         UsageLedger,
@@ -118,6 +149,7 @@ export function providers(): Provider[] {
         SERVICE_CONFIGURATION,
         DatabaseClient,
         TenantStatusStore,
+        UsageReservations,
       ],
       useFactory: (
         ledger: UsageLedger,
@@ -127,6 +159,7 @@ export function providers(): Provider[] {
         validated: ServiceConfiguration,
         database: DatabaseClient,
         tenants: TenantStatusStore,
+        reservations: UsageReservations,
       ) =>
         new QuotaService(
           ledger,
@@ -136,6 +169,7 @@ export function providers(): Provider[] {
           validated.maxOutputTokens ?? DEFAULT_OUTPUT_TOKEN_BUDGET,
           database,
           tenants,
+          reservations,
         ),
     },
     {
@@ -157,6 +191,7 @@ export function providers(): Provider[] {
         ReadLayer,
         DatabaseClient,
         QuotaAlertStore,
+        Metrics,
       ],
       useFactory: (
         ledger: UsageLedger,
@@ -165,7 +200,8 @@ export function providers(): Provider[] {
         reads: ReadLayer,
         database: DatabaseClient,
         alerts: QuotaAlertStore,
-      ) => new MeteringCommand(ledger, quota, catalogue, reads, database, alerts),
+        metrics: Metrics,
+      ) => new MeteringCommand(ledger, quota, catalogue, reads, database, alerts, metrics),
     },
   ];
 }

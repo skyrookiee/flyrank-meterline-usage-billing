@@ -15,7 +15,9 @@ import type { DatabaseClient } from '../database/database-client';
 import type { ReadLayer } from '../database/read-layer';
 import type { UsageDimension } from '../errors/catalogue';
 import { ServiceError } from '../errors/service-error';
+import type { Metrics } from '../observability/metrics';
 import { remainingAllowance } from '../quota/admission';
+import type { AdmissionOutcome, BillableRequest } from '../quota/admission';
 import type { SubscriptionState } from '../quota/subscription';
 import { readSubscription } from '../quota/subscription';
 import { classifyDelivery } from './idempotency';
@@ -44,6 +46,7 @@ export class MeteringCommand {
     private readonly reads: Pick<ReadLayer, 'list'>,
     private readonly database: Pick<DatabaseClient, 'transaction'>,
     private readonly alerts: QuotaAlertWriter,
+    private readonly metrics?: Pick<Metrics, 'increment'>,
   ) {}
 
      
@@ -66,49 +69,82 @@ export class MeteringCommand {
       return replayed;
     }
 
-    return this.database.transaction(async () => {
-      const decision = await this.quota.admit(request.tenantId, request.billable);
-      if (!decision.admitted) {
-        throw decision.error;
+                                                                                        
+                                                                                      
+                                                                                    
+                   
+    const decision = this.quota.reserve
+      ? await this.quota.reserve(request.tenantId, request.billable, request.idempotencyKey)
+      : await this.quota.admit(request.tenantId, request.billable);
+    if (!decision.admitted) {
+      this.metrics?.increment('quota_refusals_total', { code: decision.error.code });
+      throw decision.error;
+    }
+
+    let outcome: Outcome;
+    try {
+      outcome = await request.work();
+    } catch (error) {
+      if (error instanceof ServiceError) {
+        this.metrics?.increment('provider_failures_total', { code: error.code });
       }
+      await this.releaseReservation(request.tenantId, request.idempotencyKey);
+      throw error;
+    }
 
-      const subscription = await readSubscription(this.reads, request.tenantId);
-      const plan = planOf(await this.catalogue.all(), subscription.planCode);
+    try {
+      return await this.database.transaction(async () => {
+        const subscription = await readSubscription(this.reads, request.tenantId);
+        const plan = planOf(await this.catalogue.all(), subscription.planCode);
+        const cost = request.price(plan.prices, outcome, decision.overage);
+        const usage = await this.usageBlock(request, subscription, plan, outcome, cost);
 
-      const outcome = await request.work();
-      const cost = request.price(plan.prices, outcome, decision.overage);
-      const usage = await this.usageBlock(request, subscription, plan, outcome, cost);
+        const written = await this.ledger.record(
+          {
+            tenantId: request.tenantId,
+            idempotencyKey: request.idempotencyKey,
+            requestFingerprint: request.requestFingerprint,
+            costNano: cost.costNano,
+            pricingVersion: cost.pricingVersion,
+            dimension: request.billable.kind,
+            quantity: outcome.quantity,
+            provider: outcome.provider,
+            providerRequestId: outcome.providerRequestId,
+            usageDetail: outcome.detail,
+          },
+          (identity) =>
+            request.answer({
+              usageEvent: this.usageEvent(request, subscription, outcome, cost, identity),
+              outcome,
+              cost,
+              usage,
+            }),
+        );
 
-      const written = await this.ledger.record(
-        {
-          tenantId: request.tenantId,
-          idempotencyKey: request.idempotencyKey,
-          requestFingerprint: request.requestFingerprint,
-          costNano: cost.costNano,
-          pricingVersion: cost.pricingVersion,
-          dimension: request.billable.kind,
-          quantity: outcome.quantity,
-          provider: outcome.provider,
-          providerRequestId: outcome.providerRequestId,
-          usageDetail: outcome.detail,
-        },
-        (identity) =>
-          request.answer({
-            usageEvent: this.usageEvent(request, subscription, outcome, cost, identity),
-            outcome,
-            cost,
-            usage,
-          }),
-      );
+        await this.releaseReservation(request.tenantId, request.idempotencyKey);
 
-      if (written.outcome === 'already present') {
-        return this.answerForStored(written.event, request.requestFingerprint);
-      }
+        if (written.outcome === 'already present') {
+          return this.answerForStored(written.event, request.requestFingerprint);
+        }
 
-      await this.raiseQuotaNotices(request.tenantId, usage, subscription);
+        this.metrics?.increment('meter_events_total', { dimension: request.billable.kind });
+        if (request.billable.kind === 'ai_token') {
+          this.metrics?.increment('ai_cost_nano_total', {}, cost.costNano);
+        }
 
-      return { status: 201, body: written.event.responseSnapshot, replayed: false };
-    });
+        await this.raiseQuotaNotices(request.tenantId, usage, subscription);
+
+        return { status: 201, body: written.event.responseSnapshot, replayed: false };
+      });
+    } catch (error) {
+      await this.releaseReservation(request.tenantId, request.idempotencyKey);
+      throw error;
+    }
+  }
+
+                                                                                            
+  private async releaseReservation(tenantId: string, idempotencyKey: string): Promise<void> {
+    await this.quota.release?.(tenantId, idempotencyKey).catch(() => undefined);
   }
 
      
@@ -178,6 +214,17 @@ export class MeteringCommand {
   async planFor(tenantId: string): Promise<PlanTerms> {
     const subscription = await readSubscription(this.reads, tenantId);
     return planOf(await this.catalogue.all(), subscription.planCode);
+  }
+
+     
+                                                                             
+    
+                                                                                        
+                                                                                          
+                            
+     
+  async quote(tenantId: string, request: BillableRequest): Promise<AdmissionOutcome> {
+    return this.quota.admit(tenantId, request);
   }
 
      
