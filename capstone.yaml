@@ -13,7 +13,7 @@ description: >-
   signature-verified, deduplicated webhooks.
 
 run: docker compose up -d --build
-seed: npm run demo:seed
+seed: docker compose exec -T app node dist/scripts/seed.js
 test: npm run verify
 
 base_url: http://127.0.0.1:32180
