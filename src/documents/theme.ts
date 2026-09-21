@@ -134,6 +134,28 @@ tr.corrected td:nth-child(3) { color: var(--ink); }
 .days { display: flex; align-items: flex-end; gap: 2px; height: 96px; margin: 8px 0 4px; }
 .days > span { flex: 1; background: var(--accent); min-height: 1px; }
 .days-label { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
+.table-wrap { width: 100%; overflow-x: auto; }
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+a:focus-visible, button:focus-visible, [tabindex]:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+@media (max-width: 720px) {
+  .sheet { margin: 0; padding: 24px; border: 0; border-radius: 0; }
+  .head { flex-direction: column; gap: 8px; }
+  .head-right { text-align: left; }
+  .parties { flex-direction: column; gap: 16px; }
+  .meta, .summary { grid-template-columns: repeat(2, 1fr); }
+  .totals { width: 100%; }
+}
+@media (max-width: 480px) {
+  .sheet { padding: 16px; }
+  .meta, .summary { grid-template-columns: 1fr; }
+  .kind { font-size: 18px; }
+  th, td { padding: 6px; }
+}
 @media print {
   body { background: var(--sheet); }
   .sheet { max-width: none; margin: 0; padding: 0; border: none; }

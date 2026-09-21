@@ -24,8 +24,18 @@ export interface DashboardDimension {
 export interface DashboardCost {
                                          
   readonly soFarUsd: string;
+                                                                                    
+  readonly projectedUsd: string | null;
+                                                 
+  readonly projectionBasis: string;
                                                                       
   readonly budgetUsd: string | null;
+                                                         
+  readonly budgetUsedUsd: string | null;
+                                     
+  readonly budgetRemainingUsd: string | null;
+                                                                                       
+  readonly budgetPercentUsed: number | null;
 }
 
 export interface DashboardView {
@@ -77,7 +87,13 @@ export class Dashboard {
       },
       cost: {
         soFarUsd: report.totals.costUsd,
+        projectedUsd: report.projection.projectedUsd,
+        projectionBasis: report.projection.basis,
         budgetUsd: report.budget.limitUsd === '0.000000' ? null : report.budget.limitUsd,
+        budgetUsedUsd: report.budget.limitUsd === '0.000000' ? null : report.budget.usedUsd,
+        budgetRemainingUsd:
+          report.budget.limitUsd === '0.000000' ? null : report.budget.remainingUsd,
+        budgetPercentUsed: report.budget.limitUsd === '0.000000' ? null : report.budget.percentUsed,
       },
       days: report.days.map((day) => ({ day: day.day, costNano: day.costNano })),
       invoices: await this.invoices.list(tenantId, { limit: String(RECENT_INVOICES) }),

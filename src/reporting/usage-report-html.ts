@@ -26,9 +26,9 @@ export function usageReportHtml(view: UsageReportView): string {
     title: `Usage report ${view.tenant.name} ${view.period.code}`,
     body: [
       head({
-        seller: view.tenant.name,
+        seller: 'Meterline',
         kind: 'USAGE REPORT',
-        number: view.period.code,
+        number: `${view.tenant.name} · ${view.period.code}`,
       }),
       facts([
         { label: 'Plan', value: `${view.plan.name} (${view.plan.code})` },
@@ -110,12 +110,13 @@ export function usageReportHtml(view: UsageReportView): string {
    
 function barsOf(
   view: UsageReportView,
-): readonly { readonly day: string; readonly height: number }[] {
+): readonly { readonly day: string; readonly height: number; readonly value: string }[] {
   const tallest = view.days.reduce((most, day) => Math.max(most, Math.abs(day.costNano)), 0);
 
   return view.days.map((day) => ({
     day: day.day,
     height: tallest === 0 ? 0 : Math.abs(day.costNano) / tallest,
+    value: day.costUsd,
   }));
 }
 

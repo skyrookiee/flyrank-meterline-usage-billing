@@ -10,6 +10,7 @@ import {
   table,
   totals,
 } from '../../src/documents/html';
+import { STYLESHEET } from '../../src/documents/theme';
 
    
                                      
@@ -190,5 +191,28 @@ describe('the chrome', () => {
     const block = dayBars([{ day: '2026-11-01', height: 0 }]);
 
     expect(block).toContain('height:1%');
+  });
+
+  it('gives the chart a text alternative and a focus style', () => {
+    const block = dayBars([
+      { day: '2026-11-01', height: 0.5, value: '0.010000' },
+      { day: '2026-11-02', height: 1, value: '0.020000' },
+    ]);
+
+    expect(block).toContain('role="img"');
+    expect(block).toContain('aria-label="The month by day, from 2026-11-01 to 2026-11-02.');
+    expect(block).toContain('class="visually-hidden"');
+    expect(block).toContain('<caption>');
+    expect(block).toContain('0.010000');
+    expect(block).toContain('0.020000');
+  });
+
+  it('reflows at 720 and 480 pixels and keeps a keyboard focus visible', () => {
+    expect(STYLESHEET).toContain('@media (max-width: 720px)');
+    expect(STYLESHEET).toContain('@media (max-width: 480px)');
+    expect(STYLESHEET).toContain('grid-template-columns: repeat(2, 1fr)');
+    expect(STYLESHEET).toContain('grid-template-columns: 1fr');
+    expect(STYLESHEET).toContain(':focus-visible');
+    expect(STYLESHEET).toContain('.visually-hidden');
   });
 });

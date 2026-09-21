@@ -18,9 +18,9 @@ export function statementHtml(view: StatementView): string {
     title: `Statement ${view.tenant.name} ${view.period.code}`,
     body: [
       head({
-        seller: view.tenant.name,
+        seller: 'Meterline',
         kind: 'STATEMENT',
-        number: view.period.code,
+        number: `${view.tenant.name} · ${view.period.code}`,
       }),
       facts([
         { label: 'Plan', value: `${view.plan.name} (${view.plan.code})` },

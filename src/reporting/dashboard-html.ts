@@ -1,5 +1,6 @@
 import { cards, dayBars, document, facts, foot, head, notes, table } from '../documents/html';
 import { escapeHtml } from '../documents/escape';
+import { renderUsd } from '../costing/cost-engine';
 import type { DashboardView } from './dashboard';
 
    
@@ -14,9 +15,9 @@ export function dashboardHtml(view: DashboardView): string {
     title: `Dashboard ${view.tenant.name}`,
     body: [
       head({
-        seller: view.tenant.name,
+        seller: 'Meterline',
         kind: 'DASHBOARD',
-        number: view.period.code,
+        number: `${view.tenant.name} · ${view.period.code}`,
       }),
       facts([
         { label: 'Plan', value: `${view.plan.name} (${view.plan.code})` },
@@ -44,6 +45,23 @@ export function dashboardHtml(view: DashboardView): string {
           grand: true,
         },
         {
+          label: 'PROJECTED',
+          value: view.cost.projectedUsd ?? 'not enough of the month yet',
+          sub:
+            view.cost.projectionBasis === 'insufficient-elapsed'
+              ? 'a forecast needs an hour of the period'
+              : view.cost.projectionBasis,
+        },
+        {
+          label: 'AI BUDGET',
+          value: view.cost.budgetRemainingUsd ?? 'no ceiling',
+          sub:
+            view.cost.budgetUsedUsd === null
+              ? undefined
+              : `${view.cost.budgetUsedUsd} of ${view.cost.budgetUsd} used`,
+          percent: view.cost.budgetPercentUsed ?? undefined,
+        },
+        {
           label: 'REMAINING',
           value: String(view.dimensions.apiCall.remaining),
           sub: 'API calls left in the period',
@@ -59,12 +77,15 @@ export function dashboardHtml(view: DashboardView): string {
 }
 
                                                   
-function barsOf(view: DashboardView): readonly { readonly day: string; readonly height: number }[] {
+function barsOf(
+  view: DashboardView,
+): readonly { readonly day: string; readonly height: number; readonly value: string }[] {
   const tallest = view.days.reduce((most, day) => Math.max(most, Math.abs(day.costNano)), 0);
 
   return view.days.map((day) => ({
     day: day.day,
     height: tallest === 0 ? 0 : Math.abs(day.costNano) / tallest,
+    value: renderUsd(day.costNano),
   }));
 }
 

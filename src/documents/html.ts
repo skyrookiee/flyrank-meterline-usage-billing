@@ -177,7 +177,7 @@ export function table(columns: readonly string[], rows: readonly (readonly strin
     )
     .join('\n      ');
 
-  return `<table class="lines">
+  return `<div class="table-wrap"><table class="lines">
     <thead>
       <tr>
         ${head}
@@ -186,7 +186,7 @@ export function table(columns: readonly string[], rows: readonly (readonly strin
     <tbody>
       ${body}
     </tbody>
-  </table>`;
+  </table></div>`;
 }
 
                                                               
@@ -229,7 +229,12 @@ export function foot(lines: readonly string[]): string {
                                                                       
    
 export function dayBars(
-  days: readonly { readonly day: string; readonly height: number }[],
+  days: readonly {
+    readonly day: string;
+    readonly height: number;
+                                                              
+    readonly value?: string;
+  }[],
 ): string {
   const bars = days
     .map((day) => `<span style="height:${Math.max(1, Math.round(day.height * 100))}%"></span>`)
@@ -237,10 +242,27 @@ export function dayBars(
 
   const first = days[0]?.day ?? '';
   const last = days[days.length - 1]?.day ?? '';
+  const summary =
+    days.length === 0
+      ? 'No days in this period.'
+      : `The month by day, from ${first} to ${last}. The tallest day fills the chart.`;
+  const rows = days
+    .map(
+      (day) =>
+        `<tr><td>${escapeHtml(day.day)}</td><td class="right">${escapeHtml(day.value ?? '')}</td></tr>`,
+    )
+    .join('\n        ');
 
   return `<section class="days-block">
     <h2>The month by day</h2>
-    <div class="days">${bars}</div>
-    <div class="days-label"><span>${escapeHtml(first)}</span><span>${escapeHtml(last)}</span></div>
+    <div class="days" role="img" aria-label="${escapeHtml(summary)}">${bars}</div>
+    <div class="days-label" aria-hidden="true"><span>${escapeHtml(first)}</span><span>${escapeHtml(last)}</span></div>
+    <table class="visually-hidden">
+      <caption>${escapeHtml(summary)}</caption>
+      <thead><tr><th scope="col">Day</th><th scope="col" class="right">Cost</th></tr></thead>
+      <tbody>
+        ${rows}
+      </tbody>
+    </table>
   </section>`;
 }
