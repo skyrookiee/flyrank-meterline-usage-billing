@@ -69,7 +69,20 @@ export function assemblePrompt(callerText: string, maxPromptChars: number): Prom
     accepted: true,
     messages: [
       { role: 'system', content: SERVICE_INSTRUCTION },
-      { role: 'user', content: `${PROMPT_BEGIN}\n${text}\n${PROMPT_END}` },
+      { role: 'user', content: `${PROMPT_BEGIN}\n${neutraliseMarkers(text)}\n${PROMPT_END}` },
     ],
   };
+}
+
+   
+                                                             
+  
+                                                                                       
+                                                                                       
+                                                                                       
+   
+export function neutraliseMarkers(text: string): string {
+  return text
+    .replaceAll(PROMPT_BEGIN, '[BEGIN USER TEXT]')
+    .replaceAll(PROMPT_END, '[END USER TEXT]');
 }

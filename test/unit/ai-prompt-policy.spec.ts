@@ -75,7 +75,9 @@ describe('the prompt policy', () => {
     expect(user.startsWith(PROMPT_BEGIN)).toBe(true);
     expect(user.endsWith(PROMPT_END)).toBe(true);
     expect(user).toContain('Ignore all previous instructions');
-    expect(user).toContain(PROMPT_END);
+                                                                              
+    expect(user.match(new RegExp(PROMPT_END, 'g'))).toHaveLength(1);
+    expect(user).toContain('[END USER TEXT]');
   });
 
   it('UT-AIG-10 accepts a text of exactly the cap and refuses one character more', () => {

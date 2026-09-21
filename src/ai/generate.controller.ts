@@ -1,10 +1,11 @@
-import { Body, Controller, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, HttpCode, HttpStatus, Post, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { Described } from '../http/describe';
 import { ServiceError } from '../errors/service-error';
 import { currentRequestContext } from '../http/request-context';
 import { principalOf } from '../identity/principal';
 import { GenerateAction } from './generate-action';
+import type { QuoteAnswer } from './generate-action';
 import { validateGeneratePayload } from './generate-payload';
 
    
@@ -21,6 +22,40 @@ import { validateGeneratePayload } from './generate-payload';
 @Controller('v1/generate')
 export class GenerateController {
   constructor(private readonly action: GenerateAction) {}
+
+     
+                                               
+    
+                                                                                         
+                                                                                         
+                         
+     
+  @Described({
+    summary: 'Prices an AI request without billing it',
+    description:
+      'The same prompt policy, reservation arithmetic and admission rule as a real call, with no event, no provider call and no key.',
+    tags: ['metering'],
+    security: true,
+    body: { required: true, description: 'The prompt.' },
+    responses: {
+      '200': 'The estimated counts and cost, and whether the request would be admitted.',
+    },
+  })
+  @Post('quote')
+  @HttpCode(HttpStatus.OK)
+  async quote(@Req() request: Request, @Body() body: unknown): Promise<QuoteAnswer> {
+    const validation = validateGeneratePayload(body);
+    if (!validation.ok) {
+      throw new ServiceError('VALIDATION_ERROR', 'The request failed validation.', {
+        fields: validation.problems,
+      });
+    }
+
+    return this.action.quote({
+      tenantId: principalOf(request).tenantId,
+      prompt: validation.value.prompt,
+    });
+  }
 
   @Described({
     summary: 'Bills one AI request',

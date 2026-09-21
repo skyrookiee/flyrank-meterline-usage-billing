@@ -45,6 +45,23 @@ export interface AiOutcome extends WorkOutcome {
   readonly report: CanonicalUsageReport;
 }
 
+                                                                           
+export interface QuoteAnswer {
+  readonly plan: string;
+  readonly estimated: {
+    readonly inputTokens: number;
+    readonly outputTokens: number;
+    readonly costNano: number;
+    readonly costUsd: string;
+  };
+  readonly admitted: boolean;
+  readonly refusal: {
+    readonly code: string;
+    readonly message: string;
+    readonly details: unknown;
+  } | null;
+}
+
 export class GenerateAction {
   constructor(
     private readonly metering: MeteringCommand,
@@ -103,6 +120,57 @@ export class GenerateAction {
       price: (prices, outcome, overage) => costAiTokens(tokensOf(outcome.report), prices, overage),
       answer: (parts) => this.#body(parts),
     });
+  }
+
+     
+                                                             
+    
+                                                                                         
+                                                                                          
+                                          
+     
+  async quote(request: {
+    readonly tenantId: string;
+    readonly prompt: string;
+  }): Promise<QuoteAnswer> {
+    const prompt = assemblePrompt(request.prompt, this.configuration.aiMaxPromptChars);
+    if (!prompt.accepted) {
+      throw new ServiceError('PROMPT_TOO_LONG', 'The prompt is longer than the service accepts.', {
+        limit: this.configuration.aiMaxPromptChars,
+      });
+    }
+
+    const ceiling = this.#outputCeiling();
+    const inputTokens = charactersOf(prompt.messages);
+    const plan = await this.metering.planFor(request.tenantId);
+    const cost = costAiTokens(
+      { inputTokens, cachedInputTokens: 0, outputTokens: ceiling },
+      plan.prices,
+    );
+    const billable = {
+      kind: 'ai_token' as const,
+      estimatedInputTokens: inputTokens,
+      reservedCostNano: cost.costNano,
+    };
+    const decision = await this.metering.quote(request.tenantId, billable);
+
+    return {
+      plan: plan.code,
+      estimated: {
+        inputTokens,
+        outputTokens: ceiling,
+        costNano: cost.costNano,
+        costUsd: renderUsd(cost.costNano),
+      },
+      admitted: decision.admitted,
+      refusal: decision.admitted
+        ? null
+        : {
+            code: decision.error.code,
+            message: decision.error.message,
+            details: decision.error.details ?? null,
+          },
+    };
   }
 
      
@@ -200,9 +268,14 @@ export class GenerateAction {
                                                  
   
                                                                                           
-                                                       
+                                                                                         
+                                                           
    
 export function providerName(configuration: ServiceConfiguration): string {
+  if (configuration.aiMode === 'simulate') {
+    return 'simulated';
+  }
+
   const base = configuration.openaiBaseUrl;
   if (base === undefined) {
     return 'unconfigured';
