@@ -9,6 +9,7 @@ import {
   linesTable,
 } from '../documents/pdf';
 import type { UsageReportView } from './usage-report-view';
+import { TABLE_BOTTOM } from '../documents/geometry';
 
    
                               
@@ -93,28 +94,33 @@ function draw(document: PDFKit.PDFDocument, view: UsageReportView): void {
 
   dayBars(document, barsOf(view));
 
-  linesTable(document, COLUMNS, [
-    {
-      cells: [
-        'API calls',
-        group(view.dimensions.apiCall.used),
-        group(view.dimensions.apiCall.limit),
-        group(view.dimensions.apiCall.remaining),
-        view.dimensions.apiCall.costUsd,
-      ],
-      right: true,
-    },
-    {
-      cells: [
-        'AI tokens',
-        group(view.dimensions.aiToken.used),
-        group(view.dimensions.aiToken.limit),
-        group(view.dimensions.aiToken.remaining),
-        view.dimensions.aiToken.costUsd,
-      ],
-      right: true,
-    },
-  ]);
+  linesTable(
+    document,
+    COLUMNS,
+    [
+      {
+        cells: [
+          'API calls',
+          group(view.dimensions.apiCall.used),
+          group(view.dimensions.apiCall.limit),
+          group(view.dimensions.apiCall.remaining),
+          view.dimensions.apiCall.costUsd,
+        ],
+        right: true,
+      },
+      {
+        cells: [
+          'AI tokens',
+          group(view.dimensions.aiToken.used),
+          group(view.dimensions.aiToken.limit),
+          group(view.dimensions.aiToken.remaining),
+          view.dimensions.aiToken.costUsd,
+        ],
+        right: true,
+      },
+    ],
+    TABLE_BOTTOM,
+  );
 
   moneyBlock(
     document,

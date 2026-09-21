@@ -60,6 +60,14 @@ export const TABLE_ROW_HEIGHT = 14;
 export const BLOCK_AFTER_TABLE = 150;
 
    
+                                    
+  
+                                                                                        
+                                                 
+   
+export const MONEY_BLOCK = 90;
+
+   
                                                                                   
   
                                                                  

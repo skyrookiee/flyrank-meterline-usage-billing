@@ -44,6 +44,14 @@ const COLUMNS = {
 } as const;
 
    
+                                       
+  
+                                                                                          
+                                                                            
+   
+const CARD_HEIGHT = 72;
+
+   
                               
   
                                                                                         
@@ -297,12 +305,12 @@ function summary(document: PDFKit.PDFDocument, invoice: InvoiceView): void {
   cards.forEach(([label, value, sub, amount, grand, percent], index) => {
     const left = MARGIN + index * (width + 8);
     document
-      .rect(left, top, width, 58)
+      .rect(left, top, width, CARD_HEIGHT)
       .lineWidth(grand ? 1.5 : 0.5)
       .strokeColor(grand ? COLOURS.accent : COLOURS.rule)
       .stroke();
     if (grand) {
-      document.rect(left, top, width, 58).fill(COLOURS.panel);
+      document.rect(left, top, width, CARD_HEIGHT).fill(COLOURS.panel);
     }
 
     document
@@ -322,21 +330,21 @@ function summary(document: PDFKit.PDFDocument, invoice: InvoiceView): void {
       .text(sub, left + 8, top + 34);
 
     if (percent !== undefined) {
-      const width = Math.min(100, Math.max(0, percent));
+      const share = Math.min(100, Math.max(0, percent));
       document.rect(left + 8, top + 44, cardWidth - 16, 3).fill(COLOURS.rule);
       document
-        .rect(left + 8, top + 44, ((cardWidth - 16) * width) / 100, 3)
-        .fill(width >= 100 ? COLOURS.danger : COLOURS.accent);
+        .rect(left + 8, top + 44, ((cardWidth - 16) * share) / 100, 3)
+        .fill(share >= 100 ? COLOURS.danger : COLOURS.accent);
     }
 
     document
       .font('Courier')
       .fontSize(9)
       .fillColor(COLOURS.ink)
-      .text(amount, left + 8, top + 51);
+      .text(amount, left + 8, top + 54);
   });
 
-  document.y = top + 68;
+  document.y = top + CARD_HEIGHT + 10;
 }
 
 function tableHeader(document: PDFKit.PDFDocument): void {
@@ -399,7 +407,7 @@ function tableRow(
       align: 'right',
     });
   document.text(
-    String(line.unitPriceNano),
+    renderUsd(line.unitPriceNano),
     MARGIN + COLUMNS.date + COLUMNS.event + COLUMNS.description + COLUMNS.quantity,
     top,
     {

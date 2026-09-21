@@ -4,8 +4,10 @@ import {
   CONTENT,
   FOOTER_Y,
   MARGIN,
+  MONEY_BLOCK,
   PAGE_HEIGHT,
   PAGE_WIDTH,
+  TABLE_ROW_HEIGHT,
   TOP_MARGIN,
 } from './geometry';
 
@@ -20,6 +22,17 @@ import {
                                                                                          
                                                                 
    
+
+                                                         
+const HEADER_HEIGHT = 17;
+
+   
+                                       
+  
+                                                                                          
+                                                                            
+   
+const CARD_HEIGHT = 72;
 
 export const COLOURS = {
   ink: '#111827',
@@ -159,12 +172,12 @@ export function cardsRow(document: PDFKit.PDFDocument, cards: readonly PdfCard[]
   cards.forEach((card, index) => {
     const left = MARGIN + index * (width + 8);
     document
-      .rect(left, top, width, 58)
+      .rect(left, top, width, CARD_HEIGHT)
       .lineWidth(card.grand === true ? 1.5 : 0.5)
       .strokeColor(card.grand === true ? COLOURS.accent : COLOURS.rule)
       .stroke();
     if (card.grand === true) {
-      document.rect(left, top, width, 58).fill(COLOURS.panel);
+      document.rect(left, top, width, CARD_HEIGHT).fill(COLOURS.panel);
     }
 
     document
@@ -206,7 +219,7 @@ export function cardsRow(document: PDFKit.PDFDocument, cards: readonly PdfCard[]
     }
   });
 
-  document.y = top + 68;
+  document.y = top + CARD_HEIGHT + 10;
 }
 
    
@@ -262,47 +275,29 @@ export function dayBars(
   
                                                                                        
                                                       
+  
+                                                                                      
+                                                                                      
+                                                                                        
+         
    
 export function linesTable(
   document: PDFKit.PDFDocument,
   columns: readonly { readonly label: string; readonly width: number; readonly right?: boolean }[],
   rows: readonly PdfRow[],
+  bottom: number,
 ): void {
-  const headerTop = document.y;
+                                                                           
+  if (document.y + HEADER_HEIGHT + TABLE_ROW_HEIGHT > bottom) {
+    newPage(document);
+  }
 
-  columns.forEach((column) => {
-    document
-      .font('Helvetica-Bold')
-      .fontSize(6.5)
-      .fillColor(COLOURS.muted)
-      .text(column.label, leftOf(columns, column), headerTop, {
-        width: column.width,
-        align: column.right === true ? 'right' : 'left',
-      });
-  });
-
-  document.y = headerTop + 11;
-  rule(document, document.y);
-  document.y += 6;
+  drawHeader(document, columns, document.y);
 
   for (const row of rows) {
-    if (document.y + 12 > PAGE_HEIGHT - BOTTOM_MARGIN) {
-      document.addPage();
-      pageHead(document, { seller: '', kind: '', number: '' });
-      document.y = TOP_MARGIN + 54;
-      columns.forEach((column) => {
-        document
-          .font('Helvetica-Bold')
-          .fontSize(6.5)
-          .fillColor(COLOURS.muted)
-          .text(column.label, leftOf(columns, column), document.y, {
-            width: column.width,
-            align: column.right === true ? 'right' : 'left',
-          });
-      });
-      document.y += 11;
-      rule(document, document.y);
-      document.y += 6;
+    if (document.y + TABLE_ROW_HEIGHT > bottom) {
+      newPage(document);
+      drawHeader(document, columns, document.y);
     }
 
     const top = document.y;
@@ -313,7 +308,7 @@ export function linesTable(
       }
       document
         .font(row.right === true ? 'Courier' : 'Helvetica')
-        .fontSize(row.right === true ? 7 : 7)
+        .fontSize(7)
         .fillColor(COLOURS.ink)
         .text(cell, leftOf(columns, column), top, {
           width: column.width,
@@ -323,20 +318,65 @@ export function linesTable(
         });
     });
 
-    document.y = top + 12;
+    document.y = top + TABLE_ROW_HEIGHT;
     rule(document, document.y - 3);
     document.y += 2;
   }
 }
 
    
+                         
+  
+                                                                                        
+   
+function drawHeader(
+  document: PDFKit.PDFDocument,
+  columns: readonly { readonly label: string; readonly width: number; readonly right?: boolean }[],
+  top: number,
+): void {
+  columns.forEach((column) => {
+    document
+      .font('Helvetica-Bold')
+      .fontSize(6.5)
+      .fillColor(COLOURS.muted)
+      .text(column.label, leftOf(columns, column), top, {
+        width: column.width,
+        align: column.right === true ? 'right' : 'left',
+        lineBreak: false,
+      });
+  });
+
+  document.y = top + HEADER_HEIGHT;
+  rule(document, document.y);
+  document.y += 6;
+}
+
+   
+                                       
+  
+                                                                                     
+                                   
+   
+function newPage(document: PDFKit.PDFDocument): void {
+  document.addPage();
+  document.y = TOP_MARGIN + 54;
+}
+
+   
                                                           
+  
+                                                                                          
+                                                                        
    
 export function moneyBlock(
   document: PDFKit.PDFDocument,
   items: readonly { readonly label: string; readonly value: string }[],
   grand: { readonly label: string; readonly value: string },
 ): void {
+  if (document.y + MONEY_BLOCK > PAGE_HEIGHT - BOTTOM_MARGIN) {
+    newPage(document);
+  }
+
   const width = 220;
   const left = MARGIN + CONTENT - width;
   let y = document.y + 8;

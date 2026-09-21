@@ -47,4 +47,14 @@ describe('the prices of the invoice', () => {
     expect(html).toContain('0.002000');
     expect(html).not.toContain('2000000 nano-USD');
   });
+
+  it('INV-03 prints the unit price of a line in the file in the same figures', async () => {
+    const invoice = invoiceFixture();
+    const pages = pagesOf(await invoicePdf(invoice));
+
+    console.log('the unit price', pages[0]?.text.slice(0, 300));
+
+    expect(pages[0]?.text).toContain('0.002000');
+    expect(pages[0]?.text).not.toContain('2000000 API call');
+  });
 });

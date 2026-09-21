@@ -1,5 +1,10 @@
 import { document, facts, foot, head, notes, table, totals } from '../documents/html';
+import { renderUsd } from '../costing/cost-engine';
 import type { StatementView } from './statement-view';
+
+function priceOf(nano: number): string {
+  return renderUsd(nano);
+}
 
    
                            
@@ -45,7 +50,13 @@ export function statementHtml(view: StatementView): string {
         { label: 'Total', value: `${view.totals.costUsd} ${view.totals.currency}` },
       ),
       notes([
-        `API call ${view.pricing.apiCallNano} nano-USD · fresh input ${view.pricing.freshInputTokenNano} · cached input ${view.pricing.cachedInputTokenNano} · output ${view.pricing.outputTokenNano}.`,
+        `API call ${priceOf(view.pricing.apiCallNano)} · ` +
+          `fresh input ${priceOf(view.pricing.freshInputTokenNano)} · ` +
+          `cached input ${priceOf(view.pricing.cachedInputTokenNano)} · ` +
+          `output ${priceOf(view.pricing.outputTokenNano)} · ` +
+          `version ${view.pricing.version}`,
+        `In nano-USD: ${view.pricing.apiCallNano} · ${view.pricing.freshInputTokenNano} · ` +
+          `${view.pricing.cachedInputTokenNano} · ${view.pricing.outputTokenNano}`,
         'This is a usage statement, not a tax document.',
       ]),
       foot([`${view.period.code} · ${view.totals.currency}`]),

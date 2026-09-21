@@ -132,6 +132,43 @@ describe('the statement as a file', () => {
     }
   });
 
+  it('leaves no page carrying only a fragment of a table', async () => {
+    const pages = pagesOf(await statementPdf(statementView(body(120))));
+
+                                                                                        
+                                                                                       
+    for (const page of pages) {
+      const columns = ['DATE', 'EVENT', 'DIMENSION', 'QTY', 'AMOUNT'].filter((name) =>
+        page.text.includes(name),
+      );
+
+      console.log('the page', page.number, 'carries', columns.length, 'columns');
+
+      expect(columns.length).not.toBe(1);
+    }
+  });
+
+  it('keeps the totals with the lines and never splits them', async () => {
+    const pages = pagesOf(await statementPdf(statementView(body(120))));
+
+    const withTotals = pages.filter((page) => page.text.includes('Total'));
+
+    console.log('the pages that carry the total', withTotals.length);
+
+    expect(withTotals).toHaveLength(1);
+    expect(withTotals[0]?.text).toContain('Lines');
+    expect(withTotals[0]?.text).toContain('Corrections');
+  });
+
+  it('prints the prices in the figures a reader can read', async () => {
+    const pages = pagesOf(await statementPdf(statementView(body())));
+
+    console.log('the prices', pages[0]?.text.slice(-200));
+
+    expect(pages[0]?.text).toContain('API call 0.002000');
+    expect(pages[0]?.text).toContain('In nano-USD: 2000000');
+  });
+
   it('keeps the totals with the lines and never splits them', async () => {
     const pages = pagesOf(await statementPdf(statementView(body(120))));
 

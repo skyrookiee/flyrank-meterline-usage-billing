@@ -1,3 +1,4 @@
+import { renderUsd } from '../costing/cost-engine';
 import {
   factsStrip,
   linesTable,
@@ -6,7 +7,7 @@ import {
   pageFooters,
   pageHead,
 } from '../documents/pdf';
-import { CONTENT, MARGIN } from '../documents/geometry';
+import { CONTENT, MARGIN, BOTTOM_MARGIN, MONEY_BLOCK, PAGE_HEIGHT } from '../documents/geometry';
 import type { StatementView } from './statement-view';
 
    
@@ -82,6 +83,7 @@ function draw(document: PDFKit.PDFDocument, view: StatementView): void {
       ],
       right: true,
     })),
+    PAGE_HEIGHT - BOTTOM_MARGIN - MONEY_BLOCK,
   );
 
   if (view.corrections.length > 0) {
@@ -98,6 +100,7 @@ function draw(document: PDFKit.PDFDocument, view: StatementView): void {
         ],
         right: true,
       })),
+      PAGE_HEIGHT - BOTTOM_MARGIN - MONEY_BLOCK,
     );
   }
 
@@ -137,12 +140,25 @@ function prices(document: PDFKit.PDFDocument, view: StatementView): void {
     .fontSize(8)
     .fillColor('#111827')
     .text(
-      `API call ${view.pricing.apiCallNano} · fresh input ${view.pricing.freshInputTokenNano} · ` +
-        `cached input ${view.pricing.cachedInputTokenNano} · output ${view.pricing.outputTokenNano} ` +
-        `· version ${view.pricing.version} (nano-USD)`,
+      `API call ${renderUsd(view.pricing.apiCallNano)} · ` +
+        `fresh input ${renderUsd(view.pricing.freshInputTokenNano)} · ` +
+        `cached input ${renderUsd(view.pricing.cachedInputTokenNano)} · ` +
+        `output ${renderUsd(view.pricing.outputTokenNano)} · ` +
+        `version ${view.pricing.version}`,
       MARGIN,
       y,
       { width: CONTENT },
+    );
+  y = document.y + 4;
+  document
+    .font('Courier')
+    .fontSize(7)
+    .fillColor('#6b7280')
+    .text(
+      `In nano-USD: ${view.pricing.apiCallNano} · ${view.pricing.freshInputTokenNano} · ` +
+        `${view.pricing.cachedInputTokenNano} · ${view.pricing.outputTokenNano}`,
+      MARGIN,
+      y,
     );
   y = document.y + 4;
   document
