@@ -14,6 +14,10 @@ description: >-
 
 run: docker compose up -d --build
 seed: docker compose exec -T app node dist/scripts/seed.js
+# The full gate needs Node and Docker: the integration project builds a database image and
+# the e2e project starts the service. The unit-only alternative is `npm run test:unit`, and
+# `docker build --target test .` runs the build, the static gate, the pack check and the
+# unit suite with no host Node install.
 test: npm run verify
 
 base_url: http://127.0.0.1:32180
@@ -51,7 +55,20 @@ probes:
       Idempotency-Key: <another unique key>
     body:
       planCode: pro
-    purpose: Opens a Stripe Checkout session for the higher plan.
+    purpose: >-
+      Opens a session for the higher plan. The delivered default is the in-process provider,
+      so the demonstration needs no external service; with PAYMENT_PROVIDER=stripe the same
+      call opens a real Stripe test-mode session.
+  quote:
+    method: POST
+    path: /v1/generate/quote
+    headers:
+      Authorization: Bearer <accessToken>
+    body:
+      prompt: Explain idempotency in one paragraph.
+    purpose: >-
+      Prices a prompt with the same reservation arithmetic and admission rule as a real call,
+      with no event, no provider call and no idempotency key.
   webhook:
     method: POST
     path: /v1/webhooks/stripe
@@ -89,3 +106,4 @@ checks:
   integration: npm run test:integration
   e2e: npm run test:e2e
   pack: npm run verify:pack
+  test_container: docker build --target test .
