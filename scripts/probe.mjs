@@ -279,8 +279,41 @@ async function probe5() {
   );
 }
 
+async function load() {
+  const auth = await register('load');
+  const responses = await Promise.all(
+    Array.from({ length: 10 }, () =>
+      call('/v1/meter', {
+        method: 'POST',
+        headers: { ...auth, 'Idempotency-Key': 'load-one-key', 'Content-Type': 'application/json' },
+        body: '{}',
+      }),
+    ),
+  );
+  const position = await usage(auth);
+  console.log('10 parallel, one key: statuses', responses.map((item) => item.status).join(','));
+  console.log('10 parallel, one key: distinct bodies', new Set(responses.map((item) => item.text)).size);
+  console.log('10 parallel, one key: events', position.dimensions.apiCall.used);
+
+  const race = await register('load-race');
+  for (let index = 0; index < 999; index += 1) {
+    await meter(race, `load-fill-${index}`);
+  }
+  const pair = await Promise.all([
+    meter(race, 'load-last-1'),
+    meter(race, 'load-last-2'),
+  ]);
+  const after = await usage(race);
+  console.log('boundary race: statuses', pair.map((item) => item.status).join(','));
+  console.log('boundary race: used after', after.dimensions.apiCall.used);
+}
+
 async function main() {
   console.log(`the probes against ${BASE}`);
+  if (args.includes('--load')) {
+    await load();
+    return;
+  }
   if (selected(1)) await probe1();
   if (selected(2)) await probe2();
   if (selected(3)) await probe3();
