@@ -139,6 +139,32 @@ describe('the metering command', () => {
     expect(steps).toEqual(['find', 'admit']);
   });
 
+  it('counts the event on the money path', async () => {
+    const increment = jest.fn();
+    const command = build({ metrics: { increment } });
+
+    await command.execute(apiCallRequest());
+
+    expect(increment).toHaveBeenCalledWith('meter_events_total', { dimension: 'api_call' });
+  });
+
+  it('counts a refusal under its own reason', async () => {
+    const increment = jest.fn();
+    const command = build({
+      metrics: { increment },
+      decision: {
+        admitted: false,
+        error: new ServiceError('PLAN_LIMIT_EXCEEDED', 'The allowance is exhausted.'),
+      },
+    });
+
+    await capture(() => command.execute(apiCallRequest()));
+
+    expect(increment).toHaveBeenCalledWith('quota_refusals_total', {
+      code: 'PLAN_LIMIT_EXCEEDED',
+    });
+  });
+
   it('UT-MTR-05 writes the event with the cost and the pricing version', async () => {
     const command = build();
     steps = [];
@@ -278,6 +304,7 @@ function build(
     existing?: UsageEvent;
     decision?: AdmissionOutcome;
     periodUsage?: { dimension: string; quantity: number; costNano: number }[];
+    metrics?: { increment: jest.Mock };
   } = {},
 ): MeteringCommand {
   const ledger = {
@@ -352,7 +379,15 @@ function build(
     transaction: <T>(work: (tx: Transaction) => Promise<T>): Promise<T> => work(TRANSACTION),
   };
 
-  return new MeteringCommand(ledger, quota, catalogue, new ReadLayer(client), database, alerts);
+  return new MeteringCommand(
+    ledger,
+    quota,
+    catalogue,
+    new ReadLayer(client),
+    database,
+    alerts,
+    options.metrics,
+  );
 }
 
                                                                          
