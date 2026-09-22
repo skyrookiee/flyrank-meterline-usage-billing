@@ -115,6 +115,38 @@ describe('the billable AI action over HTTP', () => {
     database?.stop();
   });
 
+  it('E2E-AIG-00 prices a prompt without a provider call or an event', async () => {
+    const before = await application.query(
+      'SELECT COUNT(*)::int AS n FROM usage_events WHERE tenant_id = $1',
+      [session.tenant.id],
+    );
+
+    const response = await request(server)
+      .post('/v1/generate/quote')
+      .set('Authorization', `Bearer ${session.accessToken}`)
+      .send({ prompt: 'How many calls does the Free plan allow?' });
+
+    expect(response.status).toBe(200);
+    const quote = response.body as {
+      readonly plan: string;
+      readonly estimated: { readonly inputTokens: number; readonly costNano: number };
+      readonly admitted: boolean;
+      readonly refusal: unknown;
+    };
+    expect(quote.plan).toBe('free');
+    expect(quote.admitted).toBe(true);
+    expect(quote.refusal).toBeNull();
+    expect(quote.estimated.inputTokens).toBeGreaterThan(0);
+    expect(quote.estimated.costNano).toBeGreaterThan(0);
+    expect(provider.calls).toBe(0);
+
+    const after = await application.query(
+      'SELECT COUNT(*)::int AS n FROM usage_events WHERE tenant_id = $1',
+      [session.tenant.id],
+    );
+    expect(after.rows[0]?.['n']).toBe(before.rows[0]?.['n']);
+  });
+
   it('E2E-AIG-01 walks the whole journey and charges for what the provider reported', async () => {
     const response = await generate('e2e-ai-1', {
       prompt: 'How many calls does the Free plan allow?',
