@@ -52,10 +52,8 @@ export class MeteringCommand {
      
                                 
     
-                                                                                               
-                                                                                             
-                                                                                              
-                  
+                                                                                 
+                                                                                   
      
   async execute<Outcome extends WorkOutcome, Priced extends Cost>(
     request: MeteringRequest<Outcome, Priced>,
@@ -228,11 +226,8 @@ export class MeteringCommand {
   }
 
      
-                                                      
-    
-                                                                                           
-                                                                                             
-                                                      
+                                                                                   
+                                                                       
      
   private answerForStored(event: UsageEvent, fingerprint: string): MeteringAnswer {
     if (classifyDelivery(event.requestFingerprint, fingerprint) === 'conflict') {

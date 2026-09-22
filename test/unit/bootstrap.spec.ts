@@ -58,10 +58,10 @@ describe('the wired application', () => {
       'DATABASE_URL',
       'MIGRATIONS_DIR',
       'DATABASE_STATEMENT_TIMEOUT_MS',
-      'STRIPE_SECRET_KEY',
       'STRIPE_WEBHOOK_SECRET',
-      'STRIPE_PLAN_PRICE_ID_PRO',
       'PUBLIC_BASE_URL',
+      'STRIPE_SECRET_KEY',
+      'STRIPE_PLAN_PRICE_ID_PRO',
     ]);
     expect(exit).not.toHaveBeenCalled();
   });
