@@ -56,7 +56,8 @@ export function document(options: { readonly title: string; readonly body: strin
 <style>${STYLESHEET}</style>
 </head>
 <body>
-<main class="sheet">
+<a class="skip" href="#main">Skip to content</a>
+<main class="sheet" id="main">
 ${options.body}
 </main>
 </body>

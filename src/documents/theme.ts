@@ -135,6 +135,11 @@ tr.corrected td:nth-child(3) { color: var(--ink); }
 .days > span { flex: 1; background: var(--accent); min-height: 1px; }
 .days-label { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
 .table-wrap { width: 100%; overflow-x: auto; }
+.skip {
+  position: absolute; left: 12px; top: -48px; z-index: 2; padding: 8px 12px;
+  background: var(--sheet); color: var(--ink); border: 1px solid var(--accent);
+}
+.skip:focus { top: 12px; }
 .visually-hidden {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
