@@ -292,17 +292,17 @@ async function load() {
   );
   const position = await usage(auth);
   console.log('10 parallel, one key: statuses', responses.map((item) => item.status).join(','));
-  console.log('10 parallel, one key: distinct bodies', new Set(responses.map((item) => item.text)).size);
+  console.log(
+    '10 parallel, one key: distinct bodies',
+    new Set(responses.map((item) => item.text)).size,
+  );
   console.log('10 parallel, one key: events', position.dimensions.apiCall.used);
 
   const race = await register('load-race');
   for (let index = 0; index < 999; index += 1) {
     await meter(race, `load-fill-${index}`);
   }
-  const pair = await Promise.all([
-    meter(race, 'load-last-1'),
-    meter(race, 'load-last-2'),
-  ]);
+  const pair = await Promise.all([meter(race, 'load-last-1'), meter(race, 'load-last-2')]);
   const after = await usage(race);
   console.log('boundary race: statuses', pair.map((item) => item.status).join(','));
   console.log('boundary race: used after', after.dimensions.apiCall.used);
