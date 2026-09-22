@@ -414,7 +414,10 @@ export function moneyBlock(
    
 export function pageFooters(
   document: PDFKit.PDFDocument,
-  page: (number: number, pages: number) => { readonly left: string; readonly right: string },
+  page: (
+    number: number,
+    pages: number,
+  ) => { readonly left: string; readonly right: string; readonly note?: string },
 ): void {
   const range = document.bufferedPageRange();
 
@@ -431,6 +434,9 @@ export function pageFooters(
       width: CONTENT / 2,
       align: 'right',
     });
+    if (written.note !== undefined) {
+      document.text(written.note, MARGIN, FOOTER_Y + 10, { width: CONTENT });
+    }
   }
 }
 
