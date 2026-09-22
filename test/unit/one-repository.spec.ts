@@ -44,6 +44,7 @@ const ROOT_FILES = [
   'jest.config.js',
   'package-lock.json',
   'package.json',
+  'plan.md',
   'tsconfig.build.json',
   'tsconfig.json',
 ];
