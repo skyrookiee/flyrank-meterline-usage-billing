@@ -122,6 +122,11 @@ export async function startService(options: ServiceOptions): Promise<RunningServ
   });
 
   const server = app.getHttpServer() as Server;
+                                                                                   
+                                                                                  
+                                                          
+  server.requestTimeout = 60_000;
+  server.headersTimeout = 15_000;
   const shutdown = createShutdownHandler(app, options.exit, {
     timeoutMs: config.shutdownTimeoutMs,
     onTimeout: (timeoutMs) => {

@@ -4,12 +4,9 @@
 # whatever happens to be on the machine.
 
 .git
-.gitignore
 .env
-.env.example
 node_modules
 dist
 coverage
-test
 demo
 *.log

@@ -23,6 +23,27 @@ RUN npm prune --omit=dev
 
 COPY db ./db
 
+                                                                   
+ 
+                                                                                  
+                                                                                        
+                                                                                  
+FROM node:22-bookworm AS test
+
+WORKDIR /app
+
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+
+COPY . .
+
+RUN npm run build \
+    && npm run typecheck \
+    && npm run lint \
+    && npm run format:check \
+    && npm run verify:pack \
+    && npm run test:unit
+
                                                                                 
  
                                                                                             
