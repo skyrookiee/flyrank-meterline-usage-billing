@@ -1,4 +1,4 @@
-import { Client } from 'pg';
+import { connect } from 'node:net';
 import { validateConfiguration } from '../config/validate';
 import type { ConfigurationProblem } from '../config/validate';
 import type { ServiceConfiguration } from '../config/configuration';
@@ -88,38 +88,36 @@ interface ProbeAnswer {
   readonly reason?: string;
 }
 
-async function probe(url: string): Promise<ProbeAnswer> {
+async function probe(databaseUrl: string): Promise<ProbeAnswer> {
   const startedAt = Date.now();
-  const client = new Client({ connectionString: url, connectionTimeoutMillis: 2_000 });
-
+  let host: string;
+  let port: number;
   try {
-    await client.connect();
-    await client.query('SELECT 1');
-    return { ok: true, latencyMs: Date.now() - startedAt };
-  } catch (error) {
-    return {
-      ok: false,
-      reason: failureText(error),
-    };
-  } finally {
-    await client.end().catch(() => undefined);
+    const parsed = new URL(databaseUrl);
+    host = parsed.hostname;
+    port = Number(parsed.port || '5432');
+  } catch {
+    return { ok: false, reason: 'the address cannot be read' };
   }
-}
 
-function failureText(error: unknown): string {
-  if (error instanceof AggregateError) {
-    const causes = error.errors.map((cause) =>
-      cause instanceof Error
-        ? `${(cause as NodeJS.ErrnoException).code ?? cause.name}: ${cause.message}`
-        : String(cause),
-    );
-    return causes.length === 0 ? error.message || 'the connection failed' : causes.join('; ');
-  }
-  if (error instanceof Error) {
-    const code = (error as NodeJS.ErrnoException).code;
-    return code === undefined ? error.message : `${code}: ${error.message}`;
-  }
-  return String(error);
+  return new Promise((resolve) => {
+    const socket = connect({ host, port, timeout: 2_000 });
+    socket.once('connect', () => {
+      socket.destroy();
+      resolve({ ok: true, latencyMs: Date.now() - startedAt });
+    });
+    socket.once('timeout', () => {
+      socket.destroy();
+      resolve({ ok: false, reason: `the connection to ${host}:${port} timed out` });
+    });
+    socket.once('error', (error) => {
+      const code = (error as NodeJS.ErrnoException).code;
+      resolve({
+        ok: false,
+        reason: code === undefined ? error.message : `${code}: ${error.message}`,
+      });
+    });
+  });
 }
 
                                                                    
