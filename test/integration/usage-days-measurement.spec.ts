@@ -55,8 +55,9 @@ describe('the month-by-day read', () => {
          pricing_version, created_at
        )
        SELECT gen_random_uuid(), $1, 'scale-' || index, 'fingerprint-' || index,
-              'api_call', 'api_call', 1, 2000000, $2, $3, '{}'::jsonb, 'internal',
-              'v1', $2 + ((index % 28) || ' days')::interval
+              'api_call', 'api_call', 1, 2000000, $2::timestamptz, $3::timestamptz,
+              '{}'::jsonb, 'internal', 'v1',
+              $2::timestamptz + ((index % 28) || ' days')::interval
        FROM generate_series(1, 10000) AS index`,
       [tenantId, PERIOD_START, PERIOD_END],
     );
