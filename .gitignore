@@ -1,5 +1,6 @@
 # The real credential lives here and must never be committed.
 .env
+.env.clean-room
 
 # Dependencies and build output
 node_modules/

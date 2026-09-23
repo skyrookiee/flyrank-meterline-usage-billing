@@ -5,8 +5,8 @@
 
 .git
 .env
+.env.clean-room
 node_modules
 dist
 coverage
-demo
 *.log
