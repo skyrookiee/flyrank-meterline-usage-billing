@@ -215,4 +215,20 @@ describe('the chrome', () => {
     expect(STYLESHEET).toContain(':focus-visible');
     expect(STYLESHEET).toContain('.visually-hidden');
   });
+
+  it('is readable without a pointer and without sight', () => {
+    const page = document({ title: 'Accessibility', body: table(['A', 'B'], [['1', '2']]) });
+    const chart = dayBars([{ day: '2026-11-01', height: 1, value: '0.010000' }]);
+
+    expect(page).toContain('<html lang="en">');
+    expect(page).toContain('href="#main"');
+    expect(page).toContain('id="main"');
+    expect(page).toContain('<th scope="col">');
+    expect(page).toContain('<div class="table-wrap">');
+    expect(page).not.toContain('<script');
+    expect(chart).toContain('role="img"');
+    expect(chart).toContain('aria-label=');
+    expect(STYLESHEET).toContain(':focus-visible');
+    expect(STYLESHEET).toContain('.visually-hidden');
+  });
 });
