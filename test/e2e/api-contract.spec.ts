@@ -336,7 +336,7 @@ describe('the interface contract', () => {
 
     console.log('the report', JSON.stringify(body));
 
-    expect(body['schemaVersion']).toBe('3.0');
+    expect(body['schemaVersion']).toBe('3.1');
     expect(body['documentType']).toBe('usage-report');
 
     const tenant = body['tenant'] as Record<string, unknown>;

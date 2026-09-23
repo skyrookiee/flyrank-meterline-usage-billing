@@ -42,6 +42,7 @@ interface ReportBody {
   };
   readonly projection: {
     readonly projectedNano: number | null;
+    readonly basis: string;
   };
 }
 
@@ -132,9 +133,9 @@ describe('the overage view', () => {
     expect(body.dimensions.apiCall.limit).toBe(2);
     expect(body.totals.costNano).toBe(2 * CALL_PRICE + OVERAGE_PRICE);
     expect(body.totals.overageNano).toBe(OVERAGE_PRICE);
-                                                                   
-    expect(body.projection.projectedNano).not.toBeNull();
-    expect(body.projection.projectedNano ?? 0).toBeGreaterThan(body.totals.costNano);
+                                                                                        
+    expect(body.projection.basis).toBe('insufficient-elapsed');
+    expect(body.projection.projectedNano).toBeNull();
 
                                                                                             
                         
