@@ -35,6 +35,12 @@ describe('the invoice page', () => {
     expect(page).toContain(invoice.period.code);
   });
 
+  it('renders the same page twice', () => {
+    const invoice = invoiceFixture();
+
+    expect(invoiceHtml(invoice)).toBe(invoiceHtml(invoice));
+  });
+
   it('escapes the tenant name rather than letting it become markup', () => {
     const base = invoiceFixture();
     const page = invoiceHtml({
