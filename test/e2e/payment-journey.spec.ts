@@ -325,11 +325,11 @@ describe('the payment journey, end to end', () => {
     expect(journey.firstTenantAfterSecond.planCode).toBe('pro');
     expect(journey.firstTenantAfterSecond.status).toBe('active');
 
-                                                                                          
-                                                                                              
+                                                                                         
                                                                                             
-                   
-    expect(journey.receiptsAtTheEnd).toBe(5);
+                                                                                     
+                                                   
+    expect(journey.receiptsAtTheEnd).toBe(6);
     expect(journey.cardDetails).toBe(0);
     expect(journey.storedSecrets).toBe(0);
 
@@ -462,7 +462,7 @@ function completionEvent(
 function deletionEvent(eventId: string, customerId: string, subscriptionId: string): string {
   return JSON.stringify({
     id: eventId,
-    type: 'subscription.deleted',
+    type: 'customer.subscription.deleted',
     data: { object: { id: subscriptionId, customer: customerId } },
   });
 }
@@ -598,6 +598,30 @@ async function playJourney(server: Server, store: DatabaseClient): Promise<Journ
   const afterUnknownTenant = (
     await request(server).get('/v1/billing/subscription').set('Authorization', `Bearer ${token}`)
   ).body as SubscriptionBody;
+
+                                                                                        
+  const updated = (
+    await deliver(
+      server,
+      JSON.stringify({
+        id: `evt_journey_updated_${run}`,
+        type: 'customer.subscription.updated',
+        data: {
+          object: {
+            id: subscription,
+            customer,
+            status: 'past_due',
+            metadata: { plan_code: 'pro' },
+          },
+        },
+      }),
+    )
+  ).body as EventBody;
+  const afterUpdate = (
+    await request(server).get('/v1/billing/subscription').set('Authorization', `Bearer ${token}`)
+  ).body as SubscriptionBody;
+  expect(updated.outcome).toBe('applied');
+  expect(afterUpdate.status).toBe('past_due');
 
   const deletion = (
     await deliver(server, deletionEvent(`evt_journey_deletion_${run}`, customer, subscription))
