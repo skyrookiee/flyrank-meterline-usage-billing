@@ -133,6 +133,35 @@ describe('the structured log', () => {
     expect(capture.lines.join('')).not.toContain('a-database-password');
   });
 
+  it('UT-OPS-03 keeps every configuration secret out of a log line', () => {
+    const configuration = {
+      jwtSecret: 'a-configuration-jwt-secret',
+      databaseUrl: 'postgresql://meterline:a-database-password@127.0.0.1/meterline',
+      stripeSecretKey: 'sk_test_a-configuration-key',
+      stripeWebhookSecret: 'whsec_a-configuration-secret',
+      postgres_password: 'a-postgres-password',
+    };
+    const capture = captureLogLines();
+
+    try {
+      writeLog('info', 'configuration.summary', { configuration });
+    } finally {
+      capture.restore();
+    }
+
+    const line = parseLogLines(capture.lines)[0];
+    const logged = line?.['configuration'] as Record<string, unknown>;
+
+    for (const key of Object.keys(configuration)) {
+      expect(logged[key]).toBe(REDACTED);
+    }
+
+    const written = capture.lines.join('');
+    for (const value of Object.values(configuration)) {
+      expect(written).not.toContain(value);
+    }
+  });
+
   it('strips control characters and bounds a caller-supplied string', () => {
     const capture = captureLogLines();
 
